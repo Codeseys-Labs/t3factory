@@ -13,6 +13,12 @@ describe("orchestratorPrompt", () => {
     );
   });
 
+  it("leaves a POSIX path as it is, a backslash in a name included", () => {
+    expect(orchestratorPrompt("/home/sam/team\\tools/my app/SKILL.md")).toContain(
+      String.raw`in the file "/home/sam/team\\tools/my app/SKILL.md". Read it now`,
+    );
+  });
+
   it.each([null, undefined])("asks for the skill by name when the path is %s", (path) => {
     expect(orchestratorPrompt(path)).toBe(
       "You are the Orchestrator for this project in T3 Factory. Load the t3factory-orchestrator skill and follow it. Start by listing this project's tasks and telling me what waits on me.",

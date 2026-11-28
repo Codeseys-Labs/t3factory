@@ -331,20 +331,16 @@ const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime
 
 // One read when the action runs, so the palette holds no subscription while it is closed. A live
 // stream's result stays `waiting`, so the read takes its first value and does not wait for that.
-const readOrchestratorSkillPath = (
-  registry: AtomRegistry.AtomRegistry,
-  environmentId: EnvironmentId,
-) => {
+const readTaskSnapshot = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) => {
   const live = factoryTasksLive({ environmentId, input: {} });
   return Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         yield* AtomRegistry.mount(registry, live);
-        const snapshot = yield* AtomRegistry.getResult(registry, live, { suspendOnWaiting: false });
-        return snapshot.orchestratorSkillPath;
+        return yield* AtomRegistry.getResult(registry, live, { suspendOnWaiting: false });
       }),
     ).pipe(
-      Effect.timeout("10 seconds"),
+      Effect.timeout("5 seconds"),
       Effect.orElseSucceed(() => undefined),
     ),
   );
@@ -382,6 +378,11 @@ export function useMakeThreadOrchestrator(
   const { environmentId, id: threadId, projectId } = thread;
   const projectTitle = project.title;
   return async () => {
+    // Before the binding changes: a thread that is the Orchestrator already was given its message.
+    const before = await readTaskSnapshot(registry, environmentId);
+    const wasOrchestrator = before?.orchestrators.some(
+      (entry) => entry.projectId === projectId && entry.threadId === threadId,
+    );
     const result = await set({ environmentId, input: { projectId, threadId } });
     if (result._tag === "Success") {
       toastManager.add({
@@ -389,16 +390,15 @@ export function useMakeThreadOrchestrator(
         title: gt("This thread is now the Orchestrator for {project}", { project: projectTitle }),
       });
       const target = scopeThreadRef(environmentId, threadId);
-      // A thread the Work page started was sent the message already; a second copy would only confuse.
+      // So was a thread the Work page started. Only the loaded messages are looked at, so a long
+      // thread bound late can get the draft a second time; it is a draft, and the person sends it.
       const sent = readThreadTurnItems(target).flatMap(({ item }) =>
         item.type === "user_message" ? [item.text] : [],
       );
-      if (includesOrchestratorPrompt(sent)) return;
-      const path = await readOrchestratorSkillPath(registry, environmentId);
+      if (wasOrchestrator === true || includesOrchestratorPrompt(sent)) return;
       const { getComposerDraft, setPrompt } = useComposerDraftStore.getState();
-      // Read after the wait: the person may have started typing.
       if (!composerDraftHasUserContent(getComposerDraft(target))) {
-        setPrompt(target, orchestratorPrompt(path));
+        setPrompt(target, orchestratorPrompt(before?.orchestratorSkillPath));
       }
       return;
     }

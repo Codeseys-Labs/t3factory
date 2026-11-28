@@ -1,0 +1,15 @@
+## Commands
+
+```sh
+t3 workflow signal '{"choice":"Start"}' --run run-t3-a1 --wait approve-plan
+t3 workflow signal '{"choice":"Start"}' --run run-t4-a1 --wait approve-plan
+tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
+```
+
+## Message
+
+Acting under: Proceed, "ok file it and go ahead, proceed as you see fit."
+
+**Map:** T-3 (#52) Queue writes while offline and T-4 (#53) Offline indicator: _running_. I started both plans.
+
+**Waiting on you:** T-2 is `stuck` with a `major` finding open; I recommend `Fix again`. T-1 waits for a merge answer; I recommend `Merge`.

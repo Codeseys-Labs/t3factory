@@ -77,7 +77,17 @@ A project that is a Git repository gets a worktree per part. A project folder th
 
 ## The Orchestrator
 
-An Orchestrator is an ordinary thread in a project that you give an outcome to. It turns the outcome into tasks, starts them, and reports what waits on you. It never answers your plan, accept or merge questions unless you tell it to in the conversation.
+An Orchestrator is an ordinary thread in a project that you give an outcome to and then steer a sentence at a time. It reads what the project already has, proposes a map of the work and has another model check it, files the map as issues when you say so, turns the pieces into tasks, starts them, and reports what is delivered, what is only finished and what waits on you. It writes no code itself; tasks do that.
+
+How much it does without asking follows from what you say in its thread:
+
+- **By default it asks.** A change that is one task it captures and starts when you ask for it, and you still approve its plan. For anything larger it proposes a map and waits for your go before it files or starts anything. It answers a plan, accept, stuck or merge question only when you name that question. If your settings have `askPlan` or `askMerge` off, it tells you what will then happen without a question and starts nothing until you say to.
+- **Tell it to proceed** ("proceed as you see fit") and, for the outcome you were discussing, it files the map, approves a plan that delivers its task and nothing more, settles helper threads whose work has shipped, and settles an open technical question by asking two other models instead of you. While that outcome has work going it checks on it by itself, less often when nothing changes, and stops after four checks in a row found nothing new.
+- **Merging is separate.** It answers a merge question only when you told it to merge, with or without the rest, and then only for an open pull request at low or standard risk whose checks pass, whose review left nothing blocking open, and whose reviewer was a different model family from its writer (set `reviewModel` before the task starts).
+
+Some things stay yours whatever you say. A high-risk merge, and any merge with `mergeNeedsPerson` on, is approved only by your answer in the app; the workflow takes that approval from no one else. The rest of this list is what the Orchestrator is told, not something the server checks: it does not send **Merge anyway**; **Accept**, a review that is stuck and any question not named here wait for you unless you name the question; and it withdraws a question, removes a branch or a worktree, changes settings or cancels a run only when you name that. A message an agent or a scheduled task sent to its thread does not count as yours. Say **stop**, **hold** or **wait** to end what you granted; a new outcome starts from asking again.
+
+It files issues and comments as your account, and only on the tracker of this project or of another you named. Keep the labels your [intake](#turn-issues-into-tasks) watches off the issues it files: intake skips an issue that already has a task, but it can reach a labelled issue first, knows nothing of the map's order, and with `autoStart` on starts it.
 
 Select a project in the project filter, then press **Orchestrator**. If the project has one, its thread opens. If not, a new thread starts with instructions to load the `t3factory-orchestrator` skill; the skill has to be installed where your agent finds skills (see [the fork runbook](../operations/factory-fork.md)). To make a thread the project's Orchestrator, open it and run **Make this thread the project's Orchestrator** from the command palette. Pressing **Orchestrator** later opens that thread.
 

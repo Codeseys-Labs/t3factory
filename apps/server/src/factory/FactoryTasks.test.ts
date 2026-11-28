@@ -1,7 +1,10 @@
+// @effect-diagnostics nodeBuiltinImport:off - The checkout's own path is an expected value.
+import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  applyFactoryTasksUpdate,
   CommandId,
   type FactoryArtifact,
   type FactoryAttempt,
@@ -12,7 +15,7 @@ import {
   type FactoryTaskCreateInput,
   type FactoryTaskError,
   type FactoryTaskPatch,
-  type FactoryTasksUpdate,
+  FactoryTasksUpdate,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
@@ -29,6 +32,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -52,10 +56,16 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { KeyValues, layerKeyValues } from "../workflows/stepServices.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import * as FactoryPackInstall from "./FactoryPackInstall.ts";
 import * as FactoryTasks from "./FactoryTasks.ts";
 
 const EPOCH = "1970-01-01T00:00:00.000Z";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CHECKOUT_SKILL = NodePath.resolve(
+  import.meta.dirname,
+  "../../../../factory/skills/t3factory-orchestrator/SKILL.md",
+);
+const decodeUpdate = Schema.decodeUnknownEffect(FactoryTasksUpdate);
 const ISSUE = {
   _tag: "issue",
   url: "https://github.com/acme/app/issues/7",
@@ -1379,6 +1389,7 @@ describe("R6 watch", () => {
           orchestrators: [{ projectId, threadId }],
           damaged: 2,
           truncated: false,
+          orchestratorSkillPath: CHECKOUT_SKILL,
         });
       }),
     ),
@@ -1424,6 +1435,7 @@ describe("R6 watch", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
+          orchestratorSkillPath: CHECKOUT_SKILL,
         });
 
         const second = yield* tasks.create({ projectId: null, title: "Second" });
@@ -1508,6 +1520,7 @@ describe("R7 liveness", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
+          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         yield* snapshot(other);
         yield* TestClock.adjust(FactoryTasks.FACTORY_POLL_INTERVAL);
@@ -1584,6 +1597,7 @@ describe("R7 liveness", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
+          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         const second = outsideTask(uuid(2), 2, { title: "Seen by both" });
         yield* put(taskKey(second.id), second);
@@ -1624,6 +1638,7 @@ describe("R8 isolation", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
+          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         const task = yield* tasks.create({ projectId: null, title: "Ours" });
         assert.strictEqual(task.number, 1);
@@ -2040,6 +2055,7 @@ describe("L8 review evidence", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
+          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         yield* TestClock.adjust(FactoryTasks.FACTORY_POLL_INTERVAL);
         yield* put(`factory/v1/ledger/${task.id}/a1/p0/1`, {
@@ -2069,5 +2085,55 @@ describe("L8 review evidence", () => {
         });
       }),
     ),
+  );
+});
+
+describe("#237 Orchestrator skill", () => {
+  it.effect.each([
+    { label: "the installed file on a packaged server", bundled: "# Skill", installs: true },
+    { label: "null on a packaged server without the file", bundled: "# Skill", installs: false },
+    { label: "null in a checkout without the file", bundled: null, installs: true },
+  ])("the snapshot's path is $label", ({ bundled, installs }) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-factory-skill-" });
+      const file = path.join(home, "skills", "t3factory-orchestrator", "SKILL.md");
+      yield* Effect.gen(function* () {
+        if (installs) yield* FactoryPackInstall.installBundled;
+        yield* withFactory(() =>
+          Effect.gen(function* () {
+            const tasks = yield* FactoryTasks.FactoryTasks;
+            const updates = yield* tasks.watch.pipe(Stream.toQueue({ capacity: "unbounded" }));
+            assert.strictEqual(
+              (yield* snapshot(updates)).orchestratorSkillPath,
+              bundled !== null && installs ? file : null,
+            );
+          }),
+        );
+      }).pipe(
+        Effect.provideService(FactoryPackInstall.OrchestratorSkill, {
+          bundled,
+          checkout: path.join(home, "no-checkout"),
+        }),
+        Effect.provide(ServerConfig.layerTest(home, home)),
+      );
+      assert.strictEqual(
+        yield* fileSystem.exists(path.join(home, "skills")),
+        bundled !== null && installs,
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("an older server's snapshot decodes, and a change keeps a newer one's path", () =>
+    Effect.gen(function* () {
+      const older = { tasks: [], orchestrators: [], damaged: 0, truncated: false };
+      assert.deepStrictEqual(yield* decodeUpdate(older), older);
+
+      const newer = yield* decodeUpdate({ ...older, orchestratorSkillPath: "/home/SKILL.md" });
+      const changed = yield* decodeUpdate({ _tag: "changed", tasks: [], removed: [] });
+      const kept = applyFactoryTasksUpdate(applyFactoryTasksUpdate(undefined, newer), changed);
+      assert.strictEqual(kept.orchestratorSkillPath, "/home/SKILL.md");
+    }),
   );
 });

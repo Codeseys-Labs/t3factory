@@ -79,6 +79,19 @@ it.effect.each(DEFAULT_INSPECT_RULES.required)(
     }),
 );
 
+it.effect("does not take the Work page's mention of the skill for its text", () =>
+  Effect.sync(() => {
+    const literal = "name: t3factory-orchestrator";
+    const text = `${validAppAsarText(literal)}\n"Load the t3factory-orchestrator skill"`;
+    assert.deepStrictEqual(formatInspectResult(scanDesktopApp(validInput({ appAsarText: text }))), [
+      `missing ${literal}`,
+    ]);
+    // A bundle holds the text as a string literal, with its line breaks escaped.
+    const bundled = `${text}\n${JSON.stringify(`---\n${literal}\ndescription: Run.\n---\n`)}`;
+    assert.isTrue(scanDesktopApp(validInput({ appAsarText: bundled })).ok);
+  }),
+);
+
 const forbiddenPatternCases = DEFAULT_INSPECT_RULES.forbidden.flatMap((rule) =>
   (rule.patterns ?? [rule.literal]).map((snippet) => ({
     name: `${rule.literal} as ${snippet}`,

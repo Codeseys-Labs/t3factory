@@ -4,8 +4,10 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import {
   applyEntries,
+  bundlePack,
   decodeOverlay,
   factoryVersion,
   planEntries,
@@ -127,22 +129,49 @@ it("matches CRLF checkout text and preserves literal commit bytes during staging
   });
 });
 
-it("imports the rendered module with exact workflow filenames and contents", async () => {
+it("imports the rendered module with exact workflow and skill contents", async () => {
   const pack = {
     "lib/z.ts": 'export const value = "λ\\n";\r\n',
     "a.ts": "\uFEFF`\u2028\n",
     ["__proto__"]: "own file",
   };
-  const source = NodeModule.stripTypeScriptTypes(renderPackModule(pack));
+  const skill = '---\nname: "λ"\n---\r\n`${x}`\u2028';
+  const source = NodeModule.stripTypeScriptTypes(renderPackModule(pack, skill));
   const url = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
   const imported = await import(/* @vite-ignore */ url);
   assert.deepStrictEqual(imported.BUNDLED_FACTORY_PACK, pack);
+  assert.strictEqual(imported.BUNDLED_ORCHESTRATOR_SKILL, skill);
   assert.deepStrictEqual(Object.keys(imported.BUNDLED_FACTORY_PACK), [
     "__proto__",
     "a.ts",
     "lib/z.ts",
   ]);
 });
+
+it.effect("bundles the staged tree's skill, and refuses a commit without it", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const stage = yield* fs.makeTempDirectoryScoped({ prefix: "factory-desktop-" });
+    const workflow = "factory/workflows/run.ts";
+    const skill = "factory/skills/t3factory-orchestrator/SKILL.md";
+    for (const [file, text] of [
+      [workflow, "workflow"],
+      [skill, "# Skill"],
+    ] as const) {
+      yield* fs.makeDirectory(NodePath.join(stage, NodePath.dirname(file)), { recursive: true });
+      yield* fs.writeFileString(NodePath.join(stage, file), text);
+    }
+    const bundled = yield* bundlePack(stage, new Set([workflow, skill]));
+    assert.strictEqual(bundled.module, renderPackModule({ "run.ts": "workflow" }, "# Skill"));
+    assert.deepStrictEqual(
+      bundled.files.map(({ path }) => path),
+      ["run.ts"],
+    );
+
+    const refused = yield* Effect.flip(bundlePack(stage, new Set([workflow])));
+    assert.strictEqual(refused.message, `The selected commit has no ${skill}`);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 
 it("prefixes a leading-zero numeric commit abbreviation in the prerelease version", () => {
   assert.equal(factoryVersion("0.1.12", "0001234" + "a".repeat(33)), "0.1.12-factory.g0001234");

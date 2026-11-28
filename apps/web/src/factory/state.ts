@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   type AtomCommandResult,
   createAtomCommandScheduler,
@@ -25,15 +25,17 @@ import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { useContext } from "react";
 
 import { toastManager } from "../components/ui/toast";
+import { composerDraftHasUserContent, useComposerDraftStore } from "../composerDraftStore";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useProject } from "../state/entities";
+import { readThreadTurnItems, useProject } from "../state/entities";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
+import { includesOrchestratorPrompt, orchestratorPrompt } from "./orchestratorPrompt.logic";
 import { decisionInput, type SignalDecisionLock, signalDecisionWaits } from "./signals.logic";
 
 export const factoryTasksLive = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
@@ -327,9 +329,27 @@ const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime
   tag: FACTORY_WS_METHODS.factoryOrchestratorSet,
 });
 
+// One read when the action runs, so the palette holds no subscription while it is closed. A live
+// stream's result stays `waiting`, so the read takes its first value and does not wait for that.
+const readTaskSnapshot = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) => {
+  const live = factoryTasksLive({ environmentId, input: {} });
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* AtomRegistry.mount(registry, live);
+        return yield* AtomRegistry.getResult(registry, live, { suspendOnWaiting: false });
+      }),
+    ).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.orElseSucceed(() => undefined),
+    ),
+  );
+};
+
 /**
- * Makes the open thread its project's Orchestrator, for the command palette. Null while there is
- * no such thread to offer: none open, one in no project, or no permission to set it.
+ * Makes the open thread its project's Orchestrator and puts the first message in its empty
+ * composer, for the command palette. Null while there is no such thread to offer: none open, one
+ * in no project, or no permission to set it.
  */
 export function useMakeThreadOrchestrator(
   thread:
@@ -343,6 +363,7 @@ export function useMakeThreadOrchestrator(
 ): (() => Promise<void>) | null {
   const gt = useGT();
   const m = useMessages();
+  const registry = useContext(RegistryContext);
   const project = useProject(
     thread == null ? null : scopeProjectRef(thread.environmentId, thread.projectId),
   );
@@ -357,12 +378,28 @@ export function useMakeThreadOrchestrator(
   const { environmentId, id: threadId, projectId } = thread;
   const projectTitle = project.title;
   return async () => {
+    // Before the binding changes: a thread that is the Orchestrator already was given its message.
+    const before = await readTaskSnapshot(registry, environmentId);
+    const wasOrchestrator = before?.orchestrators.some(
+      (entry) => entry.projectId === projectId && entry.threadId === threadId,
+    );
     const result = await set({ environmentId, input: { projectId, threadId } });
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
         title: gt("This thread is now the Orchestrator for {project}", { project: projectTitle }),
       });
+      const target = scopeThreadRef(environmentId, threadId);
+      // So was a thread the Work page started. Only the loaded messages are looked at, so a long
+      // thread bound late can get the draft a second time; it is a draft, and the person sends it.
+      const sent = readThreadTurnItems(target).flatMap(({ item }) =>
+        item.type === "user_message" ? [item.text] : [],
+      );
+      if (wasOrchestrator === true || includesOrchestratorPrompt(sent)) return;
+      const { getComposerDraft, setPrompt } = useComposerDraftStore.getState();
+      if (!composerDraftHasUserContent(getComposerDraft(target))) {
+        setPrompt(target, orchestratorPrompt(before?.orchestratorSkillPath));
+      }
       return;
     }
     if (isAtomCommandInterrupted(result)) return;

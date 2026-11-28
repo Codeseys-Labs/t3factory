@@ -346,6 +346,8 @@ export const FactoryTasksSnapshot = Schema.Struct({
   orchestrators: Schema.Array(FactoryOrchestrator),
   damaged: NonNegativeInt,
   truncated: Schema.Boolean,
+  /** The Orchestrator's instructions on the server's machine, or null when it has no such file. */
+  orchestratorSkillPath: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type FactoryTasksSnapshot = typeof FactoryTasksSnapshot.Type;
 

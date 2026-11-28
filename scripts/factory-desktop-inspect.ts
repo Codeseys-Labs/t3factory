@@ -145,6 +145,10 @@ export const DEFAULT_INSPECT_RULES: InspectRules = {
       patterns: quotedForms("Codeseys-Labs/t3factory"),
       reason: "The bundled t3 update and service must look for Factory releases.",
     },
+    {
+      literal: "name: t3factory-orchestrator",
+      reason: "The server must carry the Orchestrator's SKILL.md to install it.",
+    },
   ],
   forbidden: [
     {

@@ -27,6 +27,7 @@ const problem = (message: string) => new FactoryDesktopError({ message });
 const root = NodePath.resolve(import.meta.dirname, "..");
 const overlayPath = "factory/desktop/overlay.json";
 const packModule = "apps/server/src/factory/bundledPack.ts";
+const skillFile = "factory/skills/t3factory-orchestrator/SKILL.md";
 const fullCommit = /^[0-9a-f]{40}$/i;
 const sha256 = (bytes: Uint8Array) => NodeCrypto.createHash("sha256").update(bytes).digest("hex");
 const Entry = Schema.Struct({
@@ -140,7 +141,7 @@ export function applyEntries(source: string, entries: readonly Entry[], checkout
   return { problems, text: parts.join("") + text.slice(offset) };
 }
 
-export function renderPackModule(pack: Readonly<Record<string, string>>) {
+export function renderPackModule(pack: Readonly<Record<string, string>>, skill: string) {
   // A computed key preserves a file literally named "__proto__" in the object initializer.
   const fields = Object.keys(pack)
     .sort()
@@ -148,7 +149,10 @@ export function renderPackModule(pack: Readonly<Record<string, string>>) {
       const key = path === "__proto__" ? '["__proto__"]' : JSON.stringify(path);
       return `  ${key}: ${JSON.stringify(pack[path])}`;
     });
-  return `export const BUNDLED_FACTORY_PACK: Readonly<Record<string, string>> | null = {\n${fields.join(",\n")}\n};\n`;
+  return [
+    `export const BUNDLED_FACTORY_PACK: Readonly<Record<string, string>> | null = {\n${fields.join(",\n")}\n};`,
+    `export const BUNDLED_ORCHESTRATOR_SKILL: string | null = ${JSON.stringify(skill)};\n`,
+  ].join("\n");
 }
 
 export const factoryVersion = (version: string, commit: string) =>
@@ -368,6 +372,27 @@ const Toolchain = Schema.decodeUnknownEffect(
 );
 const manifest = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 
+/** The pack module's text for a staged tree, with each workflow file it holds. */
+export const bundlePack = Effect.fn("factoryDesktop.bundlePack")(function* (
+  stage: string,
+  tracked: ReadonlySet<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const prefix = "factory/workflows/";
+  const files: Array<{ path: string; sha256: string }> = [];
+  const pack = new Map<string, string>();
+  for (const file of [...tracked].filter((path) => path.startsWith(prefix)).sort()) {
+    const path = file.slice(prefix.length);
+    const bytes = yield* fs.readFile(NodePath.join(stage, file));
+    pack.set(path, yield* decodeText(bytes, file));
+    files.push({ path, sha256: sha256(bytes) });
+  }
+  if (!files.length) return yield* problem("The selected commit has no workflow pack");
+  if (!tracked.has(skillFile)) return yield* problem(`The selected commit has no ${skillFile}`);
+  const skill = yield* decodeText(yield* fs.readFile(NodePath.join(stage, skillFile)), skillFile);
+  return { module: renderPackModule(Object.fromEntries(pack), skill), files };
+});
+
 export const stageDesktop = Effect.fn("factoryDesktop.stage")(function* (sha: string, out: string) {
   const fs = yield* FileSystem.FileSystem;
   if (!fullCommit.test(sha)) return yield* problem("stage requires a full 40-hex commit SHA");
@@ -391,20 +416,8 @@ export const stageDesktop = Effect.fn("factoryDesktop.stage")(function* (sha: st
   }
   const { changes, applied, overlaySha256 } = yield* readOverlay(stage, tracked, false);
   for (const [file, text] of changes) yield* fs.writeFileString(NodePath.join(stage, file), text);
-  const prefix = "factory/workflows/";
-  const files: Array<{ path: string; sha256: string }> = [];
-  const pack = new Map<string, string>();
-  for (const file of [...tracked].filter((path) => path.startsWith(prefix)).sort()) {
-    const path = file.slice(prefix.length);
-    const bytes = yield* fs.readFile(NodePath.join(stage, file));
-    pack.set(path, yield* decodeText(bytes, file));
-    files.push({ path, sha256: sha256(bytes) });
-  }
-  if (!files.length) return yield* problem("The selected commit has no workflow pack");
-  yield* fs.writeFileString(
-    NodePath.join(stage, packModule),
-    renderPackModule(Object.fromEntries(pack)),
-  );
+  const { module, files } = yield* bundlePack(stage, tracked);
+  yield* fs.writeFileString(NodePath.join(stage, packModule), module);
   const desktop = yield* Version(
     yield* fs.readFileString(NodePath.join(stage, "apps/desktop/package.json")),
   );

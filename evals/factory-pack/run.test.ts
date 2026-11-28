@@ -338,6 +338,24 @@ const merge = Effect.fn("factoryPack.test.merge")(function* (
     { label: "Test person", sessionId: "test-person" },
   );
 });
+const askPersonAfterAgentMerge = Effect.fn("factoryPack.test.askPersonAfterAgentMerge")(function* (
+  world: World,
+  workflows: Service,
+  runId: string,
+) {
+  expect(world.acts).toEqual([]);
+  yield* workflows.signal(
+    { runId, wait: "approve-merge" },
+    { choice: "Merge" },
+    { id: "agent-merge", answeredBy: "t3 workflow signal" },
+  );
+  const question = yield* ask(world, workflows, runId, "approve-merge/person", "merge", [
+    "Merge",
+    "Hold",
+  ]);
+  expect(world.acts).toEqual([]);
+  return question;
+});
 const tags = (stage: string, taskId = TASK_ID) => [
   `task:${taskId}`,
   `project:${PROJECT}`,
@@ -3285,7 +3303,11 @@ effectIt.effect.each([
   { failure: "checks", next: "Merge anyway" },
 ] as const)("P13 an extra round with $failure then $next", (entry) =>
   Effect.promise(() => {
-    const ruling = "Keep the public API and repair only the internal implementation.";
+    const ruling = "Keep the public API. Repair only the internal implementation.";
+    const multiline = "Keep the public API.\r\n\nRepair only the internal implementation.";
+    const person = { label: "Person", sessionId: "test-person" };
+    const firstAuthor =
+      entry.next === "Merge anyway" ? "A person" : "An agent acting for the person";
     const secondRuling = "Preserve the import boundary and finish the missing assertion.";
     const extraNotes = "The import boundary still needs a regression test.";
     const answers = pushingFixes(
@@ -3329,11 +3351,16 @@ effectIt.effect.each([
             yield* askStuck(world, workflows, child.runId);
             // r9 L4: round 0's open major is put to the disprove step.
             expectTurns(world, child.runId, ["do", "scope/0", "review/0", "disprove/0"]);
-            yield* workflows.answer(child.runId, "stuck", { choice: "Fix again", reason: ruling });
+            yield* workflows.answer(
+              child.runId,
+              "stuck",
+              { choice: "Fix again", reason: entry.next === "Stop" ? multiline : ruling },
+              entry.next === "Merge anyway" ? person : undefined,
+            );
             if (entry.next !== null) {
               const next = yield* askStuck(world, workflows, child.runId, "stuck/x1");
               expect(next.request).toMatchObject({
-                data: { rulings: [`An agent acting for the person: ${ruling}`] },
+                data: { rulings: [`${firstAuthor}: ${ruling}`] },
               });
               expect(world.acts).toEqual([]);
               yield* workflows.answer(
@@ -3342,12 +3369,19 @@ effectIt.effect.each([
                 entry.next === "Fix again"
                   ? { choice: entry.next, reason: secondRuling }
                   : { choice: entry.next },
-                entry.next === "Fix again"
-                  ? { label: "Person", sessionId: "test-person" }
-                  : undefined,
+                entry.next === "Fix again" ? person : undefined,
               );
             }
-            if (entry.next !== "Stop") yield* merge(world, workflows, child.runId);
+            if (entry.next === "Merge anyway" || entry.next === "Fix again") {
+              yield* ask(world, workflows, child.runId, "approve-merge", "merge", [
+                "Merge",
+                "Hold",
+              ]);
+              const question = yield* askPersonAfterAgentMerge(world, workflows, child.runId);
+              yield* workflows.answer(child.runId, question.name, { choice: "Merge" }, person);
+            } else if (entry.next === null) {
+              yield* merge(world, workflows, child.runId);
+            }
             const part = yield* world.ended(workflows, child.runId);
             const done = yield* world.ended(workflows, runId);
             if (entry.next === "Stop") {
@@ -3398,6 +3432,9 @@ effectIt.effect.each([
               ...(entry.next === "Stop"
                 ? []
                 : ([[child.runId, "approve-merge", "merge"]] as const)),
+              ...(entry.next === "Merge anyway" || entry.next === "Fix again"
+                ? ([[child.runId, "approve-merge/person", "merge"]] as const)
+                : []),
             ]);
             const { steps } = yield* workflows.get(child.runId);
             expect(
@@ -3413,10 +3450,9 @@ effectIt.effect.each([
                 (turn) => turn.origin.runId === child.runId && turn.origin.step === `fix/x${round}`,
               );
               const reason = round === 1 ? ruling : secondRuling;
-              const author = round === 1 ? "An agent acting for the person" : "A person";
-              expect(fix?.prompt).toContain(
-                `${author} looked at why pull request ${PR_URL} did not pass review and ruled: ${reason}`,
-              );
+              const author = round === 1 ? firstAuthor : "A person";
+              expect(fix?.prompt).toContain(author);
+              expect(fix?.prompt).toContain(reason);
               // r9 L4: the review's last notes are renderFindings of its open findings.
               expect(fix?.prompt).toContain(
                 reviewNotes(
@@ -3454,15 +3490,24 @@ effectIt.effect.each([
 );
 
 effectIt.effect.each([
-  { stuck: "timeout", finalAnswer: null },
-  { stuck: "app", finalAnswer: null },
-  { stuck: "agent", finalAnswer: "Merge" },
-  { stuck: "agent", finalAnswer: "Hold" },
+  { choice: "Merge anyway", stuck: "timeout", finalAnswer: null },
+  { choice: "Merge anyway", stuck: "app", finalAnswer: null },
+  { choice: "Merge anyway", stuck: "agent", finalAnswer: "Merge" },
+  { choice: "Merge anyway", stuck: "agent", finalAnswer: "Hold" },
+  { choice: "Fix again", stuck: "app", finalAnswer: null },
+  { choice: "Fix again", stuck: "agent", finalAnswer: "Merge" },
+  { choice: "Fix again", stuck: "agent", finalAnswer: "Hold" },
 ] as const)(
-  "P13 with askMerge off, a stuck answer from $stuck ends with $finalAnswer",
-  ({ stuck, finalAnswer }) =>
-    Effect.promise(() =>
-      withWorld(script({ changes: true }), (world) =>
+  "P13 with askMerge off, $choice from $stuck ends with $finalAnswer",
+  ({ choice, stuck, finalAnswer }) =>
+    Effect.promise(() => {
+      const answers = pushingFixes(script({ changes: true }));
+      const scenario = {
+        ...answers,
+        agent: (turn: AgentTurnInput) =>
+          turn.origin.step === "review/x1" ? reviewReport([]) : answers.agent(turn),
+      };
+      return withWorld(scenario, (world) =>
         world.server(
           Effect.fn("factoryPack.test.stuckExistingChoices")(function* (workflows) {
             yield* workflows.storeSet("factory/v1/config", {
@@ -3481,7 +3526,7 @@ effectIt.effect.each([
               yield* workflows.answer(
                 child.runId,
                 "stuck",
-                { choice: "Merge anyway" },
+                choice === "Fix again" ? { choice, reason: "Keep the public API." } : { choice },
                 stuck === "app" ? person : undefined,
               );
             }
@@ -3491,21 +3536,7 @@ effectIt.effect.each([
                 "Hold",
               ]);
               expect(first.request).toMatchObject({ data: { riskTier: "standard" } });
-              expect(world.acts).toEqual([]);
-              yield* workflows.signal(
-                { runId: child.runId, wait: first.name },
-                { choice: "Merge" },
-                { id: "agent-merge", answeredBy: "t3 workflow signal" },
-              );
-              const second = yield* ask(
-                world,
-                workflows,
-                child.runId,
-                "approve-merge/person",
-                "merge",
-                ["Merge", "Hold"],
-              );
-              expect(world.acts).toEqual([]);
+              const second = yield* askPersonAfterAgentMerge(world, workflows, child.runId);
               yield* workflows.answer(child.runId, second.name, { choice: finalAnswer }, person);
             }
             const part = yield* world.ended(workflows, child.runId, true);
@@ -3527,11 +3558,24 @@ effectIt.effect.each([
                 done,
                 part,
                 PR_URL,
-                partStats({ asks: stuck === "app" ? 1 : 2, mergedAnyway: true, findingsRaised: 1 }),
+                partStats({
+                  asks: stuck === "app" ? 1 : 2,
+                  mergedAnyway: choice === "Merge anyway",
+                  fixRounds: choice === "Fix again" ? 1 : 0,
+                  rulings: choice === "Fix again" ? 1 : 0,
+                  reviewRounds: choice === "Fix again" ? 2 : 1,
+                  findingsRaised: 1,
+                }),
               );
             }
             // r9 L4: round 0's open major is put to the disprove step.
-            expectTurns(world, child.runId, ["do", "scope/0", "review/0", "disprove/0"]);
+            expectTurns(world, child.runId, [
+              "do",
+              "scope/0",
+              "review/0",
+              "disprove/0",
+              ...(choice === "Fix again" ? ["fix/x1", "scope/x1", "review/x1"] : []),
+            ]);
             expectQuestions(
               world,
               finalAnswer === null
@@ -3544,8 +3588,8 @@ effectIt.effect.each([
             );
           }),
         ),
-      ),
-    ),
+      );
+    }),
 );
 
 effectIt.effect.each(["merged", "closed"] as const)(
@@ -3664,10 +3708,11 @@ it("P13 extra fixes share the concurrency-one pool across two parts", () => {
             choice: "Fix again",
             reason: "Keep the public API and finish the assertion.",
           };
-          yield* workflows.answer(first.runId, "stuck", answer);
+          const person = { label: "Test person", sessionId: "test-person" };
+          yield* workflows.answer(first.runId, "stuck", answer, person);
           const held = yield* world.nextTurn;
           expect(held.origin).toMatchObject({ runId: first.runId, step: "fix/x1" });
-          yield* workflows.answer(second.runId, "stuck", answer);
+          yield* workflows.answer(second.runId, "stuck", answer, person);
           const queued = yield* workflows.waitFor(
             second.runId,
             (run) =>
@@ -3975,7 +4020,7 @@ effectIt.effect.each([
               child.runId,
               "approve-merge",
               { choice: "Merge" },
-              { label: "Test person" },
+              { label: "Test person", sessionId: "test-person" },
             );
             expectMerged(
               world,

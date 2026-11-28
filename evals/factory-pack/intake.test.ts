@@ -941,6 +941,12 @@ it.each([
     spelling: "its address in another case with a trailing slash",
     spell: (url: string) => `${url.replace("factory/pack", "Factory/Pack")}/`,
   },
+  { autoStart: true, spelling: "a comment link", spell: (url: string) => `${url}#issuecomment-1` },
+  {
+    autoStart: true,
+    spelling: "a notification link",
+    spell: (url: string) => `${url}?notification_referrer_id=x`,
+  },
 ])(
   "T14 with autoStart $autoStart an issue that a task carries by $spelling is recorded as seen, not captured",
   ({ autoStart, spell }) => {
@@ -1020,6 +1026,53 @@ it.each([
           expect(yield* workflows.stored("factory/v1/attempt/")).toEqual([]);
           expect(world.turns).toEqual([]);
           expect(world.startAttempts).toEqual([]);
+        }),
+      ),
+    );
+  },
+);
+
+it.each([1, 2])(
+  "T14 a carried-only tick prefers the first live task to dropped T-%i",
+  (dropped) => {
+    const row = issue("91");
+    const number = dropped === 1 ? 2 : 1;
+    const taskId = `task-${number}`;
+    return withWorld(script([row]), (world) =>
+      world.server(
+        Effect.fn("factoryPack.intake.carriers")(function* (workflows) {
+          for (const n of [1, 2, 3]) {
+            const id = n === 3 ? "another-live-task" : `task-${n}`;
+            yield* workflows.storeSet(`factory/v1/task/${id}`, {
+              v: 1,
+              id,
+              number: n,
+              rev: 1,
+              projectId: PROJECT,
+              title: row.title,
+              description: row.url,
+              lane: n === dropped ? "dropped" : "ready",
+              laneSetAt: AT,
+              parentId: null,
+              blockedBy: [],
+              assignee: null,
+              model: null,
+              source: { _tag: "issue", url: row.url, displayKey: row.displayKey },
+              createdAt: AT,
+              updatedAt: AT,
+            });
+          }
+          yield* workflows.storeSet(bindingKey(PROJECT), binding({ autoStart: false }));
+          const done = yield* tick(world, workflows, "carried-only");
+          expect(done.status).toBe("completed");
+          expect(done.result).toEqual({
+            captured: [],
+            failed: [],
+            carried: [{ taskId, number, projectId: PROJECT, issueKey: row.key }],
+          });
+          expect(yield* workflows.stored(seenKey(PROJECT, row.key))).toEqual([
+            { key: seenKey(PROJECT, row.key), value: { v: 1, taskId } },
+          ]);
         }),
       ),
     );

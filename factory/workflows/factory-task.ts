@@ -1301,7 +1301,7 @@ const factoryTaskPart = workflow(
       pushed = stalled === undefined;
       failure = stalled ?? failure;
     }
-    let agentChoseMergeAnyway = false;
+    let agentRuled = false;
     for (let n = 1; failure !== undefined; n++) {
       stats.asks++;
       const stuck = yield* ask(n === 1 ? "stuck" : `stuck/x${n - 1}`, {
@@ -1322,16 +1322,18 @@ const factoryTaskPart = workflow(
       if (Option.isNone(stuck) || stuck.value.choice === "Stop") {
         return yield* stop("review did not pass");
       }
+      const agentAnswer = stuck.value.answeredBySession === undefined;
+      agentRuled ||= agentAnswer;
       if (stuck.value.choice === "Merge anyway") {
         stats.mergedAnyway = true;
-        agentChoseMergeAnyway = stuck.value.answeredBySession === undefined;
         acceptedHead = reviewedHead;
         break;
       }
       stats.rulings++;
-      const ruling = (stuck.value.reason ?? "").trim();
-      const author =
-        stuck.value.answeredBySession === undefined ? "An agent acting for the person" : "A person";
+      const ruling = (stuck.value.reason ?? "")
+        .replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, " ")
+        .trim();
+      const author = agentAnswer ? "An agent acting for the person" : "A person";
       rulings.push(`${author}: ${ruling}`);
       const stalled = yield* fix(
         `x${n}`,
@@ -1375,10 +1377,7 @@ const factoryTaskPart = workflow(
     const needsAuthorization =
       verifiedWriter !== null && stats.mergedAnyway && acceptedHead !== headSha;
     const needsPerson =
-      agentChoseMergeAnyway ||
-      needsAuthorization ||
-      finalTier === "high" ||
-      config.mergeNeedsPerson;
+      agentRuled || needsAuthorization || finalTier === "high" || config.mergeNeedsPerson;
     const mustAskMerge = needsPerson || config.askMerge;
     if (mustAskMerge) stats.asks++;
     if (

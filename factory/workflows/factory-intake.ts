@@ -9,6 +9,7 @@ import {
   createTask,
   isStored,
   now,
+  readIssueTasks,
   seenKey,
   startPool,
   startTask,
@@ -53,10 +54,24 @@ const CapturedIssue = Schema.Struct({
   start: Schema.Union([Schema.Literals(["started", "running", "dropped", "failed"]), Reason]),
 });
 
+/** An issue that was already a task when intake first met it. */
+const CarriedIssue = Schema.Struct({
+  taskId: Schema.String,
+  number: Schema.Number,
+  projectId: Schema.String,
+  issueKey: Schema.String,
+});
+
 const Failure = Schema.Struct({ projectId: Schema.String, reason: Schema.String });
 const TickResult = Schema.Struct({
   captured: Schema.Array(CapturedIssue),
   failed: Schema.Array(Failure),
+  carried: Schema.optionalKey(Schema.Array(CarriedIssue)),
+});
+const Taken = Schema.Struct({
+  taskId: Schema.String,
+  number: Schema.Number,
+  carried: Schema.Boolean,
 });
 const Problem = Schema.Struct({ problem: Schema.String });
 const PreviewBinding = Schema.Struct({
@@ -71,9 +86,9 @@ const PreviewIssue = Schema.Struct({
   tracker: Schema.String,
   author: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
-  outcome: Schema.Literals(["seen", "start", "capture", "refused"]),
+  outcome: Schema.Literals(["seen", "carried", "start", "capture", "refused"]),
   reason: Schema.Union([
-    Schema.Literals(["already-captured", "eligible", "ambiguous-key"]),
+    Schema.Literals(["already-captured", "already-a-task", "eligible", "ambiguous-key"]),
     Reason,
   ]),
 });
@@ -222,8 +237,9 @@ const issueTitle = (issue: typeof NewIssue.Type) =>
   (issue.title.trim() || issue.displayKey.trim()).slice(0, 200).trimEnd();
 
 /**
- * The issue as a Ready task and its seen record, written together; null when another run saw it
- * first. This run's marker comes first, so a step that runs again gives back the task it wrote.
+ * The issue's task and its seen record, written together: a new Ready task, or the one that
+ * already carries it. Null when another run saw it first. This run's markers come first, so a
+ * step that runs again gives back what it wrote.
  */
 const captureIssue = Effect.fn("factoryIntake.captureIssue")(function* (
   runId: string,
@@ -232,9 +248,21 @@ const captureIssue = Effect.fn("factoryIntake.captureIssue")(function* (
 ) {
   const seen = seenKey(projectId, issue.key);
   const marker = capturedKey(runId, `${projectId}/${issue.key}`);
+  const carriedMarker = store.entry(capturedKey(runId, `carried/${projectId}/${issue.key}`), Taken);
   return yield* store.transaction(
     Effect.gen(function* () {
-      if (!(yield* isStored(marker)) && (yield* isStored(seen))) return null;
+      const replayed = yield* carriedMarker.get;
+      if (Option.isSome(replayed)) return replayed.value;
+      if (!(yield* isStored(marker))) {
+        if (yield* isStored(seen)) return null;
+        const carrier = (yield* readIssueTasks(projectId))(issue.url);
+        if (carrier !== undefined) {
+          const taken = { taskId: carrier.id, number: carrier.number, carried: true };
+          yield* store.entry(seen, TaskRef).set({ v: 1, taskId: carrier.id });
+          yield* carriedMarker.set(taken);
+          return taken;
+        }
+      }
       const created = yield* createTask(
         {
           projectId,
@@ -251,7 +279,7 @@ const captureIssue = Effect.fn("factoryIntake.captureIssue")(function* (
       );
       if ("problem" in created) return yield* Effect.fail(created.problem);
       yield* store.entry(seen, TaskRef).set({ v: 1, taskId: created.task.id });
-      return { taskId: created.task.id, number: created.task.number };
+      return { taskId: created.task.id, number: created.task.number, carried: false };
     }),
   );
 });
@@ -260,7 +288,7 @@ export default [
   workflow(
     "factory-intake",
     {
-      version: 2,
+      version: 3,
       payload: Tick,
       returns: TickResult,
       triggers: [every("5 minutes")],
@@ -277,6 +305,7 @@ export default [
         readBindings,
       );
       const captured: Array<typeof CapturedIssue.Type> = [];
+      const carried: Array<typeof CarriedIssue.Type> = [];
       const failed = [...refused];
       for (const binding of bindings) {
         const { projectId, labels, autoStart } = binding;
@@ -314,11 +343,7 @@ export default [
           }
           const capture = yield* step.try(
             `capture/${projectId}/${issue.key}`,
-            {
-              returns: Schema.NullOr(
-                Schema.Struct({ taskId: Schema.String, number: Schema.Number }),
-              ),
-            },
+            { returns: Schema.NullOr(Taken) },
             captureIssue(run.id, projectId, issue),
           );
           if (capture.outcome === "failed") {
@@ -327,8 +352,13 @@ export default [
           }
           const task = capture.value;
           if (task === null) continue;
+          const { taskId, number } = task;
+          const record = { taskId, number, projectId, issueKey: issue.key };
+          if (task.carried) {
+            carried.push(record);
+            continue;
+          }
           const decision = startDecision(binding, issue, evaluatedAt);
-          const record = { ...task, projectId, issueKey: issue.key };
           if (decision !== "eligible") {
             if (autoStart && decision !== "autostart-off") {
               const slot = `note/${projectId}/${issue.key}`;
@@ -366,14 +396,16 @@ export default [
           });
         }
       }
-      if (captured.length === 0 && failed.length === 0) return yield* skip("no new issues");
-      return { captured, failed };
+      if (captured.length === 0 && carried.length === 0 && failed.length === 0) {
+        return yield* skip("no new issues");
+      }
+      return { captured, failed, ...(carried.length === 0 ? {} : { carried }) };
     }),
   ),
   workflow(
     "factory-intake-preview",
     {
-      version: 1,
+      version: 2,
       payload: Schema.Struct({ projectId: Schema.String }),
       returns: Schema.Union([PreviewResult, Problem]),
     },
@@ -415,6 +447,8 @@ export default [
           for (const key of counts.keys()) {
             if (yield* isStored(seenKey(projectId, key))) seen.add(key);
           }
+          const unseen = rows.some((row) => counts.get(row.key) === 1 && !seen.has(row.key));
+          const carrierOf = unseen ? yield* readIssueTasks(projectId) : () => undefined;
           const evaluatedAt = yield* now;
           const policy = { ...binding, since: binding.since ?? evaluatedAt };
           const issues = rows.map((row): typeof PreviewIssue.Type => {
@@ -431,6 +465,9 @@ export default [
             }
             if (seen.has(row.key))
               return { ...fields, outcome: "seen", reason: "already-captured" };
+            if (carrierOf(row.url) !== undefined) {
+              return { ...fields, outcome: "carried", reason: "already-a-task" };
+            }
             const reason = startDecision(policy, row, evaluatedAt);
             return { ...fields, outcome: reason === "eligible" ? "start" : "capture", reason };
           });

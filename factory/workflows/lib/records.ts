@@ -258,7 +258,7 @@ type TaskWorkflow = Parameters<typeof start<FactoryTaskRunInput>>[0];
 
 // `start` reads only the name and version. A workflow file cannot import another for its
 // definition: the loader would register that file's workflows twice.
-export const FACTORY_TASK_VERSION = 6;
+export const FACTORY_TASK_VERSION = 7;
 const workflowRef = (name: string) =>
   ({ name, version: name === FACTORY_TASK ? FACTORY_TASK_VERSION : 1 }) as unknown as TaskWorkflow;
 
@@ -416,6 +416,20 @@ export const readAll = Effect.fn("factoryPack.readAll")(function* <S extends Dec
 });
 
 export const readTask = (taskId: string) => readRecord(taskKey(taskId), FactoryTask);
+
+/** Finds the task of `projectId` that carries an issue's address, the first made if several do. */
+export const readIssueTasks = Effect.fn("factoryPack.readIssueTasks")(function* (
+  projectId: string,
+) {
+  const found = new Map<string, FactoryTask>();
+  for (const { value: task } of yield* readAll(TASK_PREFIX, FactoryTask)) {
+    if (task.projectId !== projectId || task.source._tag !== "issue") continue;
+    const url = comparableUrl(task.source.url);
+    const earlier = found.get(url);
+    if (earlier === undefined || task.number < earlier.number) found.set(url, task);
+  }
+  return (issueUrl: string) => found.get(comparableUrl(issueUrl));
+});
 
 /** Every attempt recorded for `taskId` that decodes, in number order. */
 export const listAttempts = (taskId: string) =>

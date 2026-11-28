@@ -39,7 +39,7 @@ Press **Start** on a task, or tick the start option when you create it. Software
 1. An agent reads the project and proposes a plan of one to six parts. It changes nothing.
 2. You approve the plan, or drop it.
 3. Each part runs in its own worktree with its own agent. The agent opens a pull request when the project is a Git repository with a remote; with `baseRef` set, it targets that branch. If a local worker in a known Git project with a remote does not return a pull request, Factory asks the same worker once to finish publishing. A missing or unverifiable recovery stops the attempt instead of offering **Accept**.
-4. The workflow waits for the pull request's checks, then a separate review agent reads the change and lists its findings; [How review works](#how-review-works) says which ones block. If the checks fail or the review blocks the merge, the part's agent fixes it, up to two rounds by default. If it still does not pass, you choose **Merge anyway**, **Fix again** or **Stop**. **Fix again** needs a reason: the worker takes it as your ruling for one more round, and the next reviewer is shown it.
+4. The workflow waits for the pull request's checks, then a separate review agent reads the change and lists its findings; [How review works](#how-review-works) says which ones block. If the checks fail or the review blocks the merge, the part's agent fixes it, up to two rounds by default. If it still does not pass, you choose **Merge anyway**, **Fix again** or **Stop**. **Fix again** needs a reason that guides the worker and the next reviewer. If an agent chooses **Fix again** for you, the worker, reviewers and later questions identify the ruling as the agent's. If an agent chooses **Merge anyway** for you, you must approve the merge in the app even when `askMerge` is off.
 5. When `askMerge` is on — or when the pull request classifies as `high` risk (protected paths, missing or mismatched scope/head SHA, unknown checks, or exhausted fix rounds) — you approve the merge; high-risk merges always require an in-app answer from a person even when `askMerge` is off. For a verified GitHub delivery, Factory waits for the host to confirm that the reviewed commit merged into its target. If it finds a local pull request already merged before review could be accepted, it flags the merge rather than marking the task done. **Hold** leaves a verified local task stopped rather than done.
 6. Work that does not need a pull request is shown to you instead. Choose **Accept** or **Redo**. If you choose **Redo** or withdraw the question, the task does not go to **Done**. Once all parts have ended, a question under **Needs you** says a part was not accepted. Answer **Seen** to end the attempt, then start the task again, edit it, or drop it. Nothing reruns the part for you.
 
@@ -94,7 +94,7 @@ t3 workflow start factory-start --input '{"taskId":"<taskId>"}' --key start/<tas
 
 ## Turn issues into tasks
 
-`factory-intake` checks a project's tracker every five minutes and adds each new open issue with your labels as a task in **Ready**. It adds an issue once. Turn it on per project by storing a binding:
+`factory-intake` checks a project's tracker every five minutes and adds each new open issue with your labels as a task in **Ready**. It adds an issue once, and an issue that a task of the same project already carries, however that task was made, is neither added again nor started. Turn it on per project by storing a binding:
 
 ```sh
 t3 workflow store set factory/v1/intake/<projectId> '{"v":1,"enabled":true,"labels":["factory"],"autoStart":false}'
@@ -116,7 +116,7 @@ t3 workflow store set factory/v1/intake/<projectId> '{"v":1,"enabled":true,"labe
 - Intake begins on a project at the first check that finds its binding on. That time is kept under `factory/v1/intake-since/<projectId>` and does not move when you turn the binding off and on again, so issues that were already open are captured but never started for you; start them yourself. If you delete that key, the next check records a new, later time.
 - Only GitHub issues start: other trackers do not say which account opened an issue in a way intake can rely on. GitHub Enterprise logins that contain `_` cannot be listed.
 
-Each check's result, on the Workflows page or with `t3 workflow show <run>`, lists every captured issue with what happened to it: `started`, `running`, `dropped` or `failed`, or the reason it was not started. With `autoStart` on, the task also gets a note giving that reason. When several reasons apply, the first in this table is the one given:
+Each check's result, on the Workflows page or with `t3 workflow show <run>`, lists every captured issue with what happened to it: `started`, `running`, `dropped` or `failed`, or the reason it was not started. With `autoStart` on, the task also gets a note giving that reason. An issue that was already a task is listed under `carried` instead, with that task, and gets no note. When several reasons apply, the first in this table is the one given:
 
 | Reason               | The issue was not started because                                                |
 | -------------------- | -------------------------------------------------------------------------------- |
@@ -139,7 +139,7 @@ t3 workflow start factory-intake-preview --input '{"projectId":"<projectId>"}' -
 t3 workflow show <run>
 ```
 
-It lists the project's open issues with your labels once and gives each an outcome: `start`, `capture` with the reason it would not start, `seen` when intake has already captured it, or `refused` when its key is shared. It treats the binding as on even when it is off, and before intake has begun on the project it treats it as beginning now, so no issue shows `start`. A missing or invalid binding gives a `problem` instead. If the tracker cannot be read, the preview pauses with the tracker's reason; resume it on the Workflows page.
+It lists the project's open issues with your labels once and gives each an outcome: `start`, `capture` with the reason it would not start, `carried` when a task of the project already carries it, `seen` when an earlier check already took it in, or `refused` when its key is shared. It treats the binding as on even when it is off, and before intake has begun on the project it treats it as beginning now, so no issue shows `start`. A missing or invalid binding gives a `problem` instead. If the tracker cannot be read, the preview pauses with the tracker's reason; resume it on the Workflows page.
 
 ## Signals
 

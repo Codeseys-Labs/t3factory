@@ -1769,7 +1769,7 @@ it("WT16 a missing pinned base stops remote review before any lens or merge over
     ),
   ));
 
-it("WT18 only version 6 is registered and factory-start dispatches it", () =>
+it("WT18 only version 7 is registered and factory-start dispatches it", () =>
   scenario(
     H,
     {},
@@ -1779,7 +1779,7 @@ it("WT18 only version 6 is registered and factory-start dispatches it", () =>
           world.definitions
             .filter((definition) => definition.name === name)
             .map((definition) => definition.version),
-        ).toEqual([6]);
+        ).toEqual([7]);
       }
       expect(
         world.definitions.find((definition) => definition.name === "factory-task-part")?.asks
@@ -1794,7 +1794,7 @@ it("WT18 only version 6 is registered and factory-start dispatches it", () =>
       const { runId } = decodeStarted((yield* world.ended(workflows, started.runId)).result);
       expect((yield* workflows.get(runId)).run).toMatchObject({
         workflow: "factory-task",
-        version: 6,
+        version: 7,
       });
       expect(yield* world.ended(workflows, runId, true)).toMatchObject({ status: "completed" });
     }),

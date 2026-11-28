@@ -3312,7 +3312,12 @@ effectIt.effect.each([
       (world) =>
         world.server(
           Effect.fn("factoryPack.test.extraRound")(function* (workflows) {
-            yield* workflows.storeSet("factory/v1/config", { v: 1, askPlan: false, fixRounds: 0 });
+            yield* workflows.storeSet("factory/v1/config", {
+              v: 1,
+              askPlan: false,
+              askMerge: entry.next !== "Merge anyway",
+              fixRounds: 0,
+            });
             const { runId } = yield* startTask(workflows);
             const child = yield* world.child(workflows, runId, 0);
             yield* askStuck(world, workflows, child.runId);
@@ -3326,7 +3331,10 @@ effectIt.effect.each([
             expectTurns(world, child.runId, ["do", "scope/0", "review/0", "disprove/0"]);
             yield* workflows.answer(child.runId, "stuck", { choice: "Fix again", reason: ruling });
             if (entry.next !== null) {
-              yield* askStuck(world, workflows, child.runId, "stuck/x1");
+              const next = yield* askStuck(world, workflows, child.runId, "stuck/x1");
+              expect(next.request).toMatchObject({
+                data: { rulings: [`An agent acting for the person: ${ruling}`] },
+              });
               expect(world.acts).toEqual([]);
               yield* workflows.answer(
                 child.runId,
@@ -3334,6 +3342,9 @@ effectIt.effect.each([
                 entry.next === "Fix again"
                   ? { choice: entry.next, reason: secondRuling }
                   : { choice: entry.next },
+                entry.next === "Fix again"
+                  ? { label: "Person", sessionId: "test-person" }
+                  : undefined,
               );
             }
             if (entry.next !== "Stop") yield* merge(world, workflows, child.runId);
@@ -3402,7 +3413,10 @@ effectIt.effect.each([
                 (turn) => turn.origin.runId === child.runId && turn.origin.step === `fix/x${round}`,
               );
               const reason = round === 1 ? ruling : secondRuling;
-              expect(fix?.prompt).toContain(reason);
+              const author = round === 1 ? "An agent acting for the person" : "A person";
+              expect(fix?.prompt).toContain(
+                `${author} looked at why pull request ${PR_URL} did not pass review and ruled: ${reason}`,
+              );
               // r9 L4: the review's last notes are renderFindings of its open findings.
               expect(fix?.prompt).toContain(
                 reviewNotes(
@@ -3427,7 +3441,7 @@ effectIt.effect.each([
                   (turn) =>
                     turn.origin.runId === child.runId && turn.origin.step === `review/x${round}`,
                 );
-                expect(review?.prompt).toContain(reason);
+                expect(review?.prompt).toContain(`| ${author}: ${reason}`);
                 expect(at(`review/x${round}`)).toBeGreaterThan(at(`checks/x${round}`));
               }
             }
@@ -3439,29 +3453,67 @@ effectIt.effect.each([
   }),
 );
 
-effectIt.effect.each(["Merge anyway", "timeout"] as const)(
-  "P13 the first stuck question preserves %s",
-  (choice) =>
+effectIt.effect.each([
+  { stuck: "timeout", finalAnswer: null },
+  { stuck: "app", finalAnswer: null },
+  { stuck: "agent", finalAnswer: "Merge" },
+  { stuck: "agent", finalAnswer: "Hold" },
+] as const)(
+  "P13 with askMerge off, a stuck answer from $stuck ends with $finalAnswer",
+  ({ stuck, finalAnswer }) =>
     Effect.promise(() =>
       withWorld(script({ changes: true }), (world) =>
         world.server(
           Effect.fn("factoryPack.test.stuckExistingChoices")(function* (workflows) {
-            yield* workflows.storeSet("factory/v1/config", { v: 1, askPlan: false, fixRounds: 0 });
+            yield* workflows.storeSet("factory/v1/config", {
+              v: 1,
+              askPlan: false,
+              askMerge: false,
+              fixRounds: 0,
+            });
             const { runId } = yield* startTask(workflows);
             const child = yield* world.child(workflows, runId, 0);
             yield* askStuck(world, workflows, child.runId);
-            if (choice === "timeout") {
+            const person = { label: "Person", sessionId: "test-person" };
+            if (stuck === "timeout") {
               yield* world.expireQuestion(workflows, child.runId, "stuck");
             } else {
-              yield* workflows.answer(child.runId, "stuck", { choice });
-              yield* merge(world, workflows, child.runId);
+              yield* workflows.answer(
+                child.runId,
+                "stuck",
+                { choice: "Merge anyway" },
+                stuck === "app" ? person : undefined,
+              );
             }
-            const part = yield* world.ended(workflows, child.runId);
+            if (finalAnswer !== null) {
+              const first = yield* ask(world, workflows, child.runId, "approve-merge", "merge", [
+                "Merge",
+                "Hold",
+              ]);
+              expect(first.request).toMatchObject({ data: { riskTier: "standard" } });
+              expect(world.acts).toEqual([]);
+              yield* workflows.signal(
+                { runId: child.runId, wait: first.name },
+                { choice: "Merge" },
+                { id: "agent-merge", answeredBy: "t3 workflow signal" },
+              );
+              const second = yield* ask(
+                world,
+                workflows,
+                child.runId,
+                "approve-merge/person",
+                "merge",
+                ["Merge", "Hold"],
+              );
+              expect(world.acts).toEqual([]);
+              yield* workflows.answer(child.runId, second.name, { choice: finalAnswer }, person);
+            }
+            const part = yield* world.ended(workflows, child.runId, true);
             const done = yield* world.ended(workflows, runId);
-            if (choice === "timeout") {
+            if (stuck === "timeout" || finalAnswer === "Hold") {
               expect(part).toMatchObject({
                 status: "stopped",
-                detail: "review did not pass",
+                detail: stuck === "timeout" ? "review did not pass" : "merge held",
                 result: null,
               });
               expect(done).toMatchObject({
@@ -3470,24 +3522,24 @@ effectIt.effect.each(["Merge anyway", "timeout"] as const)(
               });
               expect(world.acts).toEqual([]);
             } else {
-              // r9 M1: the stuck question and the merge gate, and round 0's raised major.
               expectMerged(
                 world,
                 done,
                 part,
                 PR_URL,
-                partStats({ asks: 2, mergedAnyway: true, findingsRaised: 1 }),
+                partStats({ asks: stuck === "app" ? 1 : 2, mergedAnyway: true, findingsRaised: 1 }),
               );
             }
             // r9 L4: round 0's open major is put to the disprove step.
             expectTurns(world, child.runId, ["do", "scope/0", "review/0", "disprove/0"]);
             expectQuestions(
               world,
-              choice === "timeout"
+              finalAnswer === null
                 ? [[child.runId, "stuck", "stuck"]]
                 : [
                     [child.runId, "stuck", "stuck"],
                     [child.runId, "approve-merge", "merge"],
+                    [child.runId, "approve-merge/person", "merge"],
                   ],
             );
           }),
@@ -3914,7 +3966,11 @@ effectIt.effect.each([
             const data = decodeQuestionData(question.request).data;
             expect(data).toMatchObject(entry.expected);
             for (const field of MERGE_FIELDS) expect(data).toHaveProperty(field);
-            if (entry.kind === "ruling") expect(JSON.stringify(data)).toContain(ruling);
+            if (entry.kind === "ruling") {
+              expect(data).toMatchObject({
+                rulings: [`An agent acting for the person: ${ruling}`],
+              });
+            }
             yield* workflows.answer(
               child.runId,
               "approve-merge",

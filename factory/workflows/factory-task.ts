@@ -1301,6 +1301,7 @@ const factoryTaskPart = workflow(
       pushed = stalled === undefined;
       failure = stalled ?? failure;
     }
+    let agentChoseMergeAnyway = false;
     for (let n = 1; failure !== undefined; n++) {
       stats.asks++;
       const stuck = yield* ask(n === 1 ? "stuck" : `stuck/x${n - 1}`, {
@@ -1323,17 +1324,20 @@ const factoryTaskPart = workflow(
       }
       if (stuck.value.choice === "Merge anyway") {
         stats.mergedAnyway = true;
+        agentChoseMergeAnyway = stuck.value.answeredBySession === undefined;
         acceptedHead = reviewedHead;
         break;
       }
       stats.rulings++;
       const ruling = (stuck.value.reason ?? "").trim();
-      rulings.push(ruling);
+      const author =
+        stuck.value.answeredBySession === undefined ? "An agent acting for the person" : "A person";
+      rulings.push(`${author}: ${ruling}`);
       const stalled = yield* fix(
         `x${n}`,
         failure.problem,
         [
-          `A person looked at why pull request ${prUrl} did not pass review and ruled: ${ruling}`,
+          `${author} looked at why pull request ${prUrl} did not pass review and ruled: ${ruling}`,
           "",
           "Follow that ruling wherever it differs from the review.",
           ...(latest.lastReviewNotes === null
@@ -1370,7 +1374,11 @@ const factoryTaskPart = workflow(
     );
     const needsAuthorization =
       verifiedWriter !== null && stats.mergedAnyway && acceptedHead !== headSha;
-    const needsPerson = needsAuthorization || finalTier === "high" || config.mergeNeedsPerson;
+    const needsPerson =
+      agentChoseMergeAnyway ||
+      needsAuthorization ||
+      finalTier === "high" ||
+      config.mergeNeedsPerson;
     const mustAskMerge = needsPerson || config.askMerge;
     if (mustAskMerge) stats.asks++;
     if (

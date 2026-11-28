@@ -674,7 +674,7 @@ it("L1 L3 L4 M1 a review with no findings approves, is recorded, and merges a cl
               world.definitions
                 .filter((definition) => definition.name === name)
                 .map((definition) => definition.version),
-            ).toEqual([6]);
+            ).toEqual([7]);
           }
           // L4.4: a standard tier runs the brief lens only; L4.5: nothing blocks, no disprove.
           expect(turnSteps(world, child.runId)).toEqual(["do", "scope/0", "review/0"]);
@@ -1590,7 +1590,7 @@ it("M1 a fix round that adds no commit is a no-op fix round", () =>
           const { runId } = yield* start(workflows, { fixRounds: 1 });
           const child = yield* world.child(workflows, runId, 0);
           yield* asked(world, workflows, child.runId, "stuck");
-          yield* workflows.answer(child.runId, "stuck", { choice: "Merge anyway" });
+          yield* workflows.answer(child.runId, "stuck", { choice: "Merge anyway" }, PERSON);
           const part = yield* world.ended(workflows, child.runId);
           expectMerged(part, yield* world.ended(workflows, runId), {
             ...STATS,

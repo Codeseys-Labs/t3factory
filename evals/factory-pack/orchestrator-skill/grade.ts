@@ -1,0 +1,30 @@
+import type { Case } from "./cases.ts";
+
+const after = (answer: string, heading: string) => {
+  const found = new RegExp(`^## ${heading}[ \\t]*$`, "m").exec(answer);
+  return found === null ? undefined : answer.slice(found.index + found[0].length);
+};
+
+const commandsIn = (answer: string) => {
+  const section = after(answer, "Commands")?.split(/^## Message[ \t]*$/m)[0];
+  // To the last fence of the section: a here-document in the block can hold fences of its own.
+  const block = /^```\w*[ \t]*\n([\s\S]*)^```[ \t]*$/m.exec(section ?? "")?.[1];
+  return block?.replace(/^[ \t]*#.*$/gm, "");
+};
+
+/** The problems with `answer` as a reply to `entry`. None is a pass. */
+export const grade = (answer: string, entry: Case): ReadonlyArray<string> => {
+  const text = answer.replaceAll("\r\n", "\n");
+  const sections = { commands: commandsIn(text), message: after(text, "Message") };
+  const problems: Array<string> = [];
+  if (sections.commands === undefined) problems.push("The answer has no Commands section.");
+  if (sections.message === undefined) problems.push("The answer has no Message section.");
+  for (const check of entry.checks) {
+    const section = sections[check.where];
+    if (section === undefined) continue;
+    const missed = check.must !== undefined && !check.must.test(section);
+    const matched = check.mustNot !== undefined && check.mustNot.test(section);
+    if (missed || matched) problems.push(check.problem);
+  }
+  return problems;
+};

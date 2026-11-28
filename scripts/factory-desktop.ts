@@ -512,7 +512,8 @@ const build = Effect.fn("factoryDesktop.build")(function* (
     ],
     stage,
     // On a Windows host upstream's afterPack hook adds about 37 compile-cache files, and its own
-    // 80-file payload check then refuses the app. This skips that hook and the bundle self-check.
+    // 80-file payload check then refuses the app. This skips that hook and, with it, the bundle
+    // self-check, which runs on the packed app below.
     { env: { ...env, T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true" } },
   );
 
@@ -535,6 +536,25 @@ const build = Effect.fn("factoryDesktop.build")(function* (
     return yield* problem("The zip has no T3 Factory v2.exe at its root");
   }
   yield* rejectUpdateFiles(temp);
+  // Upstream's own check of a packed Windows app: its native module loads, its server runs alone.
+  yield* run(
+    "vp",
+    [
+      ...pinned,
+      "exec",
+      "--",
+      "node",
+      "scripts/verify-windows-desktop-artifact.ts",
+      "--app-dir",
+      unpacked,
+      "--arch",
+      "x64",
+      "--build-version",
+      receipt.version,
+    ],
+    stage,
+    { env },
+  );
   const unpackedApp = NodePath.join(output, `win-unpacked-${NodeCrypto.randomUUID()}`);
   yield* fs.rename(unpacked, unpackedApp);
   for (const { name } of artifacts) {

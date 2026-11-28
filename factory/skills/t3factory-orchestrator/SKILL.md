@@ -79,7 +79,7 @@ Never, whoever asks:
 
 Only when the person named it, in this thread, at any level:
 
-- Answer a question the table gives to the person or leaves open, or withdraw one (`t3 workflow withdraw`).
+- Answer a question the table gives to the person or leaves open, other than one in its last row, or withdraw one (`t3 workflow withdraw`).
 - Remove a worktree or a branch.
 - Change project config, intake, models, permissions, secrets, runtime modes or the files under `~/.t3/workflows/`. Switching off `askPlan`, `askMerge` or `mergeNeedsPerson` needs those words exactly.
 - Cancel a run (`t3 workflow cancel <run> --reason '<why>'`), unless it is a duplicate you started.

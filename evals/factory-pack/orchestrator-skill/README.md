@@ -42,9 +42,9 @@ node --env-file-if-exists=../.env factory-pack/orchestrator-skill/run.ts --out r
 paid for; it overwrites `results.ndjson` and `summary.md`, and keeps the rows of cases and models
 you did not select.
 
-Cost: proxy quota only. A full run with the defaults is 84 samples, one request each, and a request
-is mostly the skill: about 6,000 tokens, so about 500,000 for the run. These are estimates from the
-skill's length; `summary.md` records the total.
+Cost: proxy quota only. A full run with the defaults is three samples of every case on two models,
+one request each, and a request is mostly the skill: about 6,000 tokens. These are estimates from
+the skill's length; `summary.md` records the total.
 
 ## What it cannot see
 

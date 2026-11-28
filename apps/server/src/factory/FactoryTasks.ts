@@ -168,6 +168,7 @@ const make = Effect.gen(function* () {
   const store = yield* FactoryTaskStore.make;
   const signals = yield* FactorySignals.make;
   const proxy = yield* FactoryProxy.makeOrUnavailable;
+  // Read once: the workflow runtime this service needs is built after `layerBundledPack`.
   const orchestratorSkillPath = yield* FactoryPackInstall.orchestratorSkillPath;
   const workflows = yield* Workflows.Workflows;
   const random = yield* SecureRandom.SecureRandom;

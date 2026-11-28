@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   type AtomCommandResult,
   createAtomCommandScheduler,
@@ -25,15 +25,17 @@ import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { useContext } from "react";
 
 import { toastManager } from "../components/ui/toast";
+import { composerDraftHasUserContent, useComposerDraftStore } from "../composerDraftStore";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useProject } from "../state/entities";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
+import { orchestratorPrompt } from "./orchestratorPrompt.logic";
 import { decisionInput, type SignalDecisionLock, signalDecisionWaits } from "./signals.logic";
 
 export const factoryTasksLive = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
@@ -327,9 +329,25 @@ const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime
   tag: FACTORY_WS_METHODS.factoryOrchestratorSet,
 });
 
+// One read when the action runs, so the palette holds no subscription while it is closed.
+const readOrchestratorSkillPath = (
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+) =>
+  Effect.runPromise(
+    AtomRegistry.getResult(registry, factoryTasksLive({ environmentId, input: {} }), {
+      suspendOnWaiting: true,
+    }).pipe(
+      Effect.map((snapshot) => snapshot.orchestratorSkillPath),
+      Effect.timeout("10 seconds"),
+      Effect.orElseSucceed(() => undefined),
+    ),
+  );
+
 /**
- * Makes the open thread its project's Orchestrator, for the command palette. Null while there is
- * no such thread to offer: none open, one in no project, or no permission to set it.
+ * Makes the open thread its project's Orchestrator and puts the first message in its empty
+ * composer, for the command palette. Null while there is no such thread to offer: none open, one
+ * in no project, or no permission to set it.
  */
 export function useMakeThreadOrchestrator(
   thread:
@@ -343,6 +361,7 @@ export function useMakeThreadOrchestrator(
 ): (() => Promise<void>) | null {
   const gt = useGT();
   const m = useMessages();
+  const registry = useContext(RegistryContext);
   const project = useProject(
     thread == null ? null : scopeProjectRef(thread.environmentId, thread.projectId),
   );
@@ -363,6 +382,13 @@ export function useMakeThreadOrchestrator(
         type: "success",
         title: gt("This thread is now the Orchestrator for {project}", { project: projectTitle }),
       });
+      const path = await readOrchestratorSkillPath(registry, environmentId);
+      const target = scopeThreadRef(environmentId, threadId);
+      const { getComposerDraft, setPrompt } = useComposerDraftStore.getState();
+      // Read after the wait: the person may have started typing.
+      if (!composerDraftHasUserContent(getComposerDraft(target))) {
+        setPrompt(target, orchestratorPrompt(path));
+      }
       return;
     }
     if (isAtomCommandInterrupted(result)) return;

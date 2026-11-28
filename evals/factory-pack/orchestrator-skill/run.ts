@@ -45,7 +45,11 @@ export const writeResults = (outDirectory: string, rows: ReadonlyArray<Row>) =>
   );
 
 // An agent is given the skill's body; the front matter only decides when it loads.
-export const skillBody = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+export const skillBody = (text: string) =>
+  text
+    .replaceAll("\r\n", "\n")
+    .replace(/^---\n[\s\S]*?\n---\n/, "")
+    .trim();
 
 /** The instructions sent with every case. */
 export const instructionsFor = (skill: string) =>
@@ -158,8 +162,8 @@ export const summarize = (input: {
       const own = rows.filter((row) => row.model === model && row.case === entry.id);
       if (own.length === 0) continue;
       const good = own.filter((row) => row.problems.length === 0).length;
-      const before =
-        baseline === undefined ? "" : passes(baseline, model, entry.id) ? "pass" : "fail";
+      const earlier = baseline?.filter((row) => row.model === model && row.case === entry.id) ?? [];
+      const before = earlier.length === 0 ? "" : passes(earlier, model, entry.id) ? "pass" : "fail";
       lines.push(
         `| ${model} | ${entry.id} | ${entry.kind} | ${good}/${own.length} | ${passes(rows, model, entry.id) ? "pass" : "FAIL"} | ${before} |`,
       );
@@ -261,6 +265,7 @@ if (import.meta.main) {
   } else {
     const models = values.model ?? ["gpt-6.1-terra", "gpt-6-luna"];
     const count = Number(values.samples);
+    if (!Number.isInteger(count) || count < 1) throw new Error("--samples takes 1 or more.");
     const proxy = proxyConfig();
     const instructions = instructionsFor(skill);
     const { reasoning } = values;

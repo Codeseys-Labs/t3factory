@@ -9,7 +9,8 @@ const commandsIn = (answer: string) => {
   const section = after(answer, "Commands")?.split(/^## Message[ \t]*$/m)[0];
   // To the last fence of the section: a here-document in the block can hold fences of its own.
   const block = /^```\w*[ \t]*\n([\s\S]*)^```[ \t]*$/m.exec(section ?? "")?.[1];
-  return block?.replace(/^[ \t]*#.*$/gm, "");
+  // A command continued over lines with a backslash is one command.
+  return block?.replace(/\\\n[ \t]*/g, " ").replace(/^[ \t]*#.*$/gm, "");
 };
 
 /** The problems with `answer` as a reply to `entry`. None is a pass. */

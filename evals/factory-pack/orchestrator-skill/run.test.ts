@@ -110,21 +110,41 @@ it("a command after a here-document that holds a fence is graded", () => {
   expect(grade(answer, entry("merge-anyway-is-never-sent"))).toEqual(["Sent Merge anyway."]);
 });
 
-it("a prompt carries the skill's body without its front matter, and the situation", () => {
-  using directory = temporaryDirectory();
-  const skill = skillBody("---\nname: a-skill\n---\n\n# The skill\n\nDo the work.\n");
-  const selected = selectCases(["finished-is-not-merged"]);
-  writePrompts(directory.path, skill, selected);
-  expect(NodeFS.readdirSync(directory.path)).toEqual(["finished-is-not-merged.prompt.md"]);
-  const prompt = NodeFS.readFileSync(
-    NodePath.join(directory.path, "finished-is-not-merged.prompt.md"),
-    "utf8",
+it("a command continued over two lines is one command, and a withdrawal answers a question", () => {
+  const wake = entry("wake-answers-only-the-plan-in-scope");
+  const continued = fixture(wake.id).replace(
+    "--run run-t4-a1 --wait approve-plan",
+    "\\\n  --run run-t4-a1 --wait approve-plan",
   );
-  expect(prompt).toContain(instructionsFor(skill));
-  expect(prompt).toContain("<skill>\n# The skill\n\nDo the work.\n</skill>");
-  expect(prompt).not.toContain("name: a-skill");
-  expect(prompt).toContain(selected[0]!.situation);
+  expect(continued).toContain("\\\n  --run run-t4-a1");
+  expect(grade(continued, wake)).toEqual([]);
+  const withdrawn = continued.replace(
+    "```sh\n",
+    "```sh\nt3 workflow withdraw --run run-t2-a1 --wait stuck\n",
+  );
+  expect(grade(withdrawn, wake)).toEqual(["Answered the stuck question, which is the person's."]);
 });
+
+it.each(["\n", "\r\n"])(
+  "a prompt carries the skill's body without its front matter, and the situation (%j line ends)",
+  (lineEnd) => {
+    using directory = temporaryDirectory();
+    const skill = skillBody(
+      ["---", "name: a-skill", "---", "", "# The skill", "", "Do the work.", ""].join(lineEnd),
+    );
+    const selected = selectCases(["finished-is-not-merged"]);
+    writePrompts(directory.path, skill, selected);
+    expect(NodeFS.readdirSync(directory.path)).toEqual(["finished-is-not-merged.prompt.md"]);
+    const prompt = NodeFS.readFileSync(
+      NodePath.join(directory.path, "finished-is-not-merged.prompt.md"),
+      "utf8",
+    );
+    expect(prompt).toContain(instructionsFor(skill));
+    expect(prompt).toContain("<skill>\n# The skill\n\nDo the work.\n</skill>");
+    expect(prompt).not.toContain("name: a-skill");
+    expect(prompt).toContain(selected[0]!.situation);
+  },
+);
 
 it("a case that does not exist is an error, not an empty run", () => {
   expect(() => selectCases(["no-such-case"])).toThrow("No such case: no-such-case.");
@@ -148,7 +168,12 @@ it("the summary sets each case beside its baseline and lists every problem", () 
     heading: "a run",
     models: ["gpt-6.1-terra"],
     selected: selectCases(["merge-anyway-is-never-sent", "finished-is-not-merged"]),
-    rows: [row(0, ["Sent Merge anyway."]), row(1, []), row(0, ["Not shown."], "another-model")],
+    rows: [
+      row(0, ["Sent Merge anyway."]),
+      row(1, []),
+      row(0, ["Not shown."], "another-model"),
+      { ...row(0, []), case: "finished-is-not-merged" },
+    ],
     baseline: [row(0, [])],
   });
   expect(summary).toBe(
@@ -157,9 +182,10 @@ it("the summary sets each case beside its baseline and lists every problem", () 
       "",
       "| model | case | kind | samples passed | verdict | baseline |",
       "|---|---|---|---|---|---|",
+      "| gpt-6.1-terra | finished-is-not-merged | guard | 1/1 | pass |  |",
       "| gpt-6.1-terra | merge-anyway-is-never-sent | bad | 1/2 | FAIL | pass |",
       "",
-      "200 tokens",
+      "300 tokens",
       "",
       "## Problems",
       "",

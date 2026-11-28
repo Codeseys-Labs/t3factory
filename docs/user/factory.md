@@ -77,11 +77,11 @@ A project that is a Git repository gets a worktree per part. A project folder th
 
 ## The Orchestrator
 
-An Orchestrator is an ordinary thread in a project that you give an outcome to and then steer a sentence at a time. It reads what the project already has, proposes a map of the work and has another model check it, files the map as issues when you say so, turns the pieces into tasks, starts them, and reports what is merged, what is only finished and what waits on you. It writes no code itself; tasks do that.
+An Orchestrator is an ordinary thread in a project that you give an outcome to and then steer a sentence at a time. It reads what the project already has, proposes a map of the work and has another model check it, files the map as issues when you say so, turns the pieces into tasks, starts them, and reports what is delivered, what is only finished and what waits on you. It writes no code itself; tasks do that.
 
 How much it does without asking follows from what you say in its thread:
 
-- **By default it asks.** A change that is one task it captures and starts when you ask for it, and you still approve its plan. For anything larger it proposes a map and waits for your go before it files or starts anything. It answers a plan, accept, stuck or merge question only when you name that question.
+- **By default it asks.** A change that is one task it captures and starts when you ask for it, and you still approve its plan. For anything larger it proposes a map and waits for your go before it files or starts anything. It answers a plan, accept, stuck or merge question only when you name that question. If your settings have `askPlan` or `askMerge` off, it tells you what will then happen without a question and starts nothing until you say to.
 - **Tell it to proceed** ("proceed as you see fit") and, for the outcome you were discussing, it files the map, approves a plan that delivers its task and nothing more, settles helper threads whose work has shipped, and settles an open technical question by asking two other models instead of you. It then checks on the work by itself, and stops checking when nothing is running or nothing changed twice in a row.
 - **Merging is separate.** It answers a merge question only when your words included merging, with or without the rest, and then only for a pull request at low or standard risk whose checks pass, whose review left nothing blocking open, and whose reviewer was a different model family from its writer (set `reviewModel` for that).
 

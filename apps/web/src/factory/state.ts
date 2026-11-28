@@ -32,10 +32,10 @@ import { useContext } from "react";
 import { toastManager } from "../components/ui/toast";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../composerDraftStore";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useProject } from "../state/entities";
+import { readThreadTurnItems, useProject } from "../state/entities";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
-import { orchestratorPrompt } from "./orchestratorPrompt.logic";
+import { includesOrchestratorPrompt, orchestratorPrompt } from "./orchestratorPrompt.logic";
 import { decisionInput, type SignalDecisionLock, signalDecisionWaits } from "./signals.logic";
 
 export const factoryTasksLive = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
@@ -329,20 +329,26 @@ const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime
   tag: FACTORY_WS_METHODS.factoryOrchestratorSet,
 });
 
-// One read when the action runs, so the palette holds no subscription while it is closed.
+// One read when the action runs, so the palette holds no subscription while it is closed. A live
+// stream's result stays `waiting`, so the read takes its first value and does not wait for that.
 const readOrchestratorSkillPath = (
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
-) =>
-  Effect.runPromise(
-    AtomRegistry.getResult(registry, factoryTasksLive({ environmentId, input: {} }), {
-      suspendOnWaiting: true,
-    }).pipe(
-      Effect.map((snapshot) => snapshot.orchestratorSkillPath),
+) => {
+  const live = factoryTasksLive({ environmentId, input: {} });
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* AtomRegistry.mount(registry, live);
+        const snapshot = yield* AtomRegistry.getResult(registry, live, { suspendOnWaiting: false });
+        return snapshot.orchestratorSkillPath;
+      }),
+    ).pipe(
       Effect.timeout("10 seconds"),
       Effect.orElseSucceed(() => undefined),
     ),
   );
+};
 
 /**
  * Makes the open thread its project's Orchestrator and puts the first message in its empty
@@ -382,8 +388,13 @@ export function useMakeThreadOrchestrator(
         type: "success",
         title: gt("This thread is now the Orchestrator for {project}", { project: projectTitle }),
       });
-      const path = await readOrchestratorSkillPath(registry, environmentId);
       const target = scopeThreadRef(environmentId, threadId);
+      // A thread the Work page started was sent the message already; a second copy would only confuse.
+      const sent = readThreadTurnItems(target).flatMap(({ item }) =>
+        item.type === "user_message" ? [item.text] : [],
+      );
+      if (includesOrchestratorPrompt(sent)) return;
+      const path = await readOrchestratorSkillPath(registry, environmentId);
       const { getComposerDraft, setPrompt } = useComposerDraftStore.getState();
       // Read after the wait: the person may have started typing.
       if (!composerDraftHasUserContent(getComposerDraft(target))) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { orchestratorPrompt } from "./orchestratorPrompt.logic";
+import { includesOrchestratorPrompt, orchestratorPrompt } from "./orchestratorPrompt.logic";
 
 describe("orchestratorPrompt", () => {
   it("names a Windows path as one JSON string with forward slashes", () => {
@@ -17,5 +17,22 @@ describe("orchestratorPrompt", () => {
     expect(orchestratorPrompt(path)).toBe(
       "You are the Orchestrator for this project in T3 Factory. Load the t3factory-orchestrator skill and follow it. Start by listing this project's tasks and telling me what waits on me.",
     );
+  });
+
+  it.each([
+    {
+      label: "the wording with a path",
+      messages: ["hello", orchestratorPrompt("C:/a/SKILL.md")],
+      sent: true,
+    },
+    { label: "the wording without one", messages: [orchestratorPrompt(null)], sent: true },
+    {
+      label: "a message that only quotes it",
+      messages: [`You said: ${orchestratorPrompt(null)}`],
+      sent: false,
+    },
+    { label: "no message", messages: [], sent: false },
+  ])("a thread with $label was sent the first message: $sent", ({ messages, sent }) => {
+    expect(includesOrchestratorPrompt(messages)).toBe(sent);
   });
 });

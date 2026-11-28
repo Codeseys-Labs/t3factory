@@ -997,8 +997,7 @@ it("intake captures two open issues once and skips the next tick", () => {
           autoStart: false,
         });
         const definition = world.definitions.find((entry) => entry.name === "factory-intake");
-        // r10 I7: factory-intake is version 2 only.
-        expect(definition?.version).toBe(2);
+        expect(definition?.version).toBe(3);
         expect(
           definition?.triggers.map((trigger) =>
             trigger.kind === "schedule" ? trigger.schedule : trigger.kind,

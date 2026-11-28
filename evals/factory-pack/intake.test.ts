@@ -142,6 +142,9 @@ const decodePreview = Schema.decodeUnknownSync(
     ),
   }),
 );
+const decodeFiled = Schema.decodeUnknownSync(
+  Schema.Struct({ taskId: Schema.String, number: Schema.Number }),
+);
 const decodeStamp = Schema.decodeUnknownSync(
   Schema.Struct({ v: Schema.Number, since: Schema.String }),
 );
@@ -264,12 +267,12 @@ const previewRow = (row: WorkflowForge.Issue, outcome: string, reason: string) =
   reason,
 });
 
-it("T1 factory-intake is version 2 only, factory-intake-preview version 1 with no trigger, and a tick stamps beside the binding", () =>
+it("T1 factory-intake is version 3 only, factory-intake-preview version 2 with no trigger, and a tick stamps beside the binding", () =>
   withWorld(script([]), (world) =>
     world.server(
       Effect.fn("factoryPack.intake.versions")(function* (workflows) {
         const intake = onlyOf(world.definitions.filter((entry) => entry.name === "factory-intake"));
-        expect(intake.version).toBe(2);
+        expect(intake.version).toBe(3);
         expect(
           intake.triggers.map((trigger) =>
             trigger.kind === "schedule" ? trigger.schedule : trigger.kind,
@@ -282,7 +285,7 @@ it("T1 factory-intake is version 2 only, factory-intake-preview version 1 with n
         const shown = onlyOf(
           world.definitions.filter((entry) => entry.name === "factory-intake-preview"),
         );
-        expect(shown.version).toBe(1);
+        expect(shown.version).toBe(2);
         expect(shown.triggers).toEqual([]);
         // oxlint-disable-next-line t3code/no-inline-schema-compile -- the schema comes from the loaded definition.
         expect(yield* Schema.decodeEffect(shown.payload)({ projectId: PROJECT })).toEqual({
@@ -929,3 +932,96 @@ it("T13 a preview makes exactly one issues.list call, equal to the tick's query"
       }),
     ),
   ));
+
+it.each([
+  { autoStart: false, spelling: "its own address", spell: (url: string) => url },
+  { autoStart: true, spelling: "its own address", spell: (url: string) => url },
+  {
+    autoStart: true,
+    spelling: "its address in another case with a trailing slash",
+    spell: (url: string) => `${url.replace("factory/pack", "Factory/Pack")}/`,
+  },
+])(
+  "T14 with autoStart $autoStart an issue that a task carries by $spelling is recorded as seen, not captured",
+  ({ autoStart, spell }) => {
+    const carried = issue("91");
+    const elsewhere = issue("92", { login: "mallory" });
+    const control = issue("93", { login: "mallory" });
+    return withWorld(script([carried, elsewhere, control]), (world) =>
+      world.server(
+        Effect.fn("factoryPack.intake.carried")(function* (workflows) {
+          const file = Effect.fn("factoryPack.intake.file")(function* (
+            projectId: string,
+            row: WorkflowForge.Issue,
+          ) {
+            const { runId } = yield* workflows.start(
+              "factory-capture",
+              {
+                title: "Filed by hand",
+                projectId,
+                issue: { url: spell(row.url), displayKey: row.displayKey },
+              },
+              { idempotencyKey: `capture/${row.key}` },
+            );
+            return decodeFiled((yield* world.ended(workflows, runId)).result);
+          });
+          const filed = yield* file(PROJECT, carried);
+          // Another project's task does not carry this project's issue.
+          yield* file(NEXT_PROJECT, elsewhere);
+          const filedTask = yield* workflows.stored(`factory/v1/task/${filed.taskId}`);
+          yield* workflows.storeSet(bindingKey(PROJECT), binding({ autoStart, authors: ["octo"] }));
+          yield* workflows.storeSet(stampKey(PROJECT), { v: 1, since: SINCE });
+
+          const before = yield* workflows.stored("factory/v1/");
+          const shown = yield* preview(world, workflows, PROJECT);
+          expect(decodePreview(shown.result).issues).toEqual([
+            { issueKey: "91", outcome: "carried", reason: "already-a-task" },
+            { issueKey: "92", outcome: "capture", reason: "author-not-listed" },
+            { issueKey: "93", outcome: "capture", reason: "author-not-listed" },
+          ]);
+          expect(yield* workflows.stored("factory/v1/")).toEqual(before);
+
+          const first = yield* tick(world, workflows, "tick-1");
+          const { captured } = decodeTick(first.result);
+          expect(captured.map((entry) => entry.issueKey)).toEqual(["92", "93"]);
+          expect(first.result).toEqual({
+            captured: captured.map((entry, index) => ({
+              taskId: entry.taskId,
+              number: 3 + index,
+              projectId: PROJECT,
+              issueKey: entry.issueKey,
+              start: "author-not-listed",
+            })),
+            failed: [],
+            carried: [
+              { taskId: filed.taskId, number: filed.number, projectId: PROJECT, issueKey: "91" },
+            ],
+          });
+          for (const [index, row] of [elsewhere, control].entries()) {
+            yield* expectCaptured(workflows, captured[index]?.taskId ?? "", 3 + index, row);
+          }
+          const seen = [{ key: seenKey(PROJECT, "91"), value: { v: 1, taskId: filed.taskId } }];
+          expect(yield* workflows.stored(seenKey(PROJECT, "91"))).toEqual(seen);
+          expect(yield* workflows.stored(`factory/v1/task/${filed.taskId}`)).toEqual(filedTask);
+          expect(yield* notesOf(workflows, filed.taskId)).toEqual([]);
+          const tasks = yield* workflows.stored("factory/v1/task/");
+          expect(tasks).toHaveLength(4);
+
+          const second = yield* tick(world, workflows, "tick-2");
+          expect(second).toMatchObject({ status: "skipped", detail: "no new issues" });
+          // The task lookup runs only inside an issue's capture step.
+          expect(
+            (yield* workflows.get(second.runId)).steps
+              .map((step) => step.name)
+              .filter((name) => name.startsWith("capture/")),
+          ).toEqual([]);
+          expect(yield* workflows.stored(seenKey(PROJECT, "91"))).toEqual(seen);
+          expect(yield* workflows.stored("factory/v1/task/")).toEqual(tasks);
+          expect(yield* workflows.stored("factory/v1/attempt/")).toEqual([]);
+          expect(world.turns).toEqual([]);
+          expect(world.startAttempts).toEqual([]);
+        }),
+      ),
+    );
+  },
+);

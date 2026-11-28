@@ -79,7 +79,7 @@ A project that is a Git repository gets a worktree per part. A project folder th
 
 An Orchestrator is an ordinary thread in a project that you give an outcome to. It turns the outcome into tasks, starts them, and reports what waits on you. It never answers your plan, accept or merge questions unless you tell it to in the conversation.
 
-Select a project in the project filter, then press **Orchestrator**. If the project has one, its thread opens. If not, a new thread starts with instructions to load the `t3factory-orchestrator` skill; the skill has to be installed where your agent finds skills (see [the fork runbook](../operations/factory-fork.md)). To make a thread the project's Orchestrator, open it and run **Make this thread the project's Orchestrator** from the command palette. Pressing **Orchestrator** later opens that thread.
+Select a project in the project filter, then press **Orchestrator**. If the project has one, its thread opens. If not, a new thread starts with a first message that points the agent at instructions the app installed; there is nothing to set up. An agent whose provider will not let it read a file outside the project has to be allowed to, or told what the file says. To make a thread the project's Orchestrator, open it and run **Make this thread the project's Orchestrator** from the command palette. Pressing **Orchestrator** later opens that thread.
 
 ## Agents and the command line
 

@@ -10,6 +10,7 @@ import * as References from "effect/References";
 import * as FactoryPackInstall from "./FactoryPackInstall.ts";
 
 const PACK = { "lib/helper.ts": "helper", "run.ts": "workflow" };
+const SKILL = "helper";
 // The digests `scripts/factory-pack.test.ts` expects the script to record for the same text.
 const HELPER = "e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a";
 const WORKFLOW = "da7f739f627198465eeab537a6f7a435dc4a0c332f9e4a8462293eb3f4ab7ee0";
@@ -21,7 +22,17 @@ const setup = Effect.gen(function* () {
   const home = path.join(root, "home");
   yield* fs.makeDirectory(home);
   const workflows = path.join(home, "workflows");
-  return { fs, path, root, home, workflows, manifest: path.join(workflows, ".factory-pack.json") };
+  const skillFolder = path.join(home, "skills", "t3factory-orchestrator");
+  return {
+    fs,
+    path,
+    root,
+    home,
+    workflows,
+    manifest: path.join(workflows, ".factory-pack.json"),
+    skillFolder,
+    skillFile: path.join(skillFolder, "SKILL.md"),
+  };
 });
 
 /** What `effect` logged, at every level, each as the arguments it was logged with. */
@@ -55,12 +66,13 @@ it.layer(NodeServices.layer)("FactoryPackInstall", (it) => {
   it.effect.each([
     { label: "there is no pack", elsewhere: false, pack: null, warned: 0 },
     { label: "the workflows folder is elsewhere", elsewhere: true, pack: PACK, warned: 1 },
-  ])("leaves the home untouched when $label", ({ elsewhere, pack, warned }) =>
+  ])("leaves the home untouched when there is no skill and $label", ({ elsewhere, pack, warned }) =>
     Effect.gen(function* () {
       const { fs, path, root, home, workflows } = yield* setup;
       const logs = yield* logged(
-        FactoryPackInstall.install({
+        FactoryPackInstall.installAll({
           pack,
+          skill: null,
           home,
           workflows: elsewhere ? path.join(root, "elsewhere") : workflows,
         }),
@@ -73,8 +85,14 @@ it.layer(NodeServices.layer)("FactoryPackInstall", (it) => {
 
   it.effect("installs every file and the manifest, and rewrites nothing the second time", () =>
     Effect.gen(function* () {
-      const { fs, path, home, workflows, manifest } = yield* setup;
-      yield* FactoryPackInstall.install({ pack: PACK, home, workflows });
+      const { fs, path, home, workflows, manifest, skillFolder, skillFile } = yield* setup;
+      const input = { pack: PACK, skill: SKILL, home, workflows };
+      yield* FactoryPackInstall.installAll(input);
+      assert.strictEqual(yield* fs.readFileString(skillFile), SKILL);
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(skillFolder, ".factory-pack.json")),
+        `${JSON.stringify({ v: 1, files: { "SKILL.md": HELPER } })}\n`,
+      );
       assert.strictEqual(yield* fs.readFileString(path.join(workflows, "run.ts")), "workflow");
       assert.strictEqual(
         yield* fs.readFileString(path.join(workflows, "lib", "helper.ts")),
@@ -97,7 +115,7 @@ it.layer(NodeServices.layer)("FactoryPackInstall", (it) => {
         remove: (...args) => Effect.andThen(touch(args[0]), fs.remove(...args)),
       });
       const logs = yield* logged(
-        FactoryPackInstall.install({ pack: PACK, home, workflows }).pipe(
+        FactoryPackInstall.installAll(input).pipe(
           Effect.provideService(FileSystem.FileSystem, recording),
         ),
       );
@@ -184,7 +202,56 @@ it.layer(NodeServices.layer)("FactoryPackInstall", (it) => {
     }),
   );
 
-  it.effect("logs once and does not fail its caller when the folder cannot be written", () =>
+  it.effect.each([
+    { label: "a workflow is in the way", taken: "workflow", workflows: false, skill: true },
+    { label: "the workflows folder is elsewhere", taken: null, workflows: false, skill: true },
+    { label: "the skill is in the way", taken: "skill", workflows: true, skill: false },
+  ])("installs the workflows ($workflows) and the skill ($skill) when $label", (expected) =>
+    Effect.gen(function* () {
+      const { fs, path, root, home, workflows, skillFile } = yield* setup;
+      const { taken } = expected;
+      if (taken !== null) {
+        const file = taken === "skill" ? skillFile : path.join(workflows, "run.ts");
+        yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+        yield* fs.writeFileString(file, "mine");
+      }
+      const logs = yield* logged(
+        FactoryPackInstall.installAll({
+          pack: PACK,
+          skill: SKILL,
+          home,
+          workflows: taken === null ? path.join(root, "elsewhere") : workflows,
+        }),
+      );
+      assert.strictEqual(
+        yield* fs.exists(path.join(workflows, "lib", "helper.ts")),
+        expected.workflows,
+      );
+      assert.strictEqual(yield* fs.readFileString(skillFile), expected.skill ? SKILL : "mine");
+      assert.lengthOf(warnings(logs), 1);
+    }),
+  );
+
+  it.effect("updates the skill it installed, and leaves an edited one alone", () =>
+    Effect.gen(function* () {
+      const { fs, home, skillFile } = yield* setup;
+      yield* FactoryPackInstall.installSkill({ skill: SKILL, home });
+      yield* FactoryPackInstall.installSkill({ skill: "newer", home });
+      assert.strictEqual(yield* fs.readFileString(skillFile), "newer");
+
+      yield* fs.writeFileString(skillFile, "mine");
+      const logs = yield* logged(FactoryPackInstall.installSkill({ skill: "newest", home }));
+      assert.strictEqual(yield* fs.readFileString(skillFile), "mine");
+      assert.deepStrictEqual(warnings(logs), [
+        [
+          "The bundled Orchestrator skill is not installed: the file in its place is not what was installed",
+          { paths: [skillFile] },
+        ],
+      ]);
+    }),
+  );
+
+  it.effect("logs each once and does not fail its caller when the home cannot be written", () =>
     Effect.gen(function* () {
       const { fs, home, workflows, manifest } = yield* setup;
       const readOnly = FileSystem.FileSystem.of({
@@ -192,13 +259,16 @@ it.layer(NodeServices.layer)("FactoryPackInstall", (it) => {
         writeFile: (file) => Effect.fail(denied(file)),
       });
       const logs = yield* logged(
-        FactoryPackInstall.install({ pack: PACK, home, workflows }).pipe(
+        FactoryPackInstall.installAll({ pack: PACK, skill: SKILL, home, workflows }).pipe(
           Effect.provideService(FileSystem.FileSystem, readOnly),
         ),
       );
       assert.deepStrictEqual(
         warnings(logs).map((message) => (Array.isArray(message) ? message[0] : message)),
-        ["The bundled workflow pack is not installed"],
+        [
+          "The bundled Orchestrator skill is not installed",
+          "The bundled workflow pack is not installed",
+        ],
       );
       assert.isFalse(yield* fs.exists(manifest));
     }),

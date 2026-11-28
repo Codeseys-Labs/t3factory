@@ -52,6 +52,7 @@ import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useWorkflowEnvironmentIds } from "../components/workflows/useWorkflowEnvironmentIds";
 import { useRememberWorkEnvironment } from "./FactoryWorkSidebarItem";
 import { NewTaskDialog } from "./NewTaskDialog";
+import { orchestratorPrompt } from "./orchestratorPrompt.logic";
 import { ProxyDialog } from "./ProxyDialog";
 import { SignalsDialog } from "./SignalsDialog";
 import { pendingTotal } from "./signals.logic";
@@ -89,9 +90,6 @@ const EVERY_PROJECT = "";
 const NO_TASKS: ReadonlyArray<FactoryTaskSummary> = [];
 const NO_RUNS: ReadonlyArray<WorkflowRun> = [];
 const NO_QUESTIONS: ReadonlyArray<WorkflowQuestion> = [];
-// Sent to an agent as the first message of its thread, so it stays in English.
-const ORCHESTRATOR_PROMPT =
-  "You are the Orchestrator for this project in T3 Factory. Load the t3factory-orchestrator skill and follow it. Start by listing this project's tasks and telling me what waits on me.";
 
 function WorkEmpty({
   title,
@@ -280,7 +278,7 @@ export function WorkPage() {
     }
     // A null answer means the person went elsewhere meanwhile; only a throw is a failure.
     void handleNewThread(scopeProjectRef(environmentId, projectId), {
-      prompt: ORCHESTRATOR_PROMPT,
+      prompt: orchestratorPrompt(snapshot?.orchestratorSkillPath),
     }).catch(() =>
       toastManager.add({ type: "error", title: gt("T3 Code could not open a new thread.") }),
     );

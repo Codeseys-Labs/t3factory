@@ -13239,5 +13239,716 @@
   "9a0d4e2bbb72187d": "Aby podnieść blok, naciśnij Spację lub Enter. Przesuwaj go strzałkami, upuść Spacją lub Enterem, a anuluj Escape.",
   "e4ed2fe1630d8098": "{item} jest nad {target}.",
   "b0fd34adb523d69c": "Upuszczono {item} na {target}.",
-  "f8dbc1bf18416476": "{item} wrócił na swoje miejsce."
+  "f8dbc1bf18416476": "{item} wrócił na swoje miejsce.",
+  "0094310916298140": "Tablica",
+  "02d5fa3cda9e56cd": "Nieukończone",
+  "03833d787c4c8e17": "kanał przekracza 256 KB",
+  "0532ec85f9970a4a": "Oprogramowanie",
+  "05a4585797d30e34": [
+    "Przypięte wersje: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", konsola",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "."
+  ],
+  "05ac7284b77b849c": "Użyj ich wersji",
+  "05ce33cc16f8a854": "Wymagania wstępne",
+  "06491a5281cc2d5b": "Wyświetlono 200 najnowszych pozycji.",
+  "069abdf7d6ce5cf5": "Cofnij",
+  "073a25ded88a125a": "Brak połączenia z danymi o użyciu tego serwera proxy.",
+  "0822282c37437989": "Otwórz widok Praca",
+  "0930858b7d7bdab6": "Projekt",
+  "0a8bcf0e5974e640": "Pytanie",
+  "0af077539f2098b3": "Opis",
+  "0be2b0b2bfc14f49": "{count, plural, one {Praca. Wymaga uwagi: co najmniej {count}} other {Praca. Wymaga uwagi: co najmniej {count}}}",
+  "0c5a902c82380de8": "Nie udało się zaplanować pracy.",
+  "0d567a0fbe503c02": "Pracę zapisano na później.",
+  "0ddb69435fb951d8": "Projekt",
+  "0e7829110b2ebbbf": "Zmienił się tylko numer rewizji. Żadne pole nie uległo zmianie.",
+  "0f30543ecf6fd3bc": "Przypięta wersja serwera proxy nie jest dostępna na ten komputer.",
+  "0fe5811407f794ec": "Nie ma jeszcze notatek.",
+  "1009946ef341665a": "Instalacja lub odinstalowywanie zostały przerwane. Odinstaluj program, aby usunąć pozostałości, a potem zainstaluj go ponownie.",
+  "1119c65be9b7bcc6": "Przegląd",
+  "114ebd0b99ebb95b": "Kanały",
+  "1188438b8ba6c36d": "Dane logowania z poprzedniej instalacji pozostają na tym komputerze.",
+  "121999b234ff2db3": "Blokowane przez",
+  "161ce3bef64dc505": "Aby zmienić ustawienia serwera proxy, użyj sparowanego urządzenia z uprawnieniem do zarządzania dostawcami w tym środowisku.",
+  "16543672eb03378c": "Zadanie",
+  "165803dbcb0970a8": "Nie ma jeszcze zadań",
+  "166dd770f23756a1": "Poważne",
+  "171fa8f63668276b": "Notatka",
+  "1769f97c40ed0dc1": "Aby dodać pierwsze, wybierz \"Nowe zadanie\".",
+  "189bd91afaa64f57": "Dostarczone",
+  "18b59adce2349c35": "Nie przeprowadzono próby podważenia",
+  "19c3c1a9ac268e42": "Ten wątek pełni teraz funkcję Orkiestratora projektu {project}",
+  "1a7d1a75fcf8e90a": "Po przeglądzie zmienił się HEAD. Ustalenia nie są wiążące.",
+  "1bad9d7b05e8f610": "Ukończone",
+  "1bc9734fc0696002": "kanał zawiera encję niezdefiniowaną w XML",
+  "1bd9c23390d35939": "serwer nie odpowiedział w ciągu 5 sekund",
+  "1d555a5abc4e2167": [
+    "Działa na porcie",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "1da04a9d790cb95b": "Tytuł",
+  "211b165f3075a095": "Serwer proxy modeli wprowadza teraz inną zmianę. Spróbuj ponownie, gdy ją zakończy.",
+  "21254b0cf7488b28": "Odrzucone",
+  "216c7e223db0c2c3": "Zamknij zadanie",
+  "223f08b8db5c65f4": "Nie udało się uruchomić programu serwera proxy.",
+  "22a0c5d5c5121355": "Scal",
+  "23aa75365aeeaecf": "Nie uruchomiono",
+  "23c5142879bffe19": "Przejdź do zadania...",
+  "24a5ed46772567f9": "Wczytywanie przebiegów procesu. Zadania powiązane z przebiegiem mogą jeszcze zmienić kolumnę.",
+  "24ecbd05716ac96b": [
+    "Przestać obserwować",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "25ad38609b25c9ba": "{count, plural, one {Ustalenia blokujące: {count}} other {Ustalenia blokujące: {count}}}",
+  "2657b67031e6362c": "Zadania",
+  "274678b3367dacf0": "Ukryj ustalenia dotyczące części {n}",
+  "2782905be91e0179": "Nikt",
+  "28e1ddaf54c703d5": "Ukończone",
+  "2955125548dfef17": "Otwórz w przeglądarce na tym komputerze.",
+  "29f578cc41aa9f45": "Nie udało się przenieść zadania {task} z powrotem",
+  "2a6452bf54cd9476": "Należy do",
+  "2abf58f8384fe4a8": "Przypisano do",
+  "2b895ef0b0e9ad8c": "Numer",
+  "2c0aa5ba4eebc412": "Zapisz",
+  "2c87759394b65c15": "Odinstaluj",
+  "2d171b3f2bfb1d88": "Ten serwer nie działa z lokalnej kopii repozytorium Factory, więc nie ma przypiętego manifestu.",
+  "2d566d79a5dfada8": "Model",
+  "2d82b077c1a79f9e": "Ukończone",
+  "2da5e7fcc81de0f6": "Drobne",
+  "2dbd7dd181026a38": "Uruchom",
+  "2e1f42066eed2aa5": "Zablokowane",
+  "2f004248af316101": "Brakuje przypiętego manifestu albo manifest jest nieprawidłowy. Nic nie pobrano.",
+  "3034167b1fed95ab": "Zadanie utworzono, ale się nie uruchomiło.",
+  "31938a4e8e21636b": "{count}+",
+  "33544dea21c9d7c9": "Zmienił się HEAD",
+  "339dae6f825c6866": "Ustaw ten wątek jako Orkiestratora projektu",
+  "34fabd5b00324ca9": "Rodzaj",
+  "3acc2e4803ca995a": "Tytuł",
+  "3ace5eff11c0f9f9": "Zanim cokolwiek zatrzymasz, ustal, który proces nasłuchuje na tym porcie na wybranym komputerze. Gdy port będzie wolny, wybierz \"Uruchom\".",
+  "3bd8b55944df1bf4": "Otwórz T-{number}",
+  "3c0f7b24ac041b05": "Dodaj notatkę",
+  "3d08cdd31183989c": "Nic nie wymaga teraz uwagi.",
+  "3fc29e62ef7cb9af": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "nie ma połączenia"
+  ],
+  "3fe1ef14bc3e5dc0": "Archiwum serwera proxy nie zawierało dokładnie pięciu oczekiwanych plików. Niczego nie zainstalowano.",
+  "401acc7606948304": "Projekt",
+  "410a433c8f7c9a69": "Przypisano do",
+  "4334b45d7d7d146f": "Nie udało się usunąć koncentratora serwera proxy z ustawień tego serwera. Niczego nie odinstalowano. Spróbuj ponownie.",
+  "43b7f004759517c6": "Tor",
+  "443c6b0f4bd5c6ab": "Nie udało się odczytać pliku ustawień serwera proxy, więc go nie uruchomiono. Odinstaluj go z zachowaniem danych logowania, a następnie zainstaluj ponownie.",
+  "443df25339924a1a": "Graf",
+  "4601d8c6cfb99f21": "Praca",
+  "46fddc20d2f63b4c": "Podjęte próby:",
+  "47850e3c9c9e5a88": "Część {n}",
+  "48fc54a50627134f": "Oczekuje",
+  "4981ae28b841b971": "Nie udało się ustawić tego wątku jako Orkiestratora",
+  "4a0f8fca00706810": "Orkiestrator",
+  "4bd7266ef7aad7a5": "Notatki",
+  "4d1cd81aa3cd84df": "Wczytywanie planu…",
+  "4d43bfbe25a96b3f": "Próba obalenia zakończyła się powodzeniem",
+  "4dc25097b06a98db": "Wynik pracy",
+  "4f352fa61dc4ef61": [
+    "Przepływy pracy są wyłączone na tym serwerze. Włącz je w sekcji",
+    " ",
+    {
+      "c": "Ustawienia → Laboratorium",
+      "i": 1,
+      "t": "Link"
+    },
+    ", a następnie uruchom zadanie ponownie."
+  ],
+  "4f6fe0c78d4b441a": "https://example.com/feed.xml",
+  "4fd41cd4bac9af2c": "Trwa praca",
+  "513b0829d813281c": "Zatwierdzono",
+  "51d78514e4664564": "Przestań obserwować",
+  "51edd50ae2724586": "Nie udało się pobrać przypiętego pliku. Niczego nie zainstalowano.",
+  "526095bfb6c23988": "Odinstalować serwer proxy modeli?",
+  "530fb0a2f5ef2231": "nie udało się ustalić adresu dla nazwy hosta",
+  "5358695254685d38": [
+    "Przypięta wersja nie jest dostępna dla tej maszyny (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")."
+  ],
+  "5518fdfcf609d23d": "Adres kanału",
+  "57194817096f4a56": "Przyjęto",
+  "575baf31cbdf9bab": "nazwa hosta wskazuje na adres prywatny, lokalny lub zastrzeżony",
+  "57b36fa6ad882791": "To zadanie zmieniono w innym miejscu",
+  "5821325e13e8329b": "{count, plural, one {Praca, {count} pozycja wymaga uwagi} other {Praca, liczba pozycji wymagających uwagi: {count}}}",
+  "59a6d461bd74bdd2": "serwer odpowiedział kodem {status}",
+  "5a7b57a94fd37f07": "Serwer proxy modeli jest już zainstalowany na tym serwerze.",
+  "5ad462f4acd1df24": "Praca jest w toku lub została tu przeniesiona ręcznie.",
+  "5bf5bb285f190ce3": "Nie można tu wyświetlić planu. Otwórz uruchomienie, aby go zobaczyć.",
+  "5cabe0f3106a1eca": "Ten serwer obserwuje już maksymalną liczbę kanałów: 20.",
+  "5cb583427721b345": "Sprawdzanie uruchomienia…",
+  "5d0933c767afcdfe": "Nie udało się odrzucić tej pozycji",
+  "5e15635f0c285d0f": "To zadanie zmieniono w innym miejscu i wczytano ponownie. Spróbuj jeszcze raz.",
+  "5e4450e1ebf3d038": "Nieznane",
+  "5fa5a990abec3975": "Jeszcze nie odczytano",
+  "60443360213f097d": "Podjęto decyzję",
+  "61797b167ce0f4c9": "serwer zwrócił przekierowanie, a Sygnały nie obsługują przekierowań",
+  "619fbf565fe5931c": "Klucz administracyjny musi mieć od 16 do 64 znaków drukowalnych i nie może zawierać spacji.",
+  "61d02659d26642aa": [
+    "Serwer proxy modeli na hoście",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "6243b0090ac24fe0": "Kolumna",
+  "635ce74b53610864": {
+    "d": {
+      "b": {
+        "one": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — tyle wpisów sygnałów nie udało się odczytać."
+          ],
+          "i": 2,
+          "t": "C2"
+        },
+        "other": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — tyle wpisów sygnałów nie udało się odczytać."
+          ],
+          "i": 2,
+          "t": "C2"
+        }
+      },
+      "t": "p"
+    },
+    "i": 1,
+    "t": "Plural"
+  },
+  "66372fd8b40675b7": "kanał zawiera niepoprawny składniowo XML",
+  "669fc276c14e6e3b": "W toku",
+  "66a5dbbae70d81ce": "Nie udało się rozpocząć zadania.",
+  "66fc6f5af8b33801": "Zmieniono po przyjęciu",
+  "67e0bab89cac2736": "adres nie używa protokołu HTTPS",
+  "681ef78e5c4a2fce": "Na tym serwerze nie można odczytać przypiętego manifestu. Serwer proxy może zainstalować tylko serwer działający z lokalnej kopii repozytorium Factory.",
+  "6828296ea374e663": "Zachowaj moją wersję",
+  "689cbadd9c78ab60": "Zainstalowany i zatrzymany.",
+  "690a337e8dc06a36": [
+    "Nie udało się wczytać uruchomień przepływów pracy, więc karty nie pokazują ich stanu. Sprawdź przepływy pracy w sekcji",
+    " ",
+    {
+      "c": "Ustawienia → Laboratorium",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
+  "6a0656e8e0e14b1b": "Do zrobienia",
+  "6a24d37af543b392": "Przyjęto z obserwowanego kanału w rewizji {revision}. Sama pozycja jest dostępna w Sygnałach.",
+  "6a79e70aa91adb5c": "Nie pojawił się ponownie",
+  "6ab05d286639293e": "Instalowanie…",
+  "6af1920a1db1a000": "Brak",
+  "6df6d3f7a704fdc0": "Zamknięto",
+  "6e1321d322cc310f": "Serwer proxy uruchomił się pięć razy, ale jego interfejs administracyjny API nie odpowiadał. Nie podjęto kolejnej próby.",
+  "6e584fc66511e1f6": "W sekcji Użycie ten serwer proxy widnieje jako centrum o nazwie Factory proxy.",
+  "6e854b5468c726ae": "Projekt",
+  "6e96ce482c3d701e": "Odrzucono",
+  "6ef815722cc9e485": "{n, plural, one {Sygnały, {n} pozycja oczekuje} other {Sygnały, liczba oczekujących pozycji: {n}}}",
+  "6f7f4e5329bdc6af": "Praca",
+  "6fbd0df6a44c288c": "Artefakt spoza listy",
+  "6fd6d050dbc62587": "Wymaga uwagi",
+  "71509d79af0cc5de": "Nie podjęto jeszcze żadnej decyzji.",
+  "717e4da671441925": [
+    "Przypięto nowe wersje: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", konsola",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ". Aby z nich korzystać, odinstaluj serwer proxy z zachowaniem danych logowania i zainstaluj go ponownie."
+  ],
+  "7180adf1efc1dc6b": "Ostatnia próba odczytu nie powiodła się ({date}): {reason}",
+  "71b118ff5d9edcdb": "Protokół",
+  "7228aeee9ad7fd66": "Rozmiar lub suma SHA-256 pobranego pliku nie zgadza się z przypiętymi wartościami. Niczego nie zainstalowano.",
+  "728f745345c6b7e2": [
+    "Port",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "jest zajęty. Ostatni zapisany identyfikator procesu serwera proxy to",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "."
+  ],
+  "735366a7be3e89d3": "Plik",
+  "76a46c1775f13048": "Pojawił się ponownie",
+  "777e492521fb5acd": "Serwer proxy modeli",
+  "784cc87d53bef4c8": "Odczytano {date}",
+  "788c4835f1c28d4e": "Porzucono zadanie {task}",
+  "790c1653105ddbc3": "Przegląd utknął",
+  "79c2aa22caf69a8e": "W toku",
+  "7addd33034d8cd76": "nie udało się odczytać lub zapisać rekordu kanału. Usuń kanał, a potem zacznij go ponownie obserwować",
+  "7b2dad70a32ea8b2": "Opis zadania",
+  "7d31a6f0c50d539d": "Ustalenia z przeglądu",
+  "7de39043b87f7cf1": "Plan",
+  "7e63a744e9cbb25c": "Nie udało się przyjąć tej pozycji",
+  "7fdb1f8753f3532b": "Tor",
+  "8093eaa7292a8a05": "W tej próbie nie powstał plan.",
+  "80b1e0d96c7b16f2": "Osoba przypisana",
+  "80f417f89cc031bb": "Na tym serwerze nie zainstalowano serwera proxy modeli.",
+  "814d81c5aa5972ee": "Poprzednie proxy może nadal działać. Na wybranej maszynie ustal, który proces nasłuchuje na porcie proxy, zanim cokolwiek zatrzymasz. Następnie spróbuj ponownie.",
+  "81f42e4fe24fde8b": "Tylko publiczne adresy HTTPS na porcie 443. Serwer odczytuje każdy kanał najwyżej raz na godzinę i nigdy nie otwiera zawartych w nim linków.",
+  "8272831b240c3588": "Usuń też zapisane dane logowania",
+  "828fa78ef4e9dbb9": "Ścieżka nawigacji w sekcji Praca",
+  "830c1e7c48367144": "Runda {at}",
+  "8366df9f0cc4f27c": "Zadanie ma taki sam tytuł jak wpis. Przed uruchomieniem zadania opisz w nim, co ma zostać zrobione.",
+  "83cdea9b8f365bb3": "kanał ma więcej niż 32 poziomy zagnieżdżenia elementów",
+  "842fde6f13ecd74d": "Nie można odczytać pliku ustawień serwera proxy modeli. Odinstaluj proxy, zachowując dane logowania, a następnie zainstaluj je ponownie.",
+  "85b817ff89412d77": "Nie udało się wyłączyć centrum proxy w ustawieniach tego serwera.",
+  "85d0ee772919c83e": "Zaktualizowano",
+  "8722ba26b480af71": "Obalono",
+  "8831bf8b03749675": "kanał nie jest zapisany w czystym UTF-8",
+  "892065b607da928c": "Na tym serwerze nie ma zadania z tym linkiem.",
+  "89b9819e837118f2": "Zacznij obserwować kanał na karcie Kanały, aby zobaczyć tutaj jego wpisy.",
+  "8a4dae605368b6a0": "Serwer proxy modeli jest niedostępny na tym serwerze.",
+  "8b14a12660038932": "Gotowe",
+  "8b31ee36486f3ec1": "Ten serwer nie obsługuje funkcji Praca",
+  "8c4e70af62cadc27": "Porzucone",
+  "8ced30a3c5d181bb": "Podzadania",
+  "8dc8dc83d37855f0": "Praca, nie udało się uwzględnić wszystkich środowisk w zliczaniu",
+  "8e09a072d3dc8145": "Tor",
+  "8ecb6aaa21d7a77c": "Wiedza",
+  "8ed7ebb992529278": "Ty",
+  "8ef6bd7b080d04e5": "Niepowodzenie",
+  "90f6200d64701328": "Klucz jest generowany podczas instalacji i nie jest wyświetlany, więc nie można korzystać z konsoli. Aby z niej skorzystać, odinstaluj proxy, zachowując dane logowania, a potem zainstaluj je ponownie i wpisz własny klucz.",
+  "9160bff2a14a7bbf": "Jeszcze nie rozpoczęto.",
+  "91fe864350610824": "Porzucone",
+  "92265c1181a4bced": "Dodano jako T-{number}",
+  "922d764133c8c427": "kanał zawiera deklarację DTD lub deklaracje encji",
+  "9318b94feca01612": "Instaluje ustaloną wersję CLIProxyAPI na maszynie tego środowiska, uruchamia ją obok serwera i łączy z nią sekcję Użycie. CLIProxyAPI nasłuchuje tylko na tej maszynie.",
+  "93d697753aca4033": "Drobna uwaga",
+  "95e902781dfaab8f": [
+    "Ponowne uruchamianie po zatrzymaniu, próba",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "z 5…"
+  ],
+  "96a6809814dca07e": "Lista",
+  "96dfc9f03d480197": "Zatwierdź plan",
+  "97e74d10555a5e2b": "Grupuj według zadań nadrzędnych",
+  "98d4d87d8f20aa5c": "Klucz administracyjny (opcjonalnie)",
+  "9922804e4af97f5b": "Brak",
+  "9a081baf4574cff9": "Rodzaj",
+  "9b7329363a9a50b0": "Wymaga uwagi",
+  "9cdaa59fce53966b": "Oceniający",
+  "9e4689c5d789b845": {
+    "d": {
+      "b": {
+        "one": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " (otwarte blokady)"
+          ],
+          "i": 2,
+          "t": "C2"
+        },
+        "other": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " (otwarte blokady)"
+          ],
+          "i": 2,
+          "t": "C2"
+        }
+      },
+      "t": "p"
+    },
+    "i": 1,
+    "t": "Plural"
+  },
+  "9e666c8df9f25155": "adres wskazuje host lokalny",
+  "9eda62107551fc6d": "Wszystkie projekty",
+  "9f5f9a79d7041da4": "Ukryj plan",
+  "9f62431445e9e436": "Brak połączenia z {name}. Utwórz zadanie, gdy połączenie wróci.",
+  "9fca94148b0130b4": "Przeniesiono dalej",
+  "a0e1faa6b01b4f41": [
+    "Proxy zostanie zatrzymane, a jego program, ustawienia i klucze zostaną usunięte z maszyny",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", a jego centrum zniknie z sekcji Użycie."
+  ],
+  "a0f7d217daefa9db": "Przegląd",
+  "a11a289f43a92f17": "Opis",
+  "a1fd8b8c39d2e390": "Próba obalenia nie powiodła się",
+  "a26c1d48b7de6b24": "Artefakty i potwierdzenia",
+  "a38cf2c6ea18b77f": "Nie powiodło się.",
+  "a3a54668bf39c221": "Nie zatwierdzono",
+  "a58a2368e460fc8b": "Wyświetlane są 2000 najnowszych zadań.",
+  "a5ec8ea5b94f845a": "Proxy działa, ale nie udało się zapisać jego centrum w ustawieniach tego serwera.",
+  "a7be4068ae6036da": "Pokaż zadania jako",
+  "a918f97d604bd414": "Przegląd dotyczył commita {head}, ale HEAD wskazuje już inny commit. Ustalenia z tego przeglądu nie są wiążące.",
+  "aab68a46808ee916": "Dane logowania zostaną zachowane i użyte przy następnej instalacji.",
+  "ad62b2323babbed2": "{count, plural, one {Obalono: {count}} other {Obalono: {count}}}",
+  "adae883fd7189da7": "Wczytywanie zadań…",
+  "aea8f73a29717a31": "Zamknij",
+  "b1a18f3ba4bc860c": "Do zrobienia",
+  "b4b8aded70ec1f9e": "adres nie jest pełnym adresem internetowym",
+  "b4fed0b16bdac961": "Blokowane przez",
+  "b552cd7f582a1b8b": "Dodaj notatkę",
+  "b593ac99e1c76997": "Link:",
+  "b609a4988213005b": "Nie udało się przestać obserwować tego kanału",
+  "b6221630968b378a": "Zadania tego środowiska pojawią się ponownie po przywróceniu połączenia. Wybierz inne środowisko, aby zobaczyć jego zadania.",
+  "b6643b9f882a16a0": "Zadanie zakończyło działanie lub ktoś oznaczył je jako ukończone.",
+  "b6df2dbde5ec3d78": "Konsola:",
+  "b91b85035d1be697": "Blokada",
+  "b9755d2c4d7df997": "Uruchomiono bez zatwierdzenia",
+  "bba1e3a22505b87f": "Uruchamianie…",
+  "bbf426541c7a09ce": "Dodaj jako zadanie",
+  "bcc9a4b1c42d2680": "Uruchom",
+  "bd392f2728e0cc81": "Wpisy z publicznych kanałów obserwowanych przez ten serwer. Nic tutaj nie uruchamia się automatycznie. Opcja Dodaj jako zadanie tworzy w kolumnie Do zrobienia zadanie z tytułem wpisu, ale go nie uruchamia. Treść wpisu i link pozostają tutaj.",
+  "bd532ceeb541bb77": "Pokaż ustalenia",
+  "bdc47e01d7e0b74f": "Projekt",
+  "bdc8a79834c2f462": "{task} {title}, {column}, blokowane przez {blockers}",
+  "bdcae9e67c0d6f8d": "Nie udało się zapisać plików proxy. Niczego nie zainstalowano.",
+  "bedd76860db784e5": "Na tym serwerze wyłączono przepływy pracy, więc kanały nie są odczytywane.",
+  "bf39074b8186ab35": "Otwórz przebieg",
+  "bf6a241f0ac4628a": "Wyniki",
+  "bfc58b00d4441dac": "{task} {title}, {column}",
+  "c151f97e7abe8b2c": "Praca czeka w kolejce. Niektóre przeszkody mogą nadal blokować jej rozpoczęcie.",
+  "c1ebc11561c5569e": "{column}, z podzadań",
+  "c3c3eee7650ee5b7": "adres używa portu innego niż 443",
+  "c3cf36342aa39f5b": "Otwórz uruchomienie",
+  "c478c48ff2ccaf97": "Wpisz klucz, jeśli chcesz zalogować się do konsoli serwera proxy. Jeśli zostawisz pole puste, serwer wygeneruje klucz, którego nie wyświetli. Od 16 do 64 znaków, bez spacji.",
+  "c486174a9fcdbd6f": "Dowody",
+  "c5ffc77487db10e7": [
+    "Port",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "jest używany przez inny program."
+  ],
+  "c71e095a16303b19": "Nie udało się utworzyć zadania.",
+  "c776a66a7ac127a4": {
+    "d": {
+      "b": {
+        "one": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — liczba części w toku"
+          ],
+          "i": 2,
+          "t": "C2"
+        },
+        "other": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — liczba części w toku"
+          ],
+          "i": 2,
+          "t": "C2"
+        }
+      },
+      "t": "p"
+    },
+    "i": 1,
+    "t": "Plural"
+  },
+  "c9001d648bcdb06a": "Poproszono o zmiany",
+  "ca0372384b2cea51": "Zaloguj się kluczem administracyjnym podanym podczas instalacji.",
+  "cb17c315bf0817cb": "Serwer proxy zatrzymał się pięć razy z rzędu. Nie uruchomiono go ponownie.",
+  "cc78c0c57bcb0361": "Należy do",
+  "cde1887cb7981573": "Pakiet przepływów pracy Factory nie jest zainstalowany na tym serwerze.",
+  "cf13d3cec58613fb": "Brak projektu",
+  "cf75789d434680ab": "Nie udało się wczytać planu. Otwórz uruchomienie, aby go zobaczyć.",
+  "d35730dea8ec42d4": "Tytuł",
+  "d3d1343241c287e7": "Następna pozycja wymagająca mojej uwagi",
+  "d7839dbea6b6cb69": [
+    "Zainstalowano: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", konsola",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "."
+  ],
+  "d835a4bb4e0136ce": "nie udało się nawiązać połączenia",
+  "d88d19c6c85c3d47": "Typ",
+  "d9170272700d12c0": "Filtruj według tytułu lub numeru T",
+  "d9b1d99e68db555e": "Odrzuć",
+  "dad1bbef69a544b4": "Otwórz zadanie",
+  "db1ed9c43aa2768e": "Niepowodzenie",
+  "db6a7cc088d6329c": {
+    "d": {
+      "b": {
+        "one": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — liczba podzadań"
+          ],
+          "i": 2,
+          "t": "C2"
+        },
+        "other": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — liczba podzadań"
+          ],
+          "i": 2,
+          "t": "C2"
+        }
+      },
+      "t": "p"
+    },
+    "i": 1,
+    "t": "Plural"
+  },
+  "db7ad9875ad1872f": [
+    "Ostatni kod zakończenia to",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "dba8de737cad1d51": "Graf pokazuje {shown} z {count} zadań, zaczynając od najnowszych. Użyj filtrów, aby zobaczyć pozostałe.",
+  "dd598f9a66578985": "Z podzadań",
+  "de681e69363df52f": "Model",
+  "dfb84b0d544c2d87": [
+    "Przepływy pracy są wyłączone na tym serwerze, więc nie można uruchamiać zadań. Włącz je tutaj:",
+    " ",
+    {
+      "c": "Ustawienia → Laboratorium",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
+  "e0639f900bf775e6": "Pokaż ustalenia dla części {n}",
+  "e273272382783e2c": "Zaakceptowano",
+  "e349d13d69961e52": "adres zawiera nazwę użytkownika lub hasło",
+  "e5567d65ffdb88e2": "Nie zainstalowano.",
+  "e727bdbb71e2eb84": "Filtruj zadania",
+  "e76ca803d5bf3048": "Zatwierdzono",
+  "e78f5c54ea4982f2": "Nie udało się usunąć niektórych plików serwera proxy lub jego centrum. Ponów odinstalowywanie.",
+  "e7c99bd54278936b": "Zobacz plan",
+  "e86c76292ee9d1e5": "Ustawienia zapisane w konsoli są zachowywane. Przy każdym uruchomieniu serwera proxy serwer ustawia na nowo adres, port, klucz administracyjny i folder danych logowania. Wtyczki i wykrywanie urządzeń w sieci są niedostępne.",
+  "e879c04b416eb751": "Nie udało się zapisać zadania.",
+  "e8bd3f4ca3459a59": "Niepewne",
+  "e8e8d87e6fc02fc6": "Gotowe",
+  "e95d0ec70d504f53": "Blokowane przez",
+  "ea6d2138d955f584": "Należy do",
+  "eaec74af7e77385a": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "· wersja ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb09e7e08cf2ad4b": "Zaakceptuj",
+  "ec15e1b4845411ea": "Brak",
+  "ec5e2edf708466b2": "Otwórz",
+  "ed5558ae9fc8dcc0": "{count, plural, one {Nie pokazano jeszcze {count} pozycji} other {Nie pokazano jeszcze {count} pozycji}}",
+  "eecefdbee8435729": "Utwórz zadanie",
+  "eee704e25dbc15e6": "Rozpocznij teraz",
+  "eeea97b0cf7b81e2": {
+    "d": {
+      "b": {
+        "one": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — tyle wpisów zadań nie udało się odczytać."
+          ],
+          "i": 2,
+          "t": "C2"
+        },
+        "other": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — tyle wpisów zadań nie udało się odczytać."
+          ],
+          "i": 2,
+          "t": "C2"
+        }
+      },
+      "t": "p"
+    },
+    "i": 1,
+    "t": "Plural"
+  },
+  "ef007096642f36fe": "Oczekuje na zatwierdzenie",
+  "f01ee5fb1a1cfbb9": "kanał nie jest w formacie RSS 2.0 ani Atom 1.0",
+  "f0df0ef7081848c5": "Ukryj ustalenia",
+  "f14490ae9c6e24b8": "Usuń zachowane dane logowania",
+  "f1883a8babfa2e18": "Oceniono",
+  "f2e489303c279848": "Pozycje z tego kanału znikną z widoku Sygnały, niezależnie od tego, czy decyzja już zapadła. Dodane wcześniej zadania pozostaną.",
+  "f384dfd0feb7b59d": {
+    "d": {
+      "b": {
+        "one": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — liczba pozycji do rozpatrzenia"
+          ],
+          "i": 2,
+          "t": "C2"
+        },
+        "other": {
+          "c": [
+            {
+              "i": 3,
+              "k": "_gt_value_3",
+              "v": "v"
+            },
+            " — liczba pozycji do rozpatrzenia"
+          ],
+          "i": 2,
+          "t": "C2"
+        }
+      },
+      "t": "p"
+    },
+    "i": 1,
+    "t": "Plural"
+  },
+  "f3e544786f4c9b6b": "Brakuje plików serwera proxy lub jego klucza, nie da się ich odczytać albo zostały zmienione. Odinstaluj serwer proxy, zachowując dane logowania, a następnie zainstaluj go ponownie.",
+  "f4e8335020f33490": "Nic nie czeka na rozpatrzenie.",
+  "f52f0e92bd12adf4": "Brak ustaleń.",
+  "f7546ed96b48ea66": "Na tym komputerze żaden port od 8317 do 8327 nie jest wolny.",
+  "f937d61c9c85ea86": "Plan nie określa kolejności realizacji części.",
+  "f94af8e25d3cfb42": "Sygnały",
+  "f966abe4b6a5d91f": "Zatrzymano",
+  "fa68afc66d942a21": "Obserwuj kanał",
+  "fb90b8e5705ab86c": "Brak zadań",
+  "fbe9165c6105daaa": "Praca jest w trakcie przeglądu lub została tutaj umieszczona, by na niego zaczekać.",
+  "fc0e18b3717236be": "Rozpoznanie",
+  "fc69bad4ccc6deb9": "Planowanie…",
+  "fc9df14ea23f45b9": "Próby",
+  "fe0d419a5d3fbfc4": "Wczytywanie zadania…",
+  "fe1661762f04bca8": "Połącz środowisko, aby zobaczyć jego zadania.",
+  "febdde86fbbd2bec": "Następna pozycja wymagająca mojej uwagi",
+  "ff4ede69f61391f6": "Dodano T-{number} do kolumny Do zrobienia",
+  "ff555031b012fdbd": "Nie udało się rozpocząć obserwowania tego kanału"
 }

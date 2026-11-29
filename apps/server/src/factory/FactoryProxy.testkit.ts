@@ -648,6 +648,7 @@ const makeWorld = Effect.fn("FactoryProxy.testkit.makeWorld")(function* (
 
   const net = Net.NetService.of({
     canListenOnHost: () => Effect.succeed(true),
+    probeListenOnHost: () => Effect.succeed(true),
     isPortAvailableOnLoopback: (port) =>
       Effect.sync(() => {
         record("probe");

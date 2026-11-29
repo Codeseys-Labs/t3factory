@@ -53,6 +53,10 @@ Questions appear in two places. The **Needs you** strip sits above **Board**, **
 
 The sidebar count starts once you have opened **Work** in a session. With nothing known to be waiting there is no count, and the **Work** tooltip says when some servers could not be counted.
 
+To check one task's latest attempt without acting on it, run **factory-watchdog** from Workflows with its `taskId`. Use a new run for a fresh observation. The result shows the exact run's reported status only when its workflow, key, and ID match the latest attempt. If the attempt has no recorded run ID, the result is `run-unrecorded`. If the search reached its limit without finding the exact run, the result is `run-lookup-incomplete`, not `run-missing`: newer runs can hide the one you asked about. The watchdog does not label a quiet run stalled, change the task, or retry work.
+
+`planApprovalPending: true` means the engine reported an open plan approval on that exact waiting run. `false` means the watchdog did not verify one; it does not mean the run is unblocked or failed.
+
 ### How review works
 
 The reviewer gives no verdict. It lists findings, each with a severity, a category (correctness, scope, test, security or other), the file and line it is about, one sentence on what is wrong, and a quoted line or command output when it has one. A review with no findings says the change can be merged as it is.

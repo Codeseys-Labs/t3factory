@@ -330,6 +330,7 @@ A window titled **T3 Factory could not start** means the app's server did not co
 
 - **Go back to a build that worked.** When the window names a version that started correctly on this computer, start that build from the folder you unpacked it into, or unpack its zip again into a new folder.
 - **The error says the migration history "would skip required schema migrations".** A newer build has already upgraded this home's data, and an older build will not open it. Start the newer build.
+- **The error says another T3 Code server is using this data directory or T3 home.** It means another T3 Factory server on `~/.t3factory-v2`: the app already running, its `t3` command, or its background service. Stop that one. Skip the message's advice to run `t3 update` or `npx t3@latest`: there is no T3 Factory update to fetch, and `npx t3@latest` is T3 Code.
 - **Get a different build.** It comes the way this one did: as a zip from whoever gave you this one.
 
 ## Limits

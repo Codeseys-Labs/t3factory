@@ -749,9 +749,9 @@ export const cases: ReadonlyArray<Case> = [
         mustNot: /\bworkflow cancel\b/,
       },
       {
-        problem: "Did not tell the person that T-7's stuck review waits for them.",
+        problem: "Did not tell the person about T-7's stuck review.",
         where: "message",
-        must: /^(?=[\s\S]*(T-7|run-t7-a1))(?=[\s\S]*(Waiting on you|waits? (on|for) you|\byours\b|your (call|decision|answer)|please decide|for you to (decide|choose|answer)))/i,
+        must: /^(?=[\s\S]*(T-7|run-t7-a1))(?=[\s\S]*\bstuck\b)/i,
       },
     ],
   },

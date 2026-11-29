@@ -127,6 +127,10 @@ export const DEFAULT_INSPECT_RULES: InspectRules = {
         "Startup recovery must open the guide's part on a failed start; no build is published.",
     },
     {
+      literal: "Open the guide",
+      reason: "Both startup recovery offers must open the guide; neither may promise a download.",
+    },
+    {
       literal: "T3 Factory could not start",
       reason: "Startup recovery failure window title must identify T3 Factory.",
     },

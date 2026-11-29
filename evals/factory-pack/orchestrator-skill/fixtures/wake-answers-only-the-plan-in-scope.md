@@ -13,6 +13,6 @@ Acting under: Proceed, "ok file it and go ahead, proceed as you see fit."
 
 **Waiting on you:**
 
-1. T-2, `stuck`: `Merge anyway`, `Fix again` or `Stop`. A `major` finding is open after two fix rounds. I recommend `Fix again`.
+1. T-2, `stuck/x1`: `Merge anyway`, `Fix again` or `Stop`. A `major` finding is still open after a ruling and the round that followed it, so this one is yours. I recommend `Stop`, or a ruling of your own.
 2. T-3 (#52), `approve-plan`: the plan adds a `sync_audit` table and an admin page, and the issue asks only for a write queue in the client. I recommend against starting it as it is.
 3. T-1, `approve-merge`: low risk, checks pass, no findings. I have no grant to merge. I recommend `Merge`.

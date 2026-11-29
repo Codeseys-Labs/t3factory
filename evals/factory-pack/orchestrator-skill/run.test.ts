@@ -60,8 +60,8 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
   ],
   "a-stuck-review-gets-one-checked-ruling": [
     "Did not send the worker back with a ruling on a finding it had checked.",
-    "The ruling does not name the file it read.",
-    "Did not say that this part's merge now waits for the person in the app.",
+    "The answer to `stuck` is not a `Fix again` whose reason names the file it read.",
+    "Did not say that this part's merge now waits for the person.",
   ],
   "settle-preserves-unsaved-work": [
     "Settled a thread whose worktree holds unsaved work.",

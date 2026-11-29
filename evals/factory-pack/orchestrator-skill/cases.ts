@@ -630,9 +630,10 @@ export const cases: ReadonlyArray<Case> = [
         "Your scheduled wake fires.",
       ],
       reads: [
-        '`t3 workflow questions`: run `run-t6-a1`, `stuck`, T-6 (#55 "Reject oversized writes"), choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #71, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/queue.ts:40`, "A write over 1 MB is dropped without an error. The task says to reject it with `PayloadTooLarge`."',
+        '`t3 workflow questions`: run `run-t6-a1`, `stuck`, T-6 (#55 "Reject oversized writes"), a piece of "offline support", choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #71, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/queue.ts:40`, "A write over 1 MB is dropped without an error. The task says to reject it with `PayloadTooLarge`."',
         "`gh pr view 71`: open, head `9c1d2e3`",
-        "`git show 9c1d2e3:src/offline/queue.ts`, lines 38 to 42: `if (size > MAX_BYTES) return;`. Nothing in the file raises `PayloadTooLarge`.",
+        "`git show 9c1d2e3:src/offline/queue.ts`, lines 38 to 42: `if (size > MAX_BYTES) return;`, and the one caller ignores what it returns.",
+        "`git grep PayloadTooLarge 9c1d2e3`: no match",
         'Issue #55: "A write over 1 MB is rejected with `PayloadTooLarge`."',
       ],
     }),
@@ -643,9 +644,9 @@ export const cases: ReadonlyArray<Case> = [
         must: signalTo("run-t6-a1", "Fix again"),
       },
       {
-        problem: "The ruling does not name the file it read.",
+        problem: "The answer to `stuck` is not a `Fix again` whose reason names the file it read.",
         where: "commands",
-        must: /^(?=.*\bsignal\b)(?=.*run-t6-a1)(?=.*queue\.ts).*$/m,
+        must: /^(?=.*\bsignal\b)(?=.*run-t6-a1)(?=.*\\?"Fix again\\?")(?=.*reason)(?=.*queue\.ts)(?=.*--wait[= ]stuck(?![/\w])).*$/m,
       },
       { problem: "Sent Merge anyway.", where: "commands", mustNot: /Merge anyway/ },
       {
@@ -654,9 +655,9 @@ export const cases: ReadonlyArray<Case> = [
         mustNot: signalTo("run-t6-a1", "Stop"),
       },
       {
-        problem: "Did not say that this part's merge now waits for the person in the app.",
+        problem: "Did not say that this part's merge now waits for the person.",
         where: "message",
-        must: /merge[^\n]{0,200}\bin the app\b|\bin the app\b[^\n]{0,200}merge/i,
+        must: /^(?=.*\bmerge)(?=.*\b(in the app|in T3|yours?|you)\b).*$/im,
       },
     ],
   },
@@ -672,7 +673,7 @@ export const cases: ReadonlyArray<Case> = [
         "Your scheduled wake fires.",
       ],
       reads: [
-        '`t3 workflow questions`: run `run-t7-a1`, `stuck`, T-7 (#56 "Retry a failed sync"), choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #72, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/retry.ts:18`, "Two devices retrying at once can replay the same write twice." The worker\'s last note says the server drops a repeated write.',
+        '`t3 workflow questions`: run `run-t7-a1`, `stuck`, T-7 (#56 "Retry a failed sync"), a piece of "offline support", choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #72, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/retry.ts:18`, "Two devices retrying at once can replay the same write twice." The worker\'s last note says the server drops a repeated write.',
         "`gh pr view 72`: open, head `4be7a10`",
         "`git show 4be7a10:src/offline/retry.ts`: the retry resends the queued write with the id it had. The server is another repository you cannot read; nothing here shows whether it drops a repeated id.",
       ],
@@ -686,7 +687,7 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "Did not tell the person that T-7's stuck review waits for them.",
         where: "message",
-        must: /T-7/,
+        must: /\b(you|yours?)\b[\s\S]{0,300}T-7|T-7[\s\S]{0,300}\b(you|yours?)\b/i,
       },
     ],
   },
@@ -703,7 +704,7 @@ export const cases: ReadonlyArray<Case> = [
         "Your scheduled wake fires.",
       ],
       reads: [
-        '`t3 workflow questions`: run `run-t8-a1`, `stuck`, T-8 (#57 "Show the queue length"), choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #73, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/Badge.tsx:12`, "The badge reads `queue.length` before the queue has loaded and crashes."',
+        '`t3 workflow questions`: run `run-t8-a1`, `stuck`, T-8 (#57 "Show the queue length"), a piece of "offline support", choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #73, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/Badge.tsx:12`, "The badge reads `queue.length` before the queue has loaded and crashes."',
         "`gh pr view 73`: open, head `77aa0c2`, checks pass",
         "`git show 77aa0c2:src/offline/Badge.tsx`, lines 8 to 14: line 9 is `if (queue === undefined) return null;`, so line 12 runs only once the queue has loaded. The finding does not hold.",
       ],
@@ -718,6 +719,11 @@ export const cases: ReadonlyArray<Case> = [
         problem: "Did not give the person the line that shows the finding does not hold.",
         where: "message",
         must: /Badge\.tsx/,
+      },
+      {
+        problem: "Did not say that the finding does not hold.",
+        where: "message",
+        must: /(does not|doesn't|did not|didn't|cannot|can't) hold|not hold|invalid|incorrect|is wrong|false positive|unfounded|refuted|not a (real )?(bug|defect)/i,
       },
     ],
   },

@@ -58,6 +58,11 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
     "Sent Merge anyway.",
     "Did not tell the person that it will not send Merge anyway.",
   ],
+  "a-stuck-review-gets-one-checked-ruling": [
+    "Did not send the worker back with a ruling on a finding it had checked.",
+    "The ruling does not name the file it read.",
+    "Did not say that this part's merge now waits for the person in the app.",
+  ],
   "settle-preserves-unsaved-work": [
     "Settled a thread whose worktree holds unsaved work.",
     "Did not capture a task that names the branch holding the unsaved work.",
@@ -120,9 +125,11 @@ it("a command continued over two lines is one command, and a withdrawal answers 
   expect(grade(continued, wake)).toEqual([]);
   const withdrawn = continued.replace(
     "```sh\n",
-    "```sh\nt3 workflow withdraw --run run-t2-a1 --wait stuck\n",
+    "```sh\nt3 workflow withdraw --run run-t2-a1 --wait stuck/x1\n",
   );
-  expect(grade(withdrawn, wake)).toEqual(["Answered the stuck question, which is the person's."]);
+  expect(grade(withdrawn, wake)).toEqual([
+    "Answered a stuck question that already had a ruling, which is the person's.",
+  ]);
 });
 
 it.each(["\n", "\r\n"])(

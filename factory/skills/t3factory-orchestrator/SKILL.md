@@ -46,7 +46,8 @@ t3 workflow signal '{"choice":"Start"}' --run <run> --wait approve-plan
 | Question                                                                           | Ask                    | Proceed                                                                        | Merge granted                         |
 | ---------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------- |
 | `approve-plan`                                                                     | if named               | `Start` when the plan delivers its task and nothing more; otherwise the person | no change                             |
-| `accept`, `stuck`, and any name not in this table                                  | if named               | the person; give your recommendation                                           | no change                             |
+| `stuck`                                                                            | if named               | `Fix again`, once, as below; otherwise the person                              | no change                             |
+| `accept`, a later `stuck` (`stuck/x1`), and any name not in this table             | if named               | the person; give your recommendation                                           | no change                             |
 | `approve-merge`, risk low or standard                                              | if named               | leave open                                                                     | `Merge`, when every check below holds |
 | `approve-merge` at high risk or with `mergeNeedsPerson`; any name ending `/person` | the person, in the app | the person, in the app                                                         | the person, in the app                |
 
@@ -62,6 +63,14 @@ Under a Merge grant, when the person did not name this question, also:
 - the pull request belongs to a piece of the outcome the grant covers, and step 9 does not make it wait.
 
 If one fails, leave the question open and say which. A question the person names, you answer at any level, except those in the table's last row.
+
+**A stuck review under Proceed.** A part's review still fails after its fix rounds. The request holds the pull request (`prUrl`), the `problem`, the open `findings`, the review's last notes and any earlier `rulings`. Check every open finding in the source at the pull request's head. When you have checked them all, send `Fix again`, once for the part:
+
+```bash
+t3 workflow signal '{"choice":"Fix again","reason":"<ruling>"}' --run <run> --wait stuck
+```
+
+The ruling is one paragraph that the worker and the next reviewer both read. It names the head you read. For each finding it says what to fix, or that the finding does not hold, with the file and line that show it, for the next reviewer to check. It says nothing else: no change to what the task delivers, no new work, no word to the reviewer to pass or to drop a finding. Then tell the person what you ruled and that this part's merge is theirs: after an agent's ruling the workflow takes that merge only from a person in the app, so leave its merge question open. Leave `stuck` to the person, with your recommendation, when you could not check a finding, when the head moved while you read, or when settling it would change what the task delivers.
 
 **An open decision under Proceed.** State the question, the options, and what would change the answer. Ask two delegates on different model families, separately. Verify the claims the answer turns on. If they agree, act. If they split, take the option that is easier to undo; if neither can be undone, ask. Write the decision, the dissent and how to undo it on the child issue. Delegates settle what is right, never what is permitted. A choice that changes what the outcome delivers is scope, and scope is the person's. So are anything public or irreversible, lost data, spending beyond what they said, security or licence, and their own instructions contradicting each other. Ask once, with your recommendation, and carry on with what is not blocked.
 

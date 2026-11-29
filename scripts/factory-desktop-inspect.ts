@@ -177,6 +177,12 @@ export const DEFAULT_INSPECT_RULES: InspectRules = {
       reason: "Startup recovery releases link must not point to stock pingdotgg/t3code releases.",
     },
     {
+      literal: "https://github.com/Codeseys-Labs/t3factory/releases",
+      patterns: quotedForms("https://github.com/Codeseys-Labs/t3factory/releases"),
+      reason:
+        "Startup recovery must not open the Factory releases page while nothing is published there.",
+    },
+    {
       literal: "T3 Code could not start",
       patterns: quotedForms("T3 Code could not start"),
       reason: "Startup recovery window title must not remain stock T3 Code could not start.",

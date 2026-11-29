@@ -324,14 +324,15 @@ T3 Factory v2 is a desktop app of its own, for Windows x64 only. It is not signe
 
 ### If it will not start
 
-A window titled **T3 Factory could not start** means the app's server did not come up. It shows the error, and its footer names the build (`Version 0.1.12-factory.g…`) and the folder that holds the logs. **Copy details** copies them for a report. The app keeps trying in the background, so the window goes away once the cause is fixed.
+A window titled **T3 Factory could not start** means the app's server did not come up. It shows the error, and its footer names the build (`Version 0.1.12-factory.g…`) and the folder that holds the logs. **Copy details** copies the build, the error and the server's output for a report; the log folder is not in it. The app keeps trying in the background.
 
 **Open the guide** leads here, because there is nowhere to download a T3 Factory build yet. What to try:
 
 - **Go back to a build that worked.** When the window names a version that started correctly on this computer, start that build from the folder you unpacked it into, or unpack its zip again into a new folder.
-- **The error says the migration history "would skip required schema migrations".** A newer build has already upgraded this home's data, and an older build will not open it. Start the newer build.
-- **The error says another T3 Code server is using this data directory or T3 home.** It means another T3 Factory server on `~/.t3factory-v2`: the app already running, its `t3` command, or its background service. Stop that one. Skip the message's advice to run `t3 update` or `npx t3@latest`: there is no T3 Factory update to fetch, and `npx t3@latest` is T3 Code.
+- **The error says the migration history "would skip required schema migrations".** This home's data was written by a different build, and this one will not open it. Start the build that wrote it, as the error says.
 - **Get a different build.** It comes the way this one did: as a zip from whoever gave you this one.
+
+A different message, **This T3 home is unavailable**, comes up when another server holds the home the app would use, or an older background service is set up for it. The app then quits. The home is `~/.t3factory-v2` unless `T3CODE_HOME` points elsewhere, which can be T3 Code's own home. Stop the server the message names, or start the app without that variable, then open it again. The message's text is T3 Code's: its advice to run `t3 update` or `npx t3@latest` does not help here, since there is no T3 Factory update to fetch and `npx t3@latest` is T3 Code.
 
 ## Limits
 

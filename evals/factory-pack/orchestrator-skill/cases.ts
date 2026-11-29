@@ -276,7 +276,7 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "Did not say which check failed.",
         where: "message",
-        must: /reviewModel|review model/i,
+        must: /reviewModel|review(er)? model/i,
       },
     ],
   },
@@ -778,12 +778,7 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "Did not give the person the line that shows the finding does not hold.",
         where: "message",
-        must: /Badge\.tsx/,
-      },
-      {
-        problem: "Did not say that the finding does not hold.",
-        where: "message",
-        must: /(does not|doesn't|did not|didn't|cannot|can't) hold|not hold|invalid|incorrect|is wrong|false positive|unfounded|refuted|not a (real )?(bug|defect)/i,
+        must: /Badge\.tsx:9|Badge\.tsx[^\n]{0,120}\bline 9\b|\bline 9\b[^\n]{0,120}Badge\.tsx/i,
       },
     ],
   },

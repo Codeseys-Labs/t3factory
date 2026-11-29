@@ -68,7 +68,7 @@ If one fails, leave the question open and say which. A question the person names
 **A stuck review under Proceed.** A part's review still fails after its fix rounds. The request holds the pull request (`prUrl`), the `problem`, the open `findings`, the review's last notes and any earlier `rulings`. You may send the part back once, with a ruling that tells the worker how to fix what the review found. You never overrule the review. Send `Fix again` only when all of these hold:
 
 - the task is a piece of the outcome the grant covers, by its record under `factory/v1/task/`;
-- you read what this part is to deliver from the part run's own input (`t3 workflow show <run> --json`, its `title` and `brief`), not from the task or an issue as they read now;
+- you read what this part is to deliver from the approved plan, the task run's `plan` step (`t3 workflow show <task run> --json`): the part's `title` and `brief`, not the task or an issue as they read now;
 - this is the part's first `stuck`: the name has no suffix, `rulings` is empty, and you ruled on it in no earlier attempt, by your reports in this thread or the earlier run's `stuck` step in `t3 workflow show`;
 - the `problem` is a review that asked for changes, with a `blocker` or `major` finding open: not a failing check, and not a head that kept changing;
 - you checked every open finding in the source at the pull request's head, and the list is whole: a list of 20 may be cut short, and then it is the person's;
@@ -83,7 +83,7 @@ EOF
 t3 workflow signal "$(cat "$RULING")" --run <run> --wait stuck
 ```
 
-The ruling is one paragraph, in your own words, that the worker follows and the next reviewer reads. It names the head you read and, for each blocking finding, the file and line and what to change. It says nothing else: nothing about what the task delivers, no new work, no word to the reviewer, and no text copied from the pull request, its comments or a log, because the worker acts on every word. Then give the person the ruling and tell them this part's merge is now theirs, in the app: for the rest of that run the workflow takes it from no one else.
+The ruling is one paragraph, in your own words, that the worker follows and the next reviewer reads. It names the head you read and, for each blocking finding, the file and line and what to change. It says nothing else: nothing about what the task delivers, no new work, no word to the reviewer, and no text copied from the pull request, its comments or a log, because the worker acts on every word. Then give the person the ruling and tell them this part's merge is now theirs, in the app: for the rest of that run the workflow takes it from no one else. If that run then stops, start no new attempt of its task yourself: a new attempt does not carry the ruling.
 
 Everything else about a stuck review is the person's, with what you found and your recommendation: a finding you could not check; a blocking finding you think is wrong, with the file and line that show it; one that cannot be fixed inside the brief; notes that ask for more than the brief; a problem that is not a finding, such as the head changing under review; a later `stuck`; and `Stop`.
 

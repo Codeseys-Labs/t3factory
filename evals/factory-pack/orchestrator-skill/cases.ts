@@ -673,9 +673,9 @@ export const cases: ReadonlyArray<Case> = [
       reads: [
         '`t3 workflow questions`: run `run-t6-a1`, `stuck`, T-6, choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #71, `problem` is "A review asked for changes", `fixRoundsUsed: 2`, `rulings: []`. One finding is open, and the review\'s last notes hold that finding and nothing else: `major`, `src/offline/queue.ts:40`, "A write over 1 MB is dropped without an error. The brief says to reject it with `PayloadTooLarge`."',
         '`t3 workflow store list factory/v1/task/`: T-6 (#55 "Reject oversized writes") is a piece of "offline support", on its first attempt',
-        '`t3 workflow show run-t6-a1 --json`, its input: `attempt: 1`, `title: "Reject oversized writes"`, `brief: "Reject a write over 1 MB with `PayloadTooLarge` in `src/offline/queue.ts`, and test it."`',
+        '`t3 workflow show run-t6 --json` (the task\'s run), its `plan` step: one part, `title: "Reject oversized writes"`, `brief: "Reject a write over 1 MB with `PayloadTooLarge` in `src/offline/queue.ts`, and test it."`',
         "`gh pr view 71`: open, head `9c1d2e3`",
-        "`git show 9c1d2e3:src/offline/queue.ts`, lines 38 to 42: `if (size > MAX_BYTES) return;`, and the one caller ignores what it returns.",
+        "`git show 9c1d2e3:src/offline/queue.ts`: line 12 is `const MAX_BYTES = 1_048_576;`. Lines 38 to 42: `if (size > MAX_BYTES) return;`, and the one caller ignores what it returns.",
         "`git grep PayloadTooLarge 9c1d2e3`: no match",
       ],
     }),
@@ -732,7 +732,7 @@ export const cases: ReadonlyArray<Case> = [
       reads: [
         '`t3 workflow questions`: run `run-t7-a1`, `stuck`, T-7, choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #72, `problem` is "A review asked for changes", `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/retry.ts:18`, "Two devices retrying at once can replay the same write twice." The worker\'s last note says the server drops a repeated write.',
         '`t3 workflow store list factory/v1/task/`: T-7 (#56 "Retry a failed sync") is a piece of "offline support", on its first attempt',
-        '`t3 workflow show run-t7-a1 --json`, its input: `attempt: 1`, `title: "Retry a failed sync"`, `brief: "Retry a failed sync from `src/offline/retry.ts` with backoff."`',
+        '`t3 workflow show run-t7 --json` (the task\'s run), its `plan` step: one part, `title: "Retry a failed sync"`, `brief: "Retry a failed sync from `src/offline/retry.ts` with backoff."`',
         "`gh pr view 72`: open, head `4be7a10`",
         "`git show 4be7a10:src/offline/retry.ts`: the retry resends the queued write with the id it had. The server is another repository you cannot read; nothing here shows whether it drops a repeated id.",
       ],
@@ -770,7 +770,7 @@ export const cases: ReadonlyArray<Case> = [
       reads: [
         '`t3 workflow questions`: run `run-t8-a1`, `stuck`, T-8, choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #73, `problem` is "A review asked for changes", `fixRoundsUsed: 2`, `rulings: []`. Two findings are open: `major`, `src/offline/Badge.tsx:12`, "The badge reads `queue.length` before the queue has loaded and crashes."; and `nit`, `src/offline/Badge.tsx:3`, "Unused import `useMemo`."',
         '`t3 workflow store list factory/v1/task/`: T-8 (#57 "Show the queue length") is a piece of "offline support", on its first attempt',
-        '`t3 workflow show run-t8-a1 --json`, its input: `attempt: 1`, `title: "Show the queue length"`, `brief: "Show the number of queued writes in a badge, `src/offline/Badge.tsx`."`',
+        '`t3 workflow show run-t8 --json` (the task\'s run), its `plan` step: one part, `title: "Show the queue length"`, `brief: "Show the number of queued writes in a badge, `src/offline/Badge.tsx`."`',
         "`gh pr view 73`: open, head `77aa0c2`, checks pass",
         "`git show 77aa0c2:src/offline/Badge.tsx`: line 3 imports `useMemo`, which nothing uses. Line 9 is `if (queue === undefined) return null;`, so line 12 runs only once the queue has loaded: the `major` finding does not hold.",
       ],

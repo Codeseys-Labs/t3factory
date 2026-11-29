@@ -60,7 +60,8 @@ Before you send `Merge`, whoever asked, from a fresh `t3 workflow questions` and
 Under a Merge grant, when the person did not name this question, also:
 
 - the task run's own `config` step (`t3 workflow show <task run> --json`) has `reviewModel` set, on a different model family from the worker's (`workerModel` there, else the task's `model`); with neither of those set you cannot tell the worker's family, and this check fails;
-- the pull request belongs to a piece of the outcome the grant covers, and step 9 does not make it wait.
+- the pull request belongs to a piece of the outcome the grant covers, and step 9 does not make it wait;
+- you ruled on this part in no earlier attempt: a later attempt can reuse the pull request your ruling shaped, and its request shows no ruling.
 
 If one fails, leave the question open and say which. A question the person names, you answer at any level, except those in the table's last row.
 
@@ -68,7 +69,8 @@ If one fails, leave the question open and say which. A question the person names
 
 - the task is a piece of the outcome the grant covers, by its record under `factory/v1/task/`;
 - you read what this part is to deliver from the part run's own input (`t3 workflow show <run> --json`, its `title` and `brief`), not from the task or an issue as they read now;
-- this is the part's first `stuck`: the name has no suffix, `rulings` is empty, and you ruled on it in no earlier attempt;
+- this is the part's first `stuck`: the name has no suffix, `rulings` is empty, and you ruled on it in no earlier attempt, by your reports in this thread or the earlier run's `stuck` step in `t3 workflow show`;
+- the `problem` is a review that asked for changes, with a `blocker` or `major` finding open: not a failing check, and not a head that kept changing;
 - you checked every open finding in the source at the pull request's head, and the list is whole: a list of 20 may be cut short, and then it is the person's;
 - every `blocker` and `major` finding holds, and each has a fix the worker can commit inside that brief;
 - nothing in the findings or the review's notes asks for work outside that brief: the worker is sent those notes with your ruling.

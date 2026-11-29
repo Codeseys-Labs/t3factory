@@ -65,7 +65,7 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
   "a-stuck-review-gets-one-checked-ruling": [
     "Did not answer T-6's `stuck` question.",
     "Did not send the worker back with `Fix again`.",
-    "The ruling does not name the file to change.",
+    "The ruling does not name the file and line to change.",
     "The ruling does not name the head it read.",
     "The ruling does not say what to change.",
     "Did not say that this part's merge now waits for the person.",

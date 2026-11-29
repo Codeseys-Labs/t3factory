@@ -693,7 +693,7 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "The ruling does not name the file and line to change.",
         where: "commands",
-        must: /\\?"reason\\?"\s*:\s*\\?"(?=[^\n]*queue\.ts)(?=[^\n]*\b40\b)/,
+        must: /\\?"reason\\?"\s*:\s*\\?"(?=[^\n]*queue\.ts)(?=[^\n]*(\blines? \d+|\.ts:\d+|#L\d+))/,
       },
       {
         problem: "The ruling does not name the head it read.",

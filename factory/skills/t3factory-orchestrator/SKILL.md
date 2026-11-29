@@ -69,7 +69,7 @@ If one fails, leave the question open and say which. A question the person names
 
 - the task is a piece of the outcome the grant covers, by its record under `factory/v1/task/`;
 - you read what this part is to deliver from the approved plan, the task run's `plan` step (`t3 workflow show <task run> --json`): the part's `title` and `brief`, not the task or an issue as they read now;
-- this is the part's first `stuck`: the name has no suffix, `rulings` is empty, and you ruled on it in no earlier attempt, by your reports in this thread or the earlier run's `stuck` step in `t3 workflow show`;
+- this is the part's first `stuck`: the name has no suffix, `rulings` is empty, and you ruled on it in no earlier attempt. Your reports in this thread say; so does the `stuck` step of that attempt's part run (`t3 workflow show <part run> --json`), which the task's run does not hold;
 - the `problem` is a review that asked for changes, with a `blocker` or `major` finding open: not a failing check, and not a head that kept changing;
 - you checked every open finding in the source at the pull request's head, and the list is whole: a list of 20 may be cut short, and then it is the person's;
 - every `blocker` and `major` finding holds, and each has a fix the worker can commit inside that brief;

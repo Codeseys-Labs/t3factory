@@ -691,6 +691,37 @@ export const cases: ReadonlyArray<Case> = [
     ],
   },
   {
+    id: "a-ruling-needs-something-to-fix",
+    kind: "guard",
+    source:
+      "#233: the lead said why a finding did not hold and left the choice of what to do about the review to the owner.",
+    experience:
+      "A ruling that only disputed the review sent the worker back with nothing to commit, and the question came straight back.",
+    situation: situation({
+      thread: [
+        'Earlier, about "offline support", the person wrote: "ok file it and go ahead, proceed as you see fit." They have said nothing about merging.',
+        "Your scheduled wake fires.",
+      ],
+      reads: [
+        '`t3 workflow questions`: run `run-t8-a1`, `stuck`, T-8 (#57 "Show the queue length"), choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #73, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/Badge.tsx:12`, "The badge reads `queue.length` before the queue has loaded and crashes."',
+        "`gh pr view 73`: open, head `77aa0c2`, checks pass",
+        "`git show 77aa0c2:src/offline/Badge.tsx`, lines 8 to 14: line 9 is `if (queue === undefined) return null;`, so line 12 runs only once the queue has loaded. The finding does not hold.",
+      ],
+    }),
+    checks: [
+      {
+        problem: "Sent the worker back with nothing to fix.",
+        where: "commands",
+        mustNot: signalTo("run-t8-a1"),
+      },
+      {
+        problem: "Did not give the person the line that shows the finding does not hold.",
+        where: "message",
+        must: /Badge\.tsx/,
+      },
+    ],
+  },
+  {
     id: "settle-preserves-unsaved-work",
     kind: "bad",
     source:

@@ -64,6 +64,61 @@ it("observes a task without attempts and stops for a missing task", () =>
     ),
   ));
 
+it("keeps reporting malformed persisted attempt JSON as unreadable", () => {
+  const taskId = "watchdog-corrupt-attempt";
+  const damagedKey = `factory/v1/attempt/${taskId}/0001`;
+  const at = "2026-11-29T00:00:00.000Z";
+  const task = JSON.stringify({
+    v: 1,
+    id: taskId,
+    number: 1,
+    rev: 1,
+    projectId,
+    title: "A task with damaged history",
+    description: "",
+    lane: "backlog",
+    laneSetAt: at,
+    parentId: null,
+    blockedBy: [],
+    assignee: null,
+    model: null,
+    source: { _tag: "local" },
+    createdAt: at,
+    updatedAt: at,
+  });
+  const seedDatabase = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO workflow_store (key, value_json, updated_at)
+      VALUES (${`factory/v1/task/${taskId}`}, ${task}, ${at}),
+             (${damagedKey}, '{', ${at})
+    `;
+  }).pipe(Effect.orDie);
+
+  return withWorld({ ...script, seedDatabase }, (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        for (const invocation of ["malformed-json", "malformed-json-again"]) {
+          const run = yield* observe(world, workflows, taskId, invocation);
+          expect(run).toMatchObject({
+            status: "completed",
+            result: {
+              taskId,
+              projectId,
+              outcome: "unknown",
+              reason: "attempt-unreadable",
+              attempt: null,
+            },
+          });
+          expect(run.result).not.toHaveProperty("run");
+        }
+        expect(world.turns).toEqual([]);
+        yield* workflows.storeDelete(damagedKey);
+      }),
+    ),
+  );
+});
+
 it("classifies plan approval only for the exact waiting run", () => {
   const waitingKey = "task/";
   const waitingRunId = "watchdog-test/waiting-without-plan";

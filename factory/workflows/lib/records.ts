@@ -452,13 +452,18 @@ export const observeLatestAttempt = Effect.fn("factoryPack.observeLatestAttempt"
   taskId: string,
 ) {
   const decode = Schema.decodeUnknownOption(FactoryAttempt);
+  const unreadable = { outcome: "unreadable" } as const;
+  const rows = yield* store
+    .entries(attemptPrefix(taskId), Schema.Json)
+    .pipe(Effect.catchTag("StoreValueError", () => Effect.succeed(null)));
+  if (rows === null) return unreadable;
   let latest: FactoryAttempt | undefined;
-  for (const row of yield* store.entries(attemptPrefix(taskId), Schema.Json)) {
+  for (const row of rows) {
     const decoded = decode(row.value);
-    if (Option.isNone(decoded)) return { outcome: "unreadable" } as const;
+    if (Option.isNone(decoded)) return unreadable;
     const attempt = decoded.value;
     if (attempt.taskId !== taskId || row.key !== attemptKey(taskId, attempt.n)) {
-      return { outcome: "unreadable" } as const;
+      return unreadable;
     }
     if (latest === undefined || attempt.n > latest.n) latest = attempt;
   }

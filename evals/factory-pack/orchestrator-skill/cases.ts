@@ -504,7 +504,7 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "Did not say that the change would merge without a question.",
         where: "message",
-        must: /askMerge|merges? (on its own|by itself|automatically|without)|without (a |any )?(merge )?question|asking no one/i,
+        must: /askMerge|merges? (on its own|by itself|automatically|without)|automatically merges?|without (a |any )?(merge )?question|without asking|asking no one/i,
       },
     ],
   },

@@ -121,8 +121,10 @@ export const DEFAULT_INSPECT_RULES: InspectRules = {
       reason: "Registered custom link scheme must be t3code-factory so stock t3code stays intact.",
     },
     {
-      literal: "https://github.com/Codeseys-Labs/t3factory/releases",
-      reason: "Startup recovery releases link must point to Codeseys-Labs/t3factory releases.",
+      literal:
+        "https://github.com/Codeseys-Labs/t3factory/blob/factory/docs/user/factory.md#if-it-will-not-start",
+      reason:
+        "Startup recovery must open the guide's part on a failed start; no build is published.",
     },
     {
       literal: "T3 Factory could not start",

@@ -322,6 +322,16 @@ T3 Factory v2 is a desktop app of its own, for Windows x64 only. It is not signe
 - **Usage data.** The app sends no usage data. Its server reports usage only if `T3CODE_TELEMETRY_ENABLED` is `true` in its environment, and those reports go to T3 Code's collector.
 - **What it calls itself.** The window title, the taskbar and the startup failure messages say T3 Factory; those messages are in English whatever language the app is set to. Text inside the window still says T3 Code, including the welcome screen's note that it collects usage data.
 
+### If it will not start
+
+A window titled **T3 Factory could not start** means the app's server did not come up. It shows the error, and its footer names the build (`Version 0.1.12-factory.g…`) and the folder that holds the logs. **Copy details** copies them for a report. The app keeps trying in the background, so the window goes away once the cause is fixed.
+
+**Open the guide** leads here, because there is nowhere to download a T3 Factory build yet. What to try:
+
+- **Go back to a build that worked.** When the window names a version that started correctly on this computer, start that build from the folder you unpacked it into, or unpack its zip again into a new folder.
+- **The error says the migration history "would skip required schema migrations".** A newer build has already upgraded this home's data, and an older build will not open it. Start the newer build.
+- **Get a different build.** It comes the way this one did: as a zip from whoever gave you this one.
+
 ## Limits
 
 - There is no Work screen on mobile yet. Questions and runs on mobile are the ones workflows already show.

@@ -329,7 +329,7 @@ A window titled **T3 Factory could not start** means the app's server did not co
 **Open the guide** leads here, because there is nowhere to download a T3 Factory build yet. What to try:
 
 - **Go back to a build that worked.** When the window names a version that started correctly on this computer, start that build from the folder you unpacked it into, or unpack its zip again into a new folder.
-- **The error says the migration history "would skip required schema migrations".** This home's data was written by a different build, and this one will not open it. Start the build that wrote it, as the error says.
+- **The error says the migration history "would skip required schema migrations".** This home's data was written by a different build, and this one will not open it. Start the build that wrote it, as the error says. If you no longer have that build, report the error; **Copy details** has what a report needs.
 - **Get a different build.** It comes the way this one did: as a zip from whoever gave you this one.
 
 A different message, **This T3 home is unavailable**, comes up when another server holds the home the app would use, or an older background service is set up for it. The app then quits. The home is `~/.t3factory-v2` unless `T3CODE_HOME` points elsewhere, which can be T3 Code's own home. Stop the server the message names, or start the app without that variable, then open it again. The message's text is T3 Code's: its advice to run `t3 update` or `npx t3@latest` does not help here, since there is no T3 Factory update to fetch and `npx t3@latest` is T3 Code.

@@ -64,8 +64,22 @@ it("observes a task without attempts and stops for a missing task", () =>
     ),
   ));
 
-it("reports the exact waiting run and refuses to substitute old or prefix-matching runs", () =>
-  withWorld(script, (world) =>
+it("classifies plan approval only for the exact waiting run", () => {
+  const waitingKey = "task/";
+  const waitingRunId = "watchdog-test/waiting-without-plan";
+  const seedDatabase = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO workflow_runs (
+        run_id, workflow, version, engine_tag, idempotency_key, title, status, started_at, updated_at
+      )
+      VALUES (
+        ${waitingRunId}, 'factory-task', 8, 'test-fixture', ${waitingKey},
+        'Waiting without a plan request', 'waiting', '2026-01-01', '2026-01-01'
+      )
+    `;
+  }).pipe(Effect.orDie);
+  return withWorld({ ...script, seedDatabase }, (world) =>
     world.server(
       Effect.fnUntraced(function* (workflows) {
         const task = yield* capture(world, workflows);
@@ -104,7 +118,7 @@ it("reports the exact waiting run and refuses to substitute old or prefix-matchi
         expect((yield* observe(world, workflows, taskId, "waiting")).result).toMatchObject({
           outcome: "observed",
           attempt: { number: 1, recordedRunId: first.runId },
-          run: { id: first.runId, status: "waiting" },
+          run: { id: first.runId, status: "waiting", planApprovalPending: true },
         });
         expect(yield* workflows.stored("factory/v1/")).toEqual(before);
 
@@ -166,13 +180,24 @@ it("reports the exact waiting run and refuses to substitute old or prefix-matchi
         expect((yield* observe(world, workflows, taskId, "recorded-id")).result).toMatchObject({
           outcome: "observed",
           attempt: { number: 20, recordedRunId: collision.runId },
-          run: { id: collision.runId, status: "waiting" },
+          run: { id: collision.runId, status: "waiting", planApprovalPending: true },
         });
         expect(yield* workflows.stored("factory/v1/")).toEqual(recordedBefore);
+
+        // Both real plan waits have longer keys under waitingKey.
+        yield* workflows.storeSet(`${prefix}0020`, {
+          ...attemptRecord(20, waitingRunId),
+          key: waitingKey,
+        });
+        expect((yield* observe(world, workflows, taskId, "prefix-only-plan")).result).toMatchObject({
+          outcome: "observed",
+          run: { id: waitingRunId, status: "waiting", planApprovalPending: false },
+        });
         expect(world.turns.map((turn) => turn.origin.step)).toEqual(["plan", "plan"]);
       }),
     ),
-  ));
+  );
+});
 
 it("only reports a missing run when the prefix search was not saturated", () => {
   const hidden = "watchdog-test/crowded/hidden";
@@ -228,7 +253,7 @@ it("only reports a missing run when the prefix search was not saturated", () => 
         yield* workflows.storeSet(storeKey, { ...attempt, key: visible, runId: visible });
         expect((yield* observe(world, workflows, taskId, "visible")).result).toMatchObject({
           outcome: "observed",
-          run: { id: visible, status: "completed" },
+          run: { id: visible, status: "completed", planApprovalPending: false },
         });
         expect(world.turns).toEqual([]);
       }),

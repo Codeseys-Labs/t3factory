@@ -39,6 +39,7 @@ const Observation = Schema.Union([
       id: Schema.String,
       status: Schema.String,
       detail: Schema.NullOr(Schema.String),
+      planApprovalPending: Schema.Boolean,
     }),
   }),
 ]);
@@ -90,11 +91,18 @@ export default workflow(
         if (match.id !== runId) {
           return { ...evidence, outcome: "unknown", attempt, reason: "run-mismatch" } as const;
         }
+        let planApprovalPending = false;
+        if (match.status === "waiting") {
+          const pending = yield* runs({ kind: "plan", status: "waiting", workflow, keyPrefix: key });
+          planApprovalPending = pending.some(
+            (run) => run.workflow === workflow && run.key === key && run.id === runId,
+          );
+        }
         return {
           ...evidence,
           outcome: "observed",
           attempt,
-          run: { id: match.id, status: match.status, detail: match.detail },
+          run: { id: match.id, status: match.status, detail: match.detail, planApprovalPending },
         } as const;
       }),
     );

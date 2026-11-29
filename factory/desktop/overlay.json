@@ -103,8 +103,15 @@
       "id": "recovery-releases",
       "file": "apps/desktop/src/app/DesktopStartupRecovery.ts",
       "find": "const RELEASES_URL = \"https://github.com/pingdotgg/t3code/releases\";",
-      "replace": "const RELEASES_URL = \"https://github.com/Codeseys-Labs/t3factory/releases\";",
-      "why": "Recovery must send the user to Factory releases."
+      "replace": "const RELEASES_URL = \"https://github.com/Codeseys-Labs/t3factory/blob/factory/docs/user/factory.md#if-it-will-not-start\";",
+      "why": "Nothing publishes a Factory build, so recovery opens the guide's part on a failed start instead of an empty releases page (#204)."
+    },
+    {
+      "id": "recovery-guide",
+      "file": "apps/desktop/src/app/DesktopStartupRecovery.ts",
+      "find": "            \"Version {version} started correctly on this computer. Download it and install it to go back.\",\n          ),\n          { version: offer.version },\n        ),\n        action: actionLink(\n          \"reinstall\",\n          m(msg(\"Download {version}\"), { version: offer.version }),\n          true,\n        ),\n      };\n    case \"Releases\":\n      return {\n        text: m(msg(\"Get a different version from the releases page.\")),\n        action: actionLink(\"releases\", m(msg(\"Open releases\")), true),",
+      "replace": "            \"Version {version} started correctly on this computer. The guide says how to go back to it.\",\n          ),\n          { version: offer.version },\n        ),\n        action: actionLink(\"releases\", m(msg(\"Open the guide\")), true),\n      };\n    case \"Releases\":\n      return {\n        text: m(msg(\"The guide lists what to try when the app will not start.\")),\n        action: actionLink(\"releases\", m(msg(\"Open the guide\")), true),",
+      "why": "The screen must not promise a download or a releases page that does not exist, and both offers must open the guide (#204)."
     },
     {
       "id": "workflows",

@@ -121,8 +121,14 @@ export const DEFAULT_INSPECT_RULES: InspectRules = {
       reason: "Registered custom link scheme must be t3code-factory so stock t3code stays intact.",
     },
     {
-      literal: "https://github.com/Codeseys-Labs/t3factory/releases",
-      reason: "Startup recovery releases link must point to Codeseys-Labs/t3factory releases.",
+      literal:
+        "https://github.com/Codeseys-Labs/t3factory/blob/factory/docs/user/factory.md#if-it-will-not-start",
+      reason:
+        "Startup recovery must open the guide's part on a failed start; no build is published.",
+    },
+    {
+      literal: "Open the guide",
+      reason: "Both startup recovery offers must open the guide; neither may promise a download.",
     },
     {
       literal: "T3 Factory could not start",
@@ -173,6 +179,12 @@ export const DEFAULT_INSPECT_RULES: InspectRules = {
       literal: "https://github.com/pingdotgg/t3code/releases",
       patterns: quotedForms("https://github.com/pingdotgg/t3code/releases"),
       reason: "Startup recovery releases link must not point to stock pingdotgg/t3code releases.",
+    },
+    {
+      literal: "https://github.com/Codeseys-Labs/t3factory/releases",
+      patterns: quotedForms("https://github.com/Codeseys-Labs/t3factory/releases"),
+      reason:
+        "Startup recovery must not open the Factory releases page while nothing is published there.",
     },
     {
       literal: "T3 Code could not start",

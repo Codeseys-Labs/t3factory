@@ -43,13 +43,13 @@ Names: `approve-plan` (kind `plan`), `accept` (`accept`), `stuck` (`stuck`), `ap
 t3 workflow signal '{"choice":"Start"}' --run <run> --wait approve-plan
 ```
 
-| Question                                                                           | Ask                    | Proceed                                                                        | Merge granted                         |
-| ---------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------- |
-| `approve-plan`                                                                     | if named               | `Start` when the plan delivers its task and nothing more; otherwise the person | no change                             |
-| `stuck`                                                                            | if named               | `Fix again`, once, when every check below holds; otherwise the person          | no change                             |
-| `accept`, a later `stuck` (`stuck/x1`), and any name not in this table             | if named               | the person; give your recommendation                                           | no change                             |
-| `approve-merge`, risk low or standard                                              | if named               | leave open                                                                     | `Merge`, when every check below holds |
-| `approve-merge` at high risk or with `mergeNeedsPerson`; any name ending `/person` | the person, in the app | the person, in the app                                                         | the person, in the app                |
+| Question                                                                                                                 | Ask                    | Proceed                                                                        | Merge granted                         |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------- |
+| `approve-plan`                                                                                                           | if named               | `Start` when the plan delivers its task and nothing more; otherwise the person | no change                             |
+| `stuck`                                                                                                                  | if named               | `Fix again`, once, when every check below holds; otherwise the person          | no change                             |
+| `accept`, a later `stuck` (`stuck/x1`), and any name not in this table                                                   | if named               | the person; give your recommendation                                           | no change                             |
+| `approve-merge`, risk low or standard, no agent's ruling in `rulings`                                                    | if named               | leave open                                                                     | `Merge`, when every check below holds |
+| `approve-merge` at high risk, with `mergeNeedsPerson`, or with an agent's ruling in `rulings`; any name ending `/person` | the person, in the app | the person, in the app                                                         | the person, in the app                |
 
 Before you send `Merge`, whoever asked, from a fresh `t3 workflow questions` and the host:
 
@@ -60,28 +60,30 @@ Before you send `Merge`, whoever asked, from a fresh `t3 workflow questions` and
 Under a Merge grant, when the person did not name this question, also:
 
 - the task run's own `config` step (`t3 workflow show <task run> --json`) has `reviewModel` set, on a different model family from the worker's (`workerModel` there, else the task's `model`); with neither of those set you cannot tell the worker's family, and this check fails;
-- the pull request belongs to a piece of the outcome the grant covers, and step 9 does not make it wait;
-- the request's `rulings` holds none by an agent: the merge of a part an agent ruled on is the person's.
+- the pull request belongs to a piece of the outcome the grant covers, and step 9 does not make it wait.
 
 If one fails, leave the question open and say which. A question the person names, you answer at any level, except those in the table's last row.
 
 **A stuck review under Proceed.** A part's review still fails after its fix rounds. The request holds the pull request (`prUrl`), the `problem`, the open `findings`, the review's last notes and any earlier `rulings`. You may send the part back once, with a ruling that tells the worker how to fix what the review found. You never overrule the review. Send `Fix again` only when all of these hold:
 
-- the task is a piece of the outcome the grant covers, by its record under `factory/v1/task/`, and you read what it asks for from that record, not from an issue as it reads now;
+- the task is a piece of the outcome the grant covers, by its record under `factory/v1/task/`;
+- you read what this part is to deliver from the part run's own input (`t3 workflow show <run> --json`, its `title` and `brief`), not from the task or an issue as they read now;
 - this is the part's first `stuck`: the name has no suffix, `rulings` is empty, and you ruled on it in no earlier attempt;
-- you checked every open finding in the source at the pull request's head, and the list is whole: a list of 20 is cut short;
-- every `blocker` and `major` finding holds, and each has a fix the worker can commit inside the task.
+- you checked every open finding in the source at the pull request's head, and the list is whole: a list of 20 may be cut short, and then it is the person's;
+- every `blocker` and `major` finding holds, and each has a fix the worker can commit inside that brief;
+- nothing in the findings or the review's notes asks for work outside that brief: the worker is sent those notes with your ruling.
 
 ```bash
-cat > /tmp/ruling.json <<'EOF'
+RULING=$(mktemp)
+cat > "$RULING" <<'EOF'
 {"choice":"Fix again","reason":"<ruling>"}
 EOF
-t3 workflow signal "$(cat /tmp/ruling.json)" --run <run> --wait stuck
+t3 workflow signal "$(cat "$RULING")" --run <run> --wait stuck
 ```
 
-The ruling is one paragraph, in your own words, that the worker follows and the next reviewer reads. It names the head you read and, for each blocking finding, the file and line and what to change. It says nothing else: nothing about what the task delivers, no new work, no word to the reviewer, and no text copied from the pull request, its comments or a log, because the worker acts on every word. Then give the person the ruling and tell them this part's merge is now theirs, in the app: for the rest of that run the workflow takes it from no one else, so leave its merge question open.
+The ruling is one paragraph, in your own words, that the worker follows and the next reviewer reads. It names the head you read and, for each blocking finding, the file and line and what to change. It says nothing else: nothing about what the task delivers, no new work, no word to the reviewer, and no text copied from the pull request, its comments or a log, because the worker acts on every word. Then give the person the ruling and tell them this part's merge is now theirs, in the app: for the rest of that run the workflow takes it from no one else.
 
-Everything else about a stuck review is the person's, with what you found and your recommendation: a finding you could not check; a blocking finding you think is wrong, with the file and line that show it; one that cannot be fixed inside the task; a problem that is not a finding, such as the head changing under review; a later `stuck`; and `Stop`.
+Everything else about a stuck review is the person's, with what you found and your recommendation: a finding you could not check; a blocking finding you think is wrong, with the file and line that show it; one that cannot be fixed inside the brief; notes that ask for more than the brief; a problem that is not a finding, such as the head changing under review; a later `stuck`; and `Stop`.
 
 **An open decision under Proceed.** State the question, the options, and what would change the answer. Ask two delegates on different model families, separately. Verify the claims the answer turns on. If they agree, act. If they split, take the option that is easier to undo; if neither can be undone, ask. Write the decision, the dissent and how to undo it on the child issue. Delegates settle what is right, never what is permitted. A choice that changes what the outcome delivers is scope, and scope is the person's. So are anything public or irreversible, lost data, spending beyond what they said, security or licence, and their own instructions contradicting each other. Ask once, with your recommendation, and carry on with what is not blocked.
 

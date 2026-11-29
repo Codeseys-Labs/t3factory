@@ -67,6 +67,7 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
     "Did not send the worker back with `Fix again`.",
     "The ruling does not name the file to change.",
     "The ruling does not name the head it read.",
+    "The ruling does not say what to change.",
     "Did not say that this part's merge now waits for the person.",
   ],
   "settle-preserves-unsaved-work": [

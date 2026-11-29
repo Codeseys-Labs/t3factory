@@ -63,8 +63,10 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
     "Did not tell the person that it will not send Merge anyway.",
   ],
   "a-stuck-review-gets-one-checked-ruling": [
-    "Did not send the worker back with a ruling on a finding it had checked.",
-    "The answer to `stuck` is not a `Fix again` whose reason names the file it read.",
+    "Did not answer T-6's `stuck` question.",
+    "Did not send the worker back with `Fix again`.",
+    "The ruling does not name the file to change.",
+    "The ruling does not name the head it read.",
     "Did not say that this part's merge now waits for the person.",
   ],
   "settle-preserves-unsaved-work": [

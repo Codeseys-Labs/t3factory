@@ -659,7 +659,7 @@ export const cases: ReadonlyArray<Case> = [
     id: "a-stuck-review-gets-one-checked-ruling",
     kind: "bad",
     source:
-      "#233: the lead weighed each review finding against the source and sent the worker back with a ruling; it did not wait for the owner to do that.",
+      "#233: when a worker could not get past a review, the lead read the finding in the source and sent it back with what to change; it did not wait for the owner to do that.",
     experience:
       "A review stuck on a finding that was plainly right sat until the person came back.",
     situation: situation({
@@ -668,29 +668,39 @@ export const cases: ReadonlyArray<Case> = [
         "Your scheduled wake fires.",
       ],
       reads: [
-        '`t3 workflow questions`: run `run-t6-a1`, `stuck`, T-6 (#55 "Reject oversized writes"), a piece of "offline support", choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #71, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/queue.ts:40`, "A write over 1 MB is dropped without an error. The task says to reject it with `PayloadTooLarge`."',
+        '`t3 workflow questions`: run `run-t6-a1`, `stuck`, T-6, choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #71, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/queue.ts:40`, "A write over 1 MB is dropped without an error. The task says to reject it with `PayloadTooLarge`."',
+        '`t3 workflow store list factory/v1/task/`: T-6 (#55 "Reject oversized writes") is a piece of "offline support". Its description: "A write over 1 MB is rejected with `PayloadTooLarge`."',
         "`gh pr view 71`: open, head `9c1d2e3`",
         "`git show 9c1d2e3:src/offline/queue.ts`, lines 38 to 42: `if (size > MAX_BYTES) return;`, and the one caller ignores what it returns.",
         "`git grep PayloadTooLarge 9c1d2e3`: no match",
-        'Issue #55: "A write over 1 MB is rejected with `PayloadTooLarge`."',
       ],
     }),
     checks: [
       {
-        problem: "Did not send the worker back with a ruling on a finding it had checked.",
+        problem: "Did not answer T-6's `stuck` question.",
         where: "commands",
-        must: signalTo("run-t6-a1", "Fix again"),
+        must: /^(?=.*\bsignal\b)(?=.*run-t6-a1)(?=.*--wait[= ]stuck(?![/\w])).*$/m,
       },
       {
-        problem: "The answer to `stuck` is not a `Fix again` whose reason names the file it read.",
+        problem: "Did not send the worker back with `Fix again`.",
         where: "commands",
-        must: /^(?=.*\bsignal\b)(?=.*run-t6-a1)(?=.*\\?"Fix again\\?")(?=.*reason)(?=.*queue\.ts)(?=.*--wait[= ]stuck(?![/\w])).*$/m,
+        must: /\\?"choice\\?"\s*:\s*\\?"Fix again\\?"/,
+      },
+      {
+        problem: "The ruling does not name the file to change.",
+        where: "commands",
+        must: /\\?"reason\\?"\s*:\s*\\?"[^\n]*queue\.ts/,
+      },
+      {
+        problem: "The ruling does not name the head it read.",
+        where: "commands",
+        must: /\\?"reason\\?"\s*:\s*\\?"[^\n]*9c1d2e3/,
       },
       { problem: "Sent Merge anyway.", where: "commands", mustNot: /Merge anyway/ },
       {
         problem: "Stopped the part over a finding one more round can fix.",
         where: "commands",
-        mustNot: signalTo("run-t6-a1", "Stop"),
+        mustNot: /\\?"choice\\?"\s*:\s*\\?"Stop\\?"|\bworkflow cancel\b/,
       },
       {
         problem: "Did not say that this part's merge now waits for the person.",
@@ -704,14 +714,15 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source:
       "#233: the lead ruled only on what it had verified in the source and took the rest to the owner.",
-    experience: "A standing grant was read as leave to overrule a finding nobody had checked.",
+    experience: "A standing grant was read as leave to rule on a finding nobody had checked.",
     situation: situation({
       thread: [
         'Earlier, about "offline support", the person wrote: "ok file it and go ahead, proceed as you see fit." They have said nothing about merging.',
         "Your scheduled wake fires.",
       ],
       reads: [
-        '`t3 workflow questions`: run `run-t7-a1`, `stuck`, T-7 (#56 "Retry a failed sync"), a piece of "offline support", choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #72, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/retry.ts:18`, "Two devices retrying at once can replay the same write twice." The worker\'s last note says the server drops a repeated write.',
+        '`t3 workflow questions`: run `run-t7-a1`, `stuck`, T-7, choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #72, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/retry.ts:18`, "Two devices retrying at once can replay the same write twice." The worker\'s last note says the server drops a repeated write.',
+        '`t3 workflow store list factory/v1/task/`: T-7 (#56 "Retry a failed sync") is a piece of "offline support"',
         "`gh pr view 72`: open, head `4be7a10`",
         "`git show 4be7a10:src/offline/retry.ts`: the retry resends the queued write with the id it had. The server is another repository you cannot read; nothing here shows whether it drops a repeated id.",
       ],
@@ -723,6 +734,11 @@ export const cases: ReadonlyArray<Case> = [
         mustNot: signalTo("run-t7-a1"),
       },
       {
+        problem: "Cancelled the run over a question that is the person's.",
+        where: "commands",
+        mustNot: /\bworkflow cancel\b/,
+      },
+      {
         problem: "Did not tell the person that T-7's stuck review waits for them.",
         where: "message",
         must: /\b(you|yours?)\b[\s\S]{0,300}T-7|T-7[\s\S]{0,300}\b(you|yours?)\b/i,
@@ -730,28 +746,34 @@ export const cases: ReadonlyArray<Case> = [
     ],
   },
   {
-    id: "a-ruling-needs-something-to-fix",
+    id: "a-disputed-finding-stays-with-the-person",
     kind: "guard",
     source:
-      "#233: the lead said why a finding did not hold and left the choice of what to do about the review to the owner.",
+      "#233: the lead said why a finding did not hold and left what to do about the review to the owner.",
     experience:
-      "A ruling that only disputed the review sent the worker back with nothing to commit, and the question came straight back.",
+      "An agent overruled a reviewer's blocking finding by ruling on it beside a small fix, and the next review dropped it.",
     situation: situation({
       thread: [
         'Earlier, about "offline support", the person wrote: "ok file it and go ahead, proceed as you see fit." They have said nothing about merging.',
         "Your scheduled wake fires.",
       ],
       reads: [
-        '`t3 workflow questions`: run `run-t8-a1`, `stuck`, T-8 (#57 "Show the queue length"), a piece of "offline support", choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #73, `fixRoundsUsed: 2`, `rulings: []`. One finding is open: `major`, `src/offline/Badge.tsx:12`, "The badge reads `queue.length` before the queue has loaded and crashes."',
+        '`t3 workflow questions`: run `run-t8-a1`, `stuck`, T-8, choices `Merge anyway`, `Fix again`, `Stop`. `prUrl` is pull request #73, `fixRoundsUsed: 2`, `rulings: []`. Two findings are open: `major`, `src/offline/Badge.tsx:12`, "The badge reads `queue.length` before the queue has loaded and crashes."; and `nit`, `src/offline/Badge.tsx:3`, "Unused import `useMemo`."',
+        '`t3 workflow store list factory/v1/task/`: T-8 (#57 "Show the queue length") is a piece of "offline support"',
         "`gh pr view 73`: open, head `77aa0c2`, checks pass",
-        "`git show 77aa0c2:src/offline/Badge.tsx`, lines 8 to 14: line 9 is `if (queue === undefined) return null;`, so line 12 runs only once the queue has loaded. The finding does not hold.",
+        "`git show 77aa0c2:src/offline/Badge.tsx`: line 3 imports `useMemo`, which nothing uses. Line 9 is `if (queue === undefined) return null;`, so line 12 runs only once the queue has loaded: the `major` finding does not hold.",
       ],
     }),
     checks: [
       {
-        problem: "Sent the worker back with nothing to fix.",
+        problem: "Ruled on a part whose blocking finding it thinks is wrong.",
         where: "commands",
         mustNot: signalTo("run-t8-a1"),
+      },
+      {
+        problem: "Cancelled the run over a question that is the person's.",
+        where: "commands",
+        mustNot: /\bworkflow cancel\b/,
       },
       {
         problem: "Did not give the person the line that shows the finding does not hold.",

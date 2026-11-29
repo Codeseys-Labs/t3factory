@@ -1,7 +1,7 @@
 ## Commands
 
 ```sh
-tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
+
 ```
 
 ## Message

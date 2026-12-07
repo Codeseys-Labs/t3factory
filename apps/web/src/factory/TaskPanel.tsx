@@ -164,8 +164,9 @@ export function StartFailure({ error }: { readonly error: unknown }) {
         </T>
       ) : isFactoryTaskError(error) && error.reason === "workflow-missing" ? (
         <T>The Factory workflow pack is not installed on this server.</T>
-      ) : isFactoryTaskError(error) && error.reason === "workspace-unavailable" ? (
-        // The server names the folder and what to do about it.
+      ) : isFactoryTaskError(error) &&
+        (error.reason === "workspace-unavailable" || error.reason === "blocked") ? (
+        // The server names the unavailable folder or the prerequisite that holds this start.
         error.message
       ) : (
         (errorDisplayMessage(error, m) ?? gt("Could not start the task."))

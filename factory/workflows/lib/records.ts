@@ -8,6 +8,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";
 import * as NodeUtil from "node:util";
+import { blockerMessage, deliveryReceipt, latestDeliveryAttempt, mergedParts } from "./delivery.ts";
 import {
   GLOBAL_WRITE_ROW_REFUSED,
   WRITE_NEEDS_BASE,
@@ -136,6 +137,7 @@ export const FactoryTask = Schema.Struct({
   updatedAt: Schema.String,
 });
 export type FactoryTask = typeof FactoryTask.Type;
+const decodeStoredTask = Schema.decodeUnknownOption(FactoryTask);
 
 const FactoryAttempt = Schema.Struct({
   v: Schema.Literal(1),
@@ -360,6 +362,7 @@ export const StartOutcome = Schema.Union([
   }),
   Schema.Struct({ outcome: Schema.Literal("running"), runId: Schema.String }),
   Schema.Struct({ outcome: Schema.Literal("dropped") }),
+  Schema.Struct({ outcome: Schema.Literal("blocked"), reason: Schema.String }),
 ]);
 
 /** The pool that lets one start of a task through at a time. */
@@ -597,6 +600,97 @@ const highest = (attempts: ReadonlyArray<FactoryAttempt>) =>
     undefined,
   );
 
+const blockerProblem = Effect.fn("factoryPack.blockerProblem")(function* (id: string) {
+  const found = yield* readTask(id);
+  if (Option.isNone(found) || found.value.id !== id) return blockerMessage(id);
+  const task = found.value;
+  const held = blockerMessage(id, task);
+  if (task.lane === "dropped") return held;
+  const rows = yield* store.entries(attemptPrefix(id), FactoryAttempt);
+  const latest = latestDeliveryAttempt(id, FACTORY_KIND_WORKFLOWS[task.kind ?? "software"], rows);
+  if (!latest?.runId) return held;
+  const listed = yield* runs({ workflow: latest.workflow, keyPrefix: latest.key });
+  if (
+    !listed.some(
+      (run) =>
+        run.id === latest.runId &&
+        run.key === latest.key &&
+        run.endedAt !== null &&
+        run.status === "completed",
+    )
+  )
+    return held;
+  if (latest.workflow === FACTORY_TASK) {
+    const outcome = yield* store.entry(`${PREFIX}outcome/${id}/a${latest.n}`, Schema.Json).get;
+    return Option.isSome(outcome) && mergedParts(outcome.value, latest) ? undefined : held;
+  }
+  const receipts = yield* store.entries(
+    `${PREFIX}receipt/${id}/${attemptSegment(latest.n)}/`,
+    FactoryReceipt,
+  );
+  return receipts.some(({ value }) => deliveryReceipt(latest.workflow, latest, value))
+    ? undefined
+    : held;
+});
+
+const firstBlocker = Effect.fn("factoryPack.firstBlocker")(function* (task: FactoryTask) {
+  for (const id of task.blockedBy) {
+    const problem = yield* blockerProblem(id).pipe(
+      Effect.catchTag("StoreValueError", () => Effect.succeed(blockerMessage(id))),
+    );
+    if (problem !== undefined) return problem;
+  }
+});
+
+/** A low-level workflow command can bypass factory-start. A run already admitted keeps its place. */
+export const checkWorkerAdmission = Effect.fn("factoryPack.checkWorkerAdmission")(function* (
+  input: FactoryTaskRunInput,
+  workflow: string,
+  runId: string,
+) {
+  const problem = yield* step(
+    "admission",
+    { returns: Schema.NullOr(Schema.String) },
+    store
+      .transaction(
+        Effect.gen(function* () {
+          const key = taskKey(input.taskId);
+          const found = yield* store.entry(key, Schema.Json).get;
+          if (Option.isNone(found)) return null;
+          const task = decodeStoredTask(found.value);
+          if (Option.isNone(task) || task.value.id !== input.taskId)
+            return blockerMessage(input.taskId);
+          if (task.value.blockedBy.length === 0 && task.value.lane !== "dropped") return null;
+          const attempt = yield* readRecord(
+            attemptKey(input.taskId, input.attempt),
+            FactoryAttempt,
+          );
+          const expectedKey = `task/${input.taskId}/a${input.attempt}`;
+          if (
+            Option.isSome(attempt) &&
+            attempt.value.taskId === input.taskId &&
+            attempt.value.n === input.attempt &&
+            attempt.value.workflow === workflow &&
+            attempt.value.key === expectedKey
+          ) {
+            if (attempt.value.runId === runId) return null;
+            if (
+              attempt.value.runId === null &&
+              (yield* runs({ workflow, keyPrefix: expectedKey })).some(
+                (run) => run.key === expectedKey && run.id === runId,
+              )
+            )
+              return null;
+          }
+          if (task.value.lane === "dropped") return "task is dropped";
+          return (yield* firstBlocker(task.value)) ?? null;
+        }),
+      )
+      .pipe(Effect.catchTag("StoreValueError", () => Effect.succeed(blockerMessage(input.taskId)))),
+  );
+  if (problem !== null) return yield* stop(problem);
+});
+
 /**
  * Starts a task like the service's `start`, serialized by `within(startPool(taskId), { limit: 1 })`:
  * the workflow of the task's kind, under a key no other workflow has had.
@@ -608,31 +702,16 @@ export const startTask = Effect.fn("factoryPack.startTask")(function* (
   caller: { readonly runId: string; readonly slot: string },
 ) {
   const marker = capturedKey(caller.runId, caller.slot);
-  const replayed = yield* readRecord(marker, StartOutcome);
-  if (Option.isSome(replayed)) return replayed.value;
-  const found = yield* readTask(taskId);
-  if (Option.isNone(found)) return yield* Effect.fail(`There is no task ${taskId}.`);
-  const task = found.value;
-  if (task.lane === "dropped") return { outcome: "dropped" } as const;
-  const workflowName = FACTORY_KIND_WORKFLOWS[task.kind ?? "software"];
-  const attempts = yield* listAttempts(taskId);
-  const ran = highest(attempts.filter((attempt) => attempt.runId !== null));
-  if (ran !== undefined && ran.runId !== null) {
-    const ranId = ran.runId;
-    const listed = yield* runs({ keyPrefix: `task/${taskId}/` });
-    if (listed.some((run) => run.id === ranId && run.endedAt === null)) {
-      return { outcome: "running", runId: ranId } as const;
-    }
-  }
   // The attempt's run, recorded with this caller's marker, and the task moved to Doing.
   const recorded = Effect.fnUntraced(function* (attempt: FactoryAttempt, runId: string) {
     const started = { outcome: "started", attempt: attempt.n, runId } as const;
     yield* store.transaction(
       Effect.gen(function* () {
-        yield* store
-          .entry(attemptKey(taskId, attempt.n), FactoryAttempt)
-          .set({ ...attempt, runId });
+        const key = attemptKey(taskId, attempt.n);
+        const saved = yield* readRecord(key, FactoryAttempt);
         yield* store.entry(marker, StartOutcome).set(started);
+        if (Option.isSome(saved) && saved.value.runId === runId) return;
+        yield* store.entry(key, FactoryAttempt).set({ ...attempt, runId });
         const latest = yield* readTask(taskId);
         if (Option.isNone(latest) || latest.value.lane === "dropped") return;
         const at = yield* now;
@@ -647,37 +726,65 @@ export const startTask = Effect.fn("factoryPack.startTask")(function* (
     );
     return started;
   });
-  const last = highest(attempts);
-  let n = last === undefined ? 1 : last.n + 1;
-  if (last !== undefined && last.runId === null) {
-    // A start cut off before it recorded its run may have begun one under the attempt's own
-    // workflow. That run is the attempt's, whatever the task's kind is now.
-    const pending = (yield* runs({ workflow: last.workflow, keyPrefix: last.key })).find(
-      (run) => run.key === last.key,
-    );
-    if (pending !== undefined && pending.endedAt === null) {
-      return yield* recorded(last, pending.id);
-    }
-    if (pending !== undefined) {
-      yield* store
-        .entry(attemptKey(taskId, last.n), FactoryAttempt)
-        .set({ ...last, runId: pending.id });
-    } else if (last.workflow === workflowName) {
-      n = last.n;
-    }
-  }
-  const key = `task/${taskId}/a${n}`;
-  const attempt: FactoryAttempt = {
-    v: 1,
-    taskId,
-    n,
-    key,
-    workflow: workflowName,
-    runId: null,
-    requestedBy,
-    startedAt: yield* now,
-  };
-  yield* store.entry(attemptKey(taskId, n), FactoryAttempt).set(attempt);
+  const prepared = yield* store.transaction(
+    Effect.gen(function* () {
+      const replayed = yield* readRecord(marker, StartOutcome);
+      if (Option.isSome(replayed)) return { outcome: replayed.value };
+      const found = yield* readTask(taskId);
+      if (Option.isNone(found)) return yield* Effect.fail(`There is no task ${taskId}.`);
+      const task = found.value;
+      if (task.lane === "dropped") return { outcome: { outcome: "dropped" } } as const;
+      const workflowName = FACTORY_KIND_WORKFLOWS[task.kind ?? "software"];
+      const attempts = yield* listAttempts(taskId);
+      const ran = highest(attempts.filter((attempt) => attempt.runId !== null));
+      if (ran !== undefined && ran.runId !== null) {
+        const ranId = ran.runId;
+        const listed = yield* runs({ keyPrefix: `task/${taskId}/` });
+        if (listed.some((run) => run.id === ranId && run.endedAt === null)) {
+          return { outcome: { outcome: "running", runId: ranId } } as const;
+        }
+      }
+      const last = highest(attempts);
+      let n = last === undefined ? 1 : last.n + 1;
+      let recovered: FactoryAttempt | undefined;
+      if (last !== undefined && last.runId === null) {
+        // A start cut off before it recorded its run may have begun one under the attempt's own
+        // workflow. That run is the attempt's, whatever the task's kind is now.
+        const pending = (yield* runs({ workflow: last.workflow, keyPrefix: last.key })).find(
+          (run) => run.key === last.key,
+        );
+        if (pending !== undefined && pending.endedAt === null) {
+          return { outcome: yield* recorded(last, pending.id) };
+        }
+        if (pending !== undefined) {
+          recovered = { ...last, runId: pending.id };
+        } else if (last.workflow === workflowName) {
+          n = last.n;
+        }
+      }
+      const problem = yield* firstBlocker(task);
+      if (problem !== undefined)
+        return { outcome: { outcome: "blocked", reason: problem } } as const;
+      if (recovered)
+        yield* store.entry(attemptKey(taskId, recovered.n), FactoryAttempt).set(recovered);
+      const key = `task/${taskId}/a${n}`;
+      const attempt: FactoryAttempt = {
+        v: 1,
+        taskId,
+        n,
+        key,
+        workflow: workflowName,
+        runId: null,
+        requestedBy,
+        startedAt: yield* now,
+      };
+      yield* store.entry(attemptKey(taskId, n), FactoryAttempt).set(attempt);
+      return { task, attempt };
+    }),
+  );
+  if ("outcome" in prepared && prepared.outcome !== undefined) return prepared.outcome;
+  const { task, attempt } = prepared;
+  const { workflow: workflowName, n, key } = attempt;
   const { runId } = yield* start(
     workflowRef(workflowName),
     {

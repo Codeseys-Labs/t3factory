@@ -20,6 +20,7 @@ const TASK_ID = "20000000-0000-4000-8000-000000000001";
 const PROJECT = "project-1";
 const SCRATCH_PROJECT = "scratch-proj-1";
 const AT = "2026-01-01T00:00:00.000Z";
+const decodeStarted = Schema.decodeUnknownEffect(Schema.Struct({ runId: Schema.String }));
 const SHA256 = /^[0-9a-f]{64}$/;
 const MODEL = { instanceId: "codex", model: "test-worker" };
 const PERSON = { label: "Test person", sessionId: "session-1" };
@@ -335,7 +336,15 @@ effectIt.effect.each([
               workspace: "worktree",
               workspaceRoot: repo.project,
             });
-            const { runId } = yield* startExperiment(workflows);
+            yield* workflows.storeSet("factory/v1/seq", TASK.number);
+            yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, TASK);
+            const opened = yield* workflows.start(
+              "factory-start",
+              { taskId: TASK_ID },
+              { idempotencyKey: "open-experiment" },
+            );
+            const started = yield* world.ended(workflows, opened.runId);
+            const { runId } = yield* decodeStarted(started.result).pipe(Effect.orDie);
             yield* ask(world, workflows, runId, "approve-protocol", ["Seal", "Drop"]);
             yield* workflows.answer(runId, "approve-protocol", { choice: "Seal" }, PERSON);
             yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
@@ -519,6 +528,13 @@ effectIt.effect.each([
                 result: { outcome: "promoted", bestMetric: 0.7 },
               });
             } else {
+              expect(
+                receipts
+                  .filter(({ receipt }) => receipt.kind === "accepted")
+                  .map(({ receipt }) => receipt),
+              ).toMatchObject([
+                { taskId: TASK_ID, attempt: 1, runId, sha256: resultsSha, by: "person" },
+              ]);
               expect(otherTasks).toEqual([]);
               expect(promoted).toEqual([]);
               expect(done).toMatchObject({ status: "completed", result: { outcome: "kept" } });
@@ -530,6 +546,16 @@ effectIt.effect.each([
                   ["factory-task", "factory-brief", "factory-experiment"].includes(run.workflow),
               ),
             ).toEqual([]);
+            const fanout = yield* workflows.start(
+              "factory-capture",
+              { title: "Use the finding", projectId: PROJECT, blockedBy: [TASK_ID], start: true },
+              { idempotencyKey: "use-result" },
+            );
+            const admitted = yield* world.ended(workflows, fanout.runId);
+            expect(admitted.result).toMatchObject({
+              taskId: expect.any(String),
+              runId: expect.any(String),
+            });
           }),
         ),
       );

@@ -75,6 +75,8 @@ export const make = Effect.gen(function* () {
 
   const tasks = records("task/", FactoryTask);
   const attempts = records("attempt/", FactoryAttempt);
+  const outcomes = records("outcome/", Schema.Json);
+  const receipts = records("receipt/", FactoryReceipt);
   const notes = records("note/", FactoryNote);
   const orchestrators = records("orchestrator/", StoredOrchestrator);
   const targets = records("target/", FactoryTarget);
@@ -122,6 +124,22 @@ export const make = Effect.gen(function* () {
   return {
     tasks,
     attempts,
+    deliveryAttempts: Effect.fn("FactoryTaskStore.deliveryAttempts")(function* (taskId: string) {
+      const { items, damaged } = yield* attempts.list(`${taskId}/`);
+      return damaged
+        ? []
+        : items.map(({ id, value }) => ({ key: `${PREFIX}attempt/${id}`, value }));
+    }),
+    outcome: (taskId: string, n: number) => outcomes.get(`${taskId}/a${n}`),
+    attemptReceipts: (taskId: string, n: number) =>
+      receipts.list(`${taskId}/${String(n).padStart(4, "0")}/`),
+    pendingRun: Effect.fn("FactoryTaskStore.pendingRun")(function* (workflow: string, key: string) {
+      const rows = yield* sql<{ run_id: string; ended_at: string | null }>`
+        SELECT run_id, ended_at FROM workflow_runs WHERE workflow = ${workflow} AND idempotency_key = ${key}
+        ORDER BY started_at LIMIT 1
+      `.pipe(Effect.orDie);
+      return rows[0];
+    }),
     notes,
     orchestrators,
     readTarget: (projectId: string | null) => targets.get(projectId ?? "scratch"),

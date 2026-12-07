@@ -14,6 +14,7 @@ import {
   PackConfig,
   addNote,
   capturedKey,
+  checkWorkerAdmission,
   createTask,
   hashFile,
   readConfig,
@@ -542,6 +543,7 @@ export default workflow(
     }),
   },
   Effect.fn("factory-experiment.run")(function* (input, run) {
+    yield* checkWorkerAdmission(input, NAME, run.id);
     yield* title(`T-${input.number} ${input.title}`);
     yield* tags(taskTags(input.taskId, input.projectId, "planning"));
     const config = yield* step("config", { returns: PackConfig }, readConfig(input.projectId));
@@ -869,6 +871,17 @@ export default workflow(
           });
           return id;
         }),
+      );
+    }
+    if (
+      Option.isSome(answer) &&
+      answer.value.choice === "Keep as result" &&
+      answer.value.answeredBySession !== undefined
+    ) {
+      yield* step(
+        "keep/receipt",
+        { returns: Schema.Void },
+        writeReceipt({ ...record, sha256: resultsSha, kind: "accepted", by: "person" }),
       );
     }
     const iterations = rows.length - 1;

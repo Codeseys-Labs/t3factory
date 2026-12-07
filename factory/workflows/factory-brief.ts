@@ -10,6 +10,7 @@ import {
   PackConfig,
   addNote,
   capturedKey,
+  checkWorkerAdmission,
   isStored,
   readAll,
   readConfig,
@@ -301,6 +302,7 @@ export default workflow(
     asks: { accept: "Accept the brief?", deliver: "Check brief delivery?" },
   },
   Effect.fn(function* (input, run) {
+    yield* checkWorkerAdmission(input, FACTORY_BRIEF, run.id);
     yield* title(`T-${input.number} ${input.title}`);
     yield* tags(taskTags(input.taskId, input.projectId, "planning"));
     const config = yield* step(

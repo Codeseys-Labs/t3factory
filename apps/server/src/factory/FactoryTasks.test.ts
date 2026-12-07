@@ -997,6 +997,116 @@ describe("R3 start", () => {
   );
 
   // R3: a run not ended is already-running; an ended run or a failing get allows n + 1.
+  it.effect("holds a dependent until its blocker has delivery evidence", () =>
+    withFactory((workflows) =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const blocker = yield* tasks.create({ projectId: null, title: "Upstream", lane: "done" });
+        const child = yield* tasks.create({
+          projectId: null,
+          title: "Dependent",
+          blockedBy: [blocker.id],
+        });
+        const before = yield* storeRows;
+        const refusal = yield* Effect.flip(tasks.start({ taskId: child.id }, "tester"));
+        assert.strictEqual(refusal.reason, "blocked");
+        assert.match(refusal.message, new RegExp(`T-${blocker.number}`));
+        assert.deepStrictEqual(yield* storeRows, before);
+        assert.deepStrictEqual(workflows.starts, []);
+        const sibling = yield* tasks.create({ projectId: null, title: "Independent" });
+        yield* tasks.start({ taskId: sibling.id }, "tester");
+        assert.strictEqual(workflows.starts.length, 1);
+        const attempt = yield* tasks.start({ taskId: blocker.id }, "tester");
+        const outcome = { v: 1, taskId: blocker.id, attempt: attempt.n, runId: attempt.runId };
+        const pr = { outcome: "merged", prUrl: "https://github.com/example/repo/pull/1" };
+        const outcomeKey = `factory/v1/outcome/${blocker.id}/a1`;
+        yield* put(outcomeKey, { ...outcome, parts: [pr, { outcome: "stopped", prUrl: null }] });
+        assert.strictEqual(yield* reasonOf(tasks.start({ taskId: child.id }, "tester")), "blocked");
+        yield* put(outcomeKey, { ...outcome, parts: [pr] });
+        const checked = yield* Deferred.make<void>();
+        const proceed = yield* Deferred.make<void>();
+        workflows.answers.get = (id) =>
+          Deferred.succeed(checked, undefined).pipe(
+            Effect.andThen(Deferred.await(proceed)),
+            Effect.as(workflowRun(id, EPOCH)),
+          );
+        const waiting = yield* Effect.forkChild(
+          reasonOf(tasks.start({ taskId: child.id }, "tester")),
+        );
+        yield* Deferred.await(checked);
+        const current = (yield* tasks.get(blocker.id)).task;
+        const dropped = yield* tasks.update({
+          taskId: blocker.id,
+          rev: current.rev,
+          patch: { lane: "dropped" },
+        });
+        yield* Deferred.succeed(proceed, undefined);
+        assert.strictEqual(yield* Fiber.join(waiting), "blocked");
+        assert.strictEqual(workflows.starts.length, 2);
+        yield* tasks.update({ taskId: blocker.id, rev: dropped.rev, patch: { lane: "done" } });
+        workflows.answers.get = (runId) =>
+          Effect.succeed(workflowRun(runId, runId === attempt.runId ? EPOCH : null));
+        const start = tasks
+          .start({ taskId: child.id }, "tester")
+          .pipe(Effect.match({ onSuccess: () => "started", onFailure: (error) => error.reason }));
+        assert.deepStrictEqual(
+          [...(yield* Effect.all([start, start], { concurrency: "unbounded" }))].sort(),
+          ["already-running", "started"],
+        );
+        assert.strictEqual(workflows.starts.length, 3);
+        workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, EPOCH));
+        yield* put(attemptKey(blocker.id, 2), { ...outsideAttempt(blocker.id, 2), runId: null });
+        assert.strictEqual(yield* reasonOf(tasks.start({ taskId: child.id }, "tester")), "blocked");
+        assert.strictEqual((yield* tasks.get(child.id)).attempts.length, 1);
+      }),
+    ),
+  );
+
+  it.effect(
+    "holds missing, dropped and unreadable blockers and accepts only the current receipt",
+    () =>
+      withFactory((workflows) =>
+        Effect.gen(function* () {
+          const tasks = yield* FactoryTasks.FactoryTasks;
+          const blocker = yield* tasks.create({
+            projectId: null,
+            title: "Brief",
+            kind: "knowledge",
+          });
+          const child = yield* tasks.create({
+            projectId: null,
+            title: "Child",
+            blockedBy: [blocker.id],
+          });
+          const attempt = { ...outsideAttempt(blocker.id, 1), workflow: "factory-brief" };
+          const hash = "a".repeat(64);
+          const receipt = outsideReceipt(blocker.id, 1, hash);
+          const receiptKey = `factory/v1/receipt/${blocker.id}/0001/accepted-${hash.slice(0, 16)}`;
+          yield* put(attemptKey(blocker.id, 1), attempt);
+          workflows.answers.get = (id) =>
+            Effect.succeed({ ...workflowRun(id, EPOCH), workflow: attempt.workflow });
+          const start = tasks.start({ taskId: child.id }, "tester");
+          yield* put(receiptKey, { ...receipt, runId: "other" });
+          assert.strictEqual(yield* reasonOf(start), "blocked");
+          yield* put(receiptKey, receipt);
+          yield* put(attemptKey(blocker.id, 2), { unreadable: true });
+          assert.strictEqual(yield* reasonOf(start), "blocked");
+          const kv = yield* KeyValues;
+          yield* kv.delete(attemptKey(blocker.id, 2));
+          const taskKey = `factory/v1/task/${blocker.id}`;
+          for (const state of [{ ...blocker, lane: "dropped" }, { broken: true }]) {
+            yield* put(taskKey, state);
+            assert.strictEqual(yield* reasonOf(start), "blocked");
+          }
+          yield* kv.delete(taskKey);
+          assert.strictEqual(yield* reasonOf(start), "blocked");
+          assert.strictEqual(workflows.starts.length, 0);
+          yield* put(taskKey, blocker);
+          assert.strictEqual((yield* start).n, 1);
+        }),
+      ),
+  );
+
   it.effect(
     "a running attempt refuses a new start, and an ended or unknown run allows the next",
     () =>

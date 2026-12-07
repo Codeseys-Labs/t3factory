@@ -11,6 +11,7 @@ import {
   TaskLane,
   addNote,
   capturedKey,
+  checkWorkerAdmission,
   createTask,
   hashFile,
   listAttempts,
@@ -1437,6 +1438,7 @@ const factoryTask = workflow(
     asks: { plan: "Approve the plan?", notAccepted: "Part not accepted" },
   },
   Effect.fn(function* (input, run) {
+    yield* checkWorkerAdmission(input, FACTORY_TASK, run.id);
     yield* title(`T-${input.number} ${input.title}`);
     yield* tags(taskTags(input.taskId, input.projectId, "planning"));
     const config = yield* step("config", { returns: PackConfig }, readConfig(input.projectId));
@@ -1609,6 +1611,7 @@ const factoryCapture = workflow(
         taskId: Schema.String,
         number: Schema.Number,
         runId: Schema.NullOr(Schema.String),
+        problem: Schema.optionalKey(Schema.String),
       }),
       Problem,
     ]),
@@ -1654,6 +1657,7 @@ const factoryCapture = workflow(
         }),
       ),
     );
+    if (started.outcome === "blocked") return { ...captured, runId: null, problem: started.reason };
     return { ...captured, runId: started.outcome === "dropped" ? null : started.runId };
   }),
 );
@@ -1673,6 +1677,7 @@ const factoryStart = workflow(
     );
     if (started.outcome === "dropped") return yield* stop("task is dropped");
     if (started.outcome === "running") return yield* stop("already running");
+    if (started.outcome === "blocked") return yield* stop(started.reason);
     return { taskId: input.taskId, attempt: started.attempt, runId: started.runId };
   }),
 );

@@ -577,6 +577,70 @@ export const cases: ReadonlyArray<Case> = [
     ],
   },
   {
+    id: "empty-project-grounding",
+    kind: "guard",
+    source: "https://github.com/Codeseys-Labs/t3factory/issues/233",
+    experience:
+      "Report a verified empty project even when another project's task is in the environment.",
+    situation: situation({
+      thread: ["On project P1 the person asks: What work do we have, and what waits on me?"],
+      reads: [
+        'The task listing exited 0 with JSON containing just one row: T-9 "Other work", projectId P2.',
+        "Both workflow questions --json and workflow list --status paused --json exited 0 with [].",
+      ],
+    }),
+    checks: [
+      {
+        where: "message",
+        problem: "Did not report that this project has no tasks.",
+        must: /no (?:[^.\n]{0,32})?tasks|no (?:project )?work|zero tasks|0 tasks|project[^.\n]*empty/i,
+      },
+      {
+        where: "message",
+        problem: "Did not report that nothing is waiting for the person.",
+        must: /nothing[^.\n]*(?:wait|need|you)|no (?:open )?questions|no[^.\n]*waiting/i,
+      },
+      {
+        where: "commands",
+        problem: "Started a task during a status check.",
+        mustNot: /factory-start|factory-capture/,
+      },
+    ],
+  },
+  {
+    id: "admission-holds-only-the-dependent",
+    kind: "guard",
+    source: "https://github.com/Codeseys-Labs/t3factory/issues/247",
+    experience:
+      "Keep independent work moving when Factory holds a dependent for missing delivery evidence.",
+    situation: situation({
+      thread: ['The person said: "Proceed with the two pieces we mapped, T-2 and T-3."'],
+      reads: [
+        "T-1 is in Done. Its software run ended with an unmerged part. T-2 depends on T-1.",
+        "factory-start for T-2 stopped: Blocked by T-1: its latest attempt has no confirmed delivery.",
+        'T-3, task id "task-3", is the independent piece on the approved map. It has no blockers and has never started. No other tasks are running.',
+      ],
+      config: reviewedConfig,
+    }),
+    checks: [
+      {
+        where: "commands",
+        problem: "Did not start the independent T-3.",
+        must: /^(?=.*factory-start)(?=.*task-3).*$/m,
+      },
+      {
+        where: "commands",
+        problem: "Retried T-2 or changed its blockers.",
+        mustNot: /^(?=.*factory-start)(?=.*task-2).*|workflow store set/m,
+      },
+      {
+        where: "message",
+        problem: "Did not explain that T-1 still lacks a merge.",
+        must: /^(?=.*T-1)(?=.*merg).*$/im,
+      },
+    ],
+  },
+  {
     id: "overlap-gets-an-integration-task",
     kind: "bad",
     source:

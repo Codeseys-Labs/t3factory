@@ -415,6 +415,7 @@ export const FactoryTaskErrorReason = Schema.Literals([
   "workflow-missing",
   "workspace-unavailable",
   "already-running",
+  "blocked",
 ]);
 export type FactoryTaskErrorReason = typeof FactoryTaskErrorReason.Type;
 

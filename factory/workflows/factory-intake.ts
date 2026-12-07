@@ -51,7 +51,11 @@ const CapturedIssue = Schema.Struct({
   number: Schema.Number,
   projectId: Schema.String,
   issueKey: Schema.String,
-  start: Schema.Union([Schema.Literals(["started", "running", "dropped", "failed"]), Reason]),
+  start: Schema.Union([
+    Schema.Literals(["started", "running", "dropped", "blocked", "failed"]),
+    Reason,
+  ]),
+  reason: Schema.optionalKey(Schema.String),
 });
 
 /** An issue that was already a task when intake first met it. */
@@ -392,6 +396,9 @@ export default [
           if (started.outcome === "failed") failed.push({ projectId, reason: started.reason });
           captured.push({
             ...record,
+            ...(started.outcome === "done" && started.value.outcome === "blocked"
+              ? { reason: started.value.reason }
+              : {}),
             start: started.outcome === "failed" ? "failed" : started.value.outcome,
           });
         }

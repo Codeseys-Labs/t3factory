@@ -1906,6 +1906,69 @@ effectIt.effect.each([
   ),
 );
 
+it("P4 holds a dependent whose blocker was moved to Done without delivery", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fn("factoryPack.test.blockedStart")(function* (workflows) {
+        yield* workflows.storeSet(`factory/v1/task/${BAD_TASK_ID}`, {
+          ...TASK,
+          id: BAD_TASK_ID,
+          number: 8,
+          lane: "done",
+        });
+        yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, {
+          ...TASK,
+          blockedBy: [BAD_TASK_ID],
+        });
+        const { runId } = yield* workflows.start(
+          "factory-start",
+          { taskId: TASK_ID },
+          { idempotencyKey: "held" },
+        );
+        expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+          status: "stopped",
+          detail: expect.stringContaining("T-8"),
+        });
+        expect(yield* workflows.stored(`factory/v1/attempt/${TASK_ID}/`)).toEqual([]);
+        expect(world.turns).toEqual([]);
+      }),
+    ),
+  ));
+
+it("holds direct software, knowledge and research worker commands before their first agent", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fn("factoryPack.test.directBlocker")(function* (workflows) {
+        yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, {
+          ...TASK,
+          blockedBy: [BAD_TASK_ID],
+        });
+        for (const workflow of ["factory-task", "factory-brief", "factory-experiment"]) {
+          const { runId } = yield* workflows.start(
+            workflow,
+            {
+              taskId: TASK_ID,
+              number: TASK.number,
+              attempt: 1,
+              title: TASK.title,
+              description: TASK.description,
+              projectId: PROJECT,
+              model: MODEL,
+              issueUrl: null,
+            },
+            { idempotencyKey: `direct/${workflow}` },
+          );
+          const result = yield* world.ended(workflows, runId, true);
+          expect(result).toMatchObject({
+            status: "stopped",
+            detail: expect.stringContaining(BAD_TASK_ID),
+          });
+        }
+        expect(world.turns).toEqual([]);
+      }),
+    ),
+  ));
+
 it("P4 does not start a dropped task", () =>
   withWorld(script(), (world) =>
     world.server(

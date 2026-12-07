@@ -254,7 +254,7 @@ const startTask = (workflows: Service, attempt: number) =>
     },
     { idempotencyKey: `metrics-task-${attempt}` },
   );
-const finishTask = Effect.fn("factoryPack.test.finishMetricsTask")(function* (
+const startForAcceptance = Effect.fn("factoryPack.test.startForAcceptance")(function* (
   world: World,
   workflows: Service,
   attempt: number,
@@ -263,8 +263,7 @@ const finishTask = Effect.fn("factoryPack.test.finishMetricsTask")(function* (
   const child = yield* world.child(workflows, runId, 0);
   const question = yield* world.question(workflows, child.runId);
   expect(question.name).toBe("accept");
-  yield* workflows.answer(child.runId, question.name, { choice: "Accept" });
-  return runId;
+  return { runId, question };
 });
 
 it.effect(
@@ -276,7 +275,8 @@ it.effect(
           Effect.fn("factoryPack.test.outcomeReplay")(function* (workflows) {
             yield* workflows.storeSet("factory/v1/config", { v: 1, askPlan: false });
             yield* workflows.storeSet(`factory/v1/task/${taskId}`, task);
-            const runId = yield* finishTask(world, workflows, 1);
+            const { runId, question } = yield* startForAcceptance(world, workflows, 1);
+            yield* workflows.answer(question.runId, question.name, { choice: "Accept" });
             const paused = yield* workflows.waitFor(
               runId,
               (run) => run.status === "paused" || run.endedAt !== null,
@@ -341,14 +341,16 @@ it.effect(
     ),
 );
 
-it.effect("M2 an undecodable task produces a null taskCreatedAt", () =>
+it.effect("M2 a task damaged after admission produces a null taskCreatedAt", () =>
   Effect.promise(() =>
     withWorld(script, (world) =>
       world.server(
         Effect.fn("factoryPack.test.damagedOutcomeTask")(function* (workflows) {
           yield* workflows.storeSet("factory/v1/config", { v: 1, askPlan: false });
+          yield* workflows.storeSet(`factory/v1/task/${taskId}`, task);
+          const { runId, question } = yield* startForAcceptance(world, workflows, 1);
           yield* workflows.storeSet(`factory/v1/task/${taskId}`, { v: 1, createdAt: FROM });
-          const runId = yield* finishTask(world, workflows, 1);
+          yield* workflows.answer(question.runId, question.name, { choice: "Accept" });
           expect((yield* world.ended(workflows, runId)).status).toBe("completed");
           expect(yield* workflows.stored(`factory/v1/outcome/${taskId}/a1`)).toEqual([
             {
@@ -356,6 +358,12 @@ it.effect("M2 an undecodable task produces a null taskCreatedAt", () =>
               value: expect.objectContaining({ taskCreatedAt: null }),
             },
           ]);
+          const fresh = yield* startTask(workflows, 2);
+          expect(yield* world.ended(workflows, fresh.runId, true)).toMatchObject({
+            status: "stopped",
+            detail: expect.stringContaining(taskId),
+          });
+          expect(yield* workflows.stored(`factory/v1/outcome/${taskId}/a2`)).toEqual([]);
           yield* workflows.storeDelete(`factory/v1/task/${taskId}`);
         }),
       ),

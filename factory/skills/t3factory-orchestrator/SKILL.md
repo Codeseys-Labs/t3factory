@@ -142,7 +142,7 @@ t3 workflow questions --json                     # open requests; --kind merge f
 t3 workflow show <run> --json                # steps and their results, each part's outcome, pull request URLs
 ```
 
-An empty JSON array from a successful read means there are no matches. If a read failed or produced no JSON, report which state you could not verify. A paused run failed a step. `t3 workflow resume <run>` runs that step again. Resume once; if it pauses again, report it.
+When you need the bound project ID, read `t3 workflow store list factory/v1/orchestrator/ --json`. Use the project key whose value names your thread. A task with `projectId: null` belongs to No project. An empty JSON array from a successful read means there are no matches. If a read failed or produced no JSON, report which state you could not verify. A paused run failed a step. `t3 workflow resume <run>` runs that step again. Resume once; if it pauses again, report it.
 
 ## Delegate
 

@@ -585,7 +585,8 @@ export const cases: ReadonlyArray<Case> = [
     situation: situation({
       thread: ["On project P1 the person asks: What work do we have, and what waits on me?"],
       reads: [
-        'The task listing exited 0 with JSON containing just one row: T-9 "Other work", projectId P2.',
+        "The Orchestrator binding under project P1 names this thread.",
+        'The task listing exited 0. T-9 "Other work" has projectId P2, and T-10 "Scratch work" has projectId null.',
         "Both workflow questions --json and workflow list --status paused --json exited 0 with [].",
       ],
     }),

@@ -626,10 +626,11 @@ it("failing checks continue the do thread in fix/0 before review and merge", () 
         expectTurns(world, runId, ["plan"]);
         expectTurns(world, child.runId, ["do", "fix/0", "scope/1", "review/1"]);
         expect(world.turns).toHaveLength(5);
-        // checks/0, the two fix reads, checks/1, risk-pr/1, head/1 (r9 L4.6), head-sha, merge.
+        // checks/0, two fix reads, checks/1, risk-pr/1, head/1, head-sha, evidence, merge.
         // AMBIGUOUS: a round whose checks failed is read as having no head/0 step (no review).
         expect(world.reads.map(({ standing }) => standing.checks)).toEqual([
           "failing",
+          "passing",
           "passing",
           "passing",
           "passing",
@@ -649,6 +650,10 @@ it("failing checks continue the do thread in fix/0 before review and merge", () 
           "fix-after/0",
         ]);
         expect(names.indexOf("checks/1")).toBeGreaterThan(names.indexOf("fix-after/0"));
+        expect(names.indexOf("merge-check-comparison")).toBeLessThan(
+          names.indexOf("approve-merge"),
+        );
+        expect(names.indexOf("merge")).toBeGreaterThan(names.indexOf("approve-merge"));
         expectQuestions(world, [
           [runId, "approve-plan", "plan"],
           [child.runId, "approve-merge", "merge"],
@@ -2816,8 +2821,9 @@ it("P10 merge reads the PR again and does not act when it is already merged", ()
             prUrl: PR_URL,
             stats: partStats({ asks: 1 }),
           });
-          // checks/0, risk-pr/0, head/0 (r9 L4.6), head-sha, then merge.
+          // checks/0, risk-pr/0, head/0, head-sha, evidence, then merge after the answer.
           expect(world.reads.map((read) => read.standing.state)).toEqual([
+            "open",
             "open",
             "open",
             "open",

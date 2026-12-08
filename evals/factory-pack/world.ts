@@ -254,7 +254,8 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
       ) => {
         if (file !== "gh") return exec(file, args, options, callback);
         const output = script.githubRead?.(args) ?? null;
-        callback(null, JSON.stringify(output), "");
+        if (output instanceof Error) callback(output, "", output.message);
+        else callback(null, JSON.stringify(output), "");
         return {};
       }) as unknown as typeof NodeChildProcess.execFile),
     ),

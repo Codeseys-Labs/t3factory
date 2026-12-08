@@ -164,6 +164,7 @@ const checkComparisonBody = (comparison: typeof CheckComparison.Type | null) => 
   return [
     `Candidate commit: ${evidenceText(comparison.candidateHead)}`,
     `Base ${evidenceText(comparison.baseBranch ?? "unknown branch")}: ${evidenceText(comparison.baseSha ?? "unknown commit")}`,
+    ...(comparison.baseReason === null ? [] : [evidenceText(comparison.baseReason)]),
     ...(comparison.checks.length === 0
       ? ["No candidate checks observed."]
       : comparison.checks.map(
@@ -899,7 +900,7 @@ const factoryTaskPart = workflow(
                   {
                     title: `Investigate post-merge check regression for T-${input.number} part ${input.part + 1}`,
                     description:
-                      `Refs ${prUrl}\nMerged commit: ${verification.mergeSha}\nPreviously passing checks now failing: ${verification.regressions.join(", ")}`.slice(
+                      `Refs ${prUrl}\nMerged commit: ${verification.mergeSha}\nPreviously passing checks now failing: ${verification.regressions.map(evidenceText).join(", ")}`.slice(
                         0,
                         8000,
                       ),
@@ -929,7 +930,10 @@ const factoryTaskPart = workflow(
         { returns: Schema.Void },
         addNote(
           input.taskId,
-          `Post-merge verification for ${prUrl}: ${verification.status} at ${verification.mergeSha ?? "unknown commit"}.${followUp === null ? "" : "taskId" in followUp ? ` Follow-up T-${followUp.number}.` : ` Follow-up not captured: ${followUp.problem}`}`,
+          `Post-merge verification for ${prUrl}: ${verification.status} at ${verification.mergeSha ?? "unknown commit"}.${followUp === null ? "" : "taskId" in followUp ? ` Follow-up T-${followUp.number}.` : ` Follow-up not captured: ${followUp.problem}`}${verification.reason === null ? "" : ` ${verification.reason}.`}${verification.notRun.length === 0 ? "" : ` Checks not run on the target branch: ${verification.notRun.map(evidenceText).join(", ")}.`}`.slice(
+            0,
+            4000,
+          ),
           "factory-task",
           capturedKey(run.id, "post-merge/note"),
         ),
@@ -1553,7 +1557,9 @@ const factoryTask = workflow(
     const critiqueModel = config.planCritiqueModel ?? null;
     if (
       critiqueModel !== null &&
-      (planModel === null || critiqueModel.model.trim() === planModel.model.trim())
+      (planModel === null ||
+        (critiqueModel.instanceId.trim() === planModel.instanceId.trim() &&
+          critiqueModel.model.trim() === planModel.model.trim()))
     ) {
       return yield* stop("planCritiqueModel needs an explicitly named, different plan model");
     }

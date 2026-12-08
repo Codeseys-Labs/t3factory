@@ -341,6 +341,9 @@ it.effect("merge approval compares matching checks at the observed exact base", 
               pullRequest: {
                 headRefOid: head,
                 baseRefName: "main",
+                commits: {
+                  nodes: [{ commit: observedCommit(head, [checkRun("test", "SUCCESS")]) }],
+                },
                 baseRef: {
                   target: {
                     oid: base,
@@ -455,6 +458,7 @@ it.effect.each([
               pullRequest: {
                 headRefOid: head,
                 baseRefName: "main",
+                commits: { nodes: [{ commit: commit(head, "SUCCESS") }] },
                 ...(args.some((arg) => arg.includes("mergeCommit"))
                   ? {
                       merged: true,
@@ -489,6 +493,17 @@ it.effect.each([
                 ],
               },
             });
+            expect(yield* workflows.stored(`factory/v1/note/${TASK_ID}/`)).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  value: expect.objectContaining({
+                    text: expect.stringContaining(
+                      `Post-merge verification for ${PR_URL}: ${scenario.expected} at ${scenario.headMoved ? "unknown commit" : merge}.`,
+                    ),
+                  }),
+                }),
+              ]),
+            );
             const tasks = yield* workflows.stored("factory/v1/task/");
             const followUps = tasks.filter((entry) => entry.key !== `factory/v1/task/${TASK_ID}`);
             expect(followUps).toHaveLength(scenario.followUp ? 1 : 0);
@@ -512,7 +527,10 @@ it.effect.each([true, false])(
   (askPlan) =>
     Effect.promise(() => {
       const planModel = { instanceId: "codex", model: "planner-model" };
-      const planCritiqueModel = { instanceId: "claude", model: "critic-model" };
+      const planCritiqueModel = {
+        instanceId: "claude",
+        model: askPlan ? "critic-model" : "planner-model",
+      };
       const critique = {
         challenge: "The input can be empty.",
         evidence: "The parser permits an empty string.",
@@ -565,7 +583,7 @@ it.effect.each([true, false])(
     }),
 );
 
-it.effect.each([null, { instanceId: "codex", model: "critic-model" }])(
+it.effect.each([null, { instanceId: "other", model: "critic-model" }])(
   "configured critique refuses an unknown or identical planner (%#)",
   (planModel) =>
     Effect.promise(() =>
@@ -648,6 +666,322 @@ it.effect.each([
             yield* workflows.answer(runId, question.name, { choice: "Drop" });
             expect(yield* world.ended(workflows, runId)).toMatchObject({ status: "stopped" });
             expect(world.acts).toEqual([]);
+          }),
+        ),
+    );
+  }),
+);
+
+const checkRun = (
+  name: string,
+  conclusion: string | null,
+  workflow?: string,
+  status = "COMPLETED",
+  completedAt = AT,
+  event = "push",
+) => ({
+  __typename: "CheckRun",
+  name,
+  status,
+  conclusion,
+  completedAt,
+  startedAt: AT,
+  checkSuite: {
+    workflowRun:
+      workflow === undefined
+        ? null
+        : { event, runNumber: 1, workflow: { id: workflow, name: workflow } },
+  },
+});
+const observedCommit = (oid: string, nodes: readonly ReturnType<typeof checkRun>[]) => ({
+  oid,
+  statusCheckRollup: { contexts: { pageInfo: { hasNextPage: false }, nodes } },
+});
+
+it.effect.each([
+  {
+    label: "pending then success",
+    reads: ["pending", "success"],
+    expected: "verified",
+    expectedReads: 2,
+    note: "verified",
+    prOnly: false,
+  },
+  {
+    label: "timeout",
+    reads: ["pending", "pending"],
+    expected: "unknown",
+    expectedReads: 2,
+    note: "timed out",
+    prOnly: false,
+  },
+  {
+    label: "PR-only check",
+    reads: ["success"],
+    expected: "verified",
+    expectedReads: 1,
+    note: "Checks not run on the target branch: PR budget.",
+    prOnly: true,
+  },
+  {
+    label: "failed read then success",
+    reads: ["error", "success"],
+    expected: "verified",
+    expectedReads: 2,
+    note: "verified",
+    prOnly: false,
+  },
+  {
+    label: "merge queue then success",
+    reads: ["queued", "success"],
+    expected: "verified",
+    expectedReads: 2,
+    note: "verified",
+    prOnly: false,
+  },
+  {
+    label: "failure survives unavailable read",
+    reads: ["failing-pending", "error"],
+    expected: "failed",
+    expectedReads: 2,
+    note: "GitHub CLI",
+    prOnly: false,
+  },
+  {
+    label: "incomplete read then success",
+    reads: ["partial", "success"],
+    expected: "verified",
+    expectedReads: 2,
+    note: "verified",
+    prOnly: false,
+  },
+  {
+    label: "no CLI sign-in",
+    reads: ["error", "error"],
+    expected: "unknown",
+    expectedReads: 2,
+    note: "GitHub CLI is not signed in",
+    prOnly: false,
+  },
+  {
+    label: "failure survives later success",
+    reads: ["failing-pending", "success"],
+    expected: "failed",
+    expectedReads: 2,
+    note: "failed",
+    prOnly: false,
+  },
+])("post-merge polls $label and records the note", (scenario) =>
+  Effect.promise(() => {
+    const head = "a".repeat(40),
+      base = "b".repeat(40),
+      merge = "c".repeat(40);
+    let count = 0;
+    const scripted = script({ initialHead: head, reportedHead: head });
+    const candidate = [
+      checkRun("test", "SUCCESS"),
+      ...(scenario.prOnly
+        ? [checkRun("PR budget", "SUCCESS", "PR budget", "COMPLETED", AT, "pull_request")]
+        : []),
+    ];
+    const baseChecks = [
+      checkRun("test", scenario.label.startsWith("failure survives") ? "FAILURE" : "SUCCESS"),
+    ];
+    return withWorld(
+      {
+        ...scripted,
+        readPullRequest: (address, detail) =>
+          Effect.map(scripted.readPullRequest(address, detail), (pr) => ({
+            ...pr,
+            checks: candidate.map(({ name }) => ({
+              name,
+              status: "success" as const,
+              description: null,
+              url: null,
+            })),
+          })),
+        githubRead: (args) => {
+          const merging = args.some((arg) => arg.includes("mergeCommit"));
+          const read = merging ? scenario.reads[count++] : undefined;
+          if (read === "error") return new Error("gh auth login");
+          const nodes =
+            read === "pending"
+              ? [checkRun("test", null, undefined, "IN_PROGRESS")]
+              : read === "failing-pending"
+                ? [checkRun("test", "FAILURE"), checkRun("other", null, undefined, "IN_PROGRESS")]
+                : [checkRun("test", "SUCCESS")];
+          return {
+            data: {
+              repository: {
+                pullRequest: {
+                  headRefOid: head,
+                  baseRefName: "main",
+                  commits: { nodes: [{ commit: observedCommit(head, candidate) }] },
+                  ...(merging
+                    ? {
+                        merged: read !== "queued",
+                        mergeCommit:
+                          read === "queued"
+                            ? null
+                            : {
+                                ...observedCommit(merge, nodes),
+                                ...(read === "partial"
+                                  ? {
+                                      statusCheckRollup: {
+                                        contexts: { nodes, pageInfo: { hasNextPage: true } },
+                                      },
+                                    }
+                                  : {}),
+                                parents: { nodes: [{ oid: base }] },
+                              },
+                      }
+                    : { baseRef: { target: observedCommit(base, baseChecks) } }),
+                },
+              },
+            },
+          };
+        },
+      },
+      (world) =>
+        world.server(
+          Effect.fn("factoryPack.riskRouting.pollChecks")(function* (workflows) {
+            const { runId } = yield* start(workflows, 1, {
+              verifyAfterMerge: true,
+              checksTimeout: "2 seconds",
+            });
+            expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+              status: "completed",
+              result: {
+                parts: [
+                  {
+                    outcome: "merged",
+                    postMergeVerification: {
+                      status: scenario.expected,
+                      mergeSha: scenario.label === "no CLI sign-in" ? null : merge,
+                    },
+                  },
+                ],
+              },
+            });
+            expect(count).toBe(scenario.expectedReads);
+            const notes = yield* workflows.stored(`factory/v1/note/${TASK_ID}/`);
+            expect(notes).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  value: expect.objectContaining({ text: expect.stringContaining(scenario.note) }),
+                }),
+              ]),
+            );
+            expect(world.acts).toEqual([MERGE_ACT]);
+          }),
+        ),
+    );
+  }),
+);
+
+it.effect("post-merge matches shared workflow job identities and base-only failures", () =>
+  Effect.promise(() => {
+    const head = "a".repeat(40),
+      base = "b".repeat(40),
+      merge = "c".repeat(40);
+    const baseOnly = "[deploy](https://example.invalid)";
+    const scripted = script({ initialHead: head, reportedHead: head });
+    const candidate = [checkRun("test", "SUCCESS", "CI"), checkRun("test", "SUCCESS", "Other")];
+    return withWorld(
+      {
+        ...scripted,
+        readPullRequest: (address, detail) =>
+          Effect.map(scripted.readPullRequest(address, detail), (pr) => ({
+            ...pr,
+            checks: ["CI / test", "Other / test"].map((name) => ({
+              name,
+              status: "success" as const,
+              description: null,
+              url: null,
+            })),
+          })),
+        githubRead: (args) => ({
+          data: {
+            repository: {
+              pullRequest: {
+                headRefOid: head,
+                baseRefName: "main",
+                commits: { nodes: [{ commit: observedCommit(head, candidate) }] },
+                ...(args.some((arg) => arg.includes("mergeCommit"))
+                  ? {
+                      merged: true,
+                      mergeCommit: {
+                        ...observedCommit(merge, [
+                          checkRun("test", "SUCCESS", "CI"),
+                          checkRun("test", "SUCCESS", "Other"),
+                          checkRun(baseOnly, "ERROR"),
+                        ]),
+                        parents: { nodes: [{ oid: base }] },
+                      },
+                    }
+                  : {
+                      baseRef: {
+                        target: observedCommit(base, [
+                          checkRun("test", "TIMED_OUT", "CI"),
+                          checkRun("test", "SUCCESS", "Other"),
+                          checkRun("test", "FAILURE", "Other", "COMPLETED", "2025-12-31T23:00:00Z"),
+                          checkRun(baseOnly, "SUCCESS"),
+                        ]),
+                      },
+                    }),
+              },
+            },
+          },
+        }),
+      },
+      (world) =>
+        world.server(
+          Effect.fn("factoryPack.riskRouting.sharedJobs")(function* (workflows) {
+            const { runId } = yield* start(workflows, 1, {
+              verifyAfterMerge: true,
+              askMerge: true,
+              checksTimeout: "2 seconds",
+            });
+            const child = yield* world.child(workflows, runId, 0);
+            const question = yield* world.question(workflows, child.runId);
+            expect(question.request).toMatchObject({
+              data: {
+                checkComparison: {
+                  checks: [
+                    { name: "CI / test", candidate: "success", base: "failure" },
+                    { name: "Other / test", candidate: "success", base: "success" },
+                  ],
+                },
+              },
+            });
+            yield* workflows.answer(child.runId, question.name, { choice: "Merge" });
+            expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+              status: "completed",
+              result: {
+                parts: [
+                  {
+                    outcome: "merged",
+                    postMergeVerification: { status: "regression", regressions: [baseOnly] },
+                  },
+                ],
+              },
+            });
+            const tasks = yield* workflows.stored("factory/v1/task/");
+            expect(tasks.filter((entry) => entry.key !== `factory/v1/task/${TASK_ID}`)).toEqual([
+              expect.objectContaining({
+                value: expect.objectContaining({
+                  blockedBy: [TASK_ID],
+                  description: expect.stringContaining("\\[deploy\\]"),
+                }),
+              }),
+            ]);
+            expect(yield* workflows.stored(`factory/v1/note/${TASK_ID}/`)).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  value: expect.objectContaining({ text: expect.stringContaining("regression") }),
+                }),
+              ]),
+            );
           }),
         ),
     );

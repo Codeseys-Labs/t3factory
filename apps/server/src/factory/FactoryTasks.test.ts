@@ -906,6 +906,31 @@ describe("R2 update", () => {
 });
 
 describe("R3 start", () => {
+  it.effect("allows a tracker closure choice after a start failed before creating its run", () =>
+    withFactory((workflows) =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const task = yield* tasks.create({ projectId: null, title: "Captured" });
+        workflows.answers.start = () =>
+          Effect.fail(new Workflows.WorkflowInputError({ problem: Workflows.OFF }));
+        assert.strictEqual(
+          yield* reasonOf(tasks.start({ taskId: task.id }, "tester")),
+          "workflows-off",
+        );
+        const { attempts } = yield* tasks.get(task.id);
+        assert.strictEqual(attempts[0]?.runId, null);
+        yield* put(taskKey(task.id), { ...task, issueClosedAt: EPOCH });
+        const dropped = yield* tasks.update({
+          taskId: task.id,
+          rev: task.rev,
+          patch: { lane: "dropped" },
+        });
+        assert.strictEqual(dropped.lane, "dropped");
+        assert.deepStrictEqual((yield* tasks.get(task.id)).attempts, attempts);
+      }),
+    ),
+  );
+
   it.effect("holds a tracker closure choice until the attempt ends", () =>
     withFactory((workflows) =>
       Effect.gen(function* () {
@@ -917,6 +942,9 @@ describe("R3 start", () => {
         const move = { taskId: task.id, rev: started.task.rev, patch: { lane: "done" as const } };
         workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, null));
         assert.strictEqual(yield* reasonOf(tasks.update(move)), "already-running");
+        workflows.answers.get = () =>
+          Effect.fail(new Workflows.WorkflowInputError({ problem: Workflows.OFF }));
+        assert.strictEqual(yield* reasonOf(tasks.update(move)), "workflows-off");
         workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, EPOCH));
         const done = yield* tasks.update(move);
         assert.strictEqual(done.lane, "done");

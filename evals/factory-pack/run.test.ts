@@ -4062,7 +4062,7 @@ it("refuses unknown role names in the stored config and when writing it", () =>
             _tag: "Failure",
             failure: { problem: expect.stringMatching(/plan.*worker.*review/) },
           });
-          expect(Schema.decodeUnknownOption(schema)(roleInstructions)._tag).toBe("None");
+          expect(Schema.decodeOption(schema)(roleInstructions)._tag).toBe("None");
         }
       }),
     ),

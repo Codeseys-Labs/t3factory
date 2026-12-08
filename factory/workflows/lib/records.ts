@@ -260,7 +260,7 @@ type TaskWorkflow = Parameters<typeof start<FactoryTaskRunInput>>[0];
 
 // `start` reads only the name and version. A workflow file cannot import another for its
 // definition: the loader would register that file's workflows twice.
-export const FACTORY_TASK_VERSION = 11;
+export const FACTORY_TASK_VERSION = 12;
 const workflowRef = (name: string) =>
   ({ name, version: name === FACTORY_TASK ? FACTORY_TASK_VERSION : 1 }) as unknown as TaskWorkflow;
 
@@ -298,6 +298,7 @@ const configFields = {
   mergeNeedsPerson: Schema.Boolean,
   planModel: Schema.NullOr(ModelChoice),
   planCritiqueModel: Schema.NullOr(ModelChoice),
+  reproduceFirst: Schema.Boolean,
   workerModel: Schema.NullOr(ModelChoice),
   reviewModel: Schema.NullOr(ModelChoice),
   baseRef: Schema.NullOr(Schema.String),
@@ -314,6 +315,7 @@ export const PackConfig = Schema.Struct({
   ...configFields,
   verifyAfterMerge: Schema.optionalKey(configFields.verifyAfterMerge),
   planCritiqueModel: Schema.optionalKey(configFields.planCritiqueModel),
+  reproduceFirst: Schema.optionalKey(configFields.reproduceFirst),
   readOnlyOn: Schema.optionalKey(ReadOnlyOn),
   writeOn: Schema.optionalKey(WriteOn),
 });
@@ -328,6 +330,7 @@ const StoredConfig = Schema.Struct({
   mergeNeedsPerson: Schema.optionalKey(configFields.mergeNeedsPerson),
   planModel: Schema.optionalKey(configFields.planModel),
   planCritiqueModel: Schema.optionalKey(configFields.planCritiqueModel),
+  reproduceFirst: Schema.optionalKey(configFields.reproduceFirst),
   workerModel: Schema.optionalKey(configFields.workerModel),
   reviewModel: Schema.optionalKey(configFields.reviewModel),
   baseRef: Schema.optionalKey(configFields.baseRef),
@@ -350,6 +353,7 @@ const DEFAULT_CONFIG: PackConfig = {
   mergeNeedsPerson: false,
   planModel: null,
   planCritiqueModel: null,
+  reproduceFirst: false,
   workerModel: null,
   reviewModel: null,
   baseRef: null,

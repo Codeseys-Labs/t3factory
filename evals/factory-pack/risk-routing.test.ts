@@ -311,6 +311,7 @@ it.effect("merge approval carries observed candidate checks and unknown base whe
           const question = yield* world.question(workflows, child.runId);
           expect(question.request).toMatchObject({
             data: {
+              body: expect.stringContaining("candidate: success; base: unknown"),
               checkComparison: {
                 candidateHead: HEAD,
                 baseBranch: "main",
@@ -371,6 +372,7 @@ it.effect("merge approval compares matching checks at the observed exact base", 
             const question = yield* world.question(workflows, child.runId);
             expect(question.request).toMatchObject({
               data: {
+                body: expect.stringContaining("candidate: success; base: failure"),
                 checkComparison: {
                   candidateHead: head,
                   baseBranch: "main",
@@ -534,7 +536,14 @@ it.effect.each([true, false])(
               const question = yield* world.question(workflows, runId);
               expect(question).toMatchObject({
                 name: "approve-plan",
-                request: { data: { summary: PART.title, parts: [PART], critique } },
+                request: {
+                  data: {
+                    summary: PART.title,
+                    parts: [PART],
+                    critique,
+                    body: expect.stringContaining(critique.challenge),
+                  },
+                },
               });
               expect(
                 world.turns.map((turn) => ({ step: turn.origin.step, model: turn.model })),
@@ -576,4 +585,71 @@ it.effect.each([null, { instanceId: "codex", model: "critic-model" }])(
         ),
       ),
     ),
+);
+
+it.effect.each([
+  { withCritique: false, status: "reproduced" },
+  { withCritique: true, status: "unavailable" },
+])("reproduce-first records $status before planning and shows the observation", (scenario) =>
+  Effect.promise(() => {
+    const reproduction = {
+      status: scenario.status,
+      attempted: "Read existing fixture output.",
+      evidence: "Observed an empty input in the fixture.",
+    };
+    const critique = {
+      challenge: "The input can be empty.",
+      evidence: "The parser permits an empty string.",
+      recommendation: "Cover that case.",
+    };
+    const base = script();
+    return withWorld(
+      {
+        ...base,
+        agent: (turn) =>
+          turn.origin.step === "reproduce"
+            ? { output: reproduction }
+            : turn.origin.step === "plan-critique"
+              ? { output: critique }
+              : base.agent(turn),
+      },
+      (world) =>
+        world.server(
+          Effect.fn("factoryPack.riskRouting.reproduceFirst")(function* (workflows) {
+            const { runId } = yield* start(workflows, 1, {
+              askPlan: false,
+              reproduceFirst: true,
+              planModel: { instanceId: "codex", model: "planner" },
+              ...(scenario.withCritique
+                ? { planCritiqueModel: { instanceId: "claude", model: "critic" } }
+                : {}),
+            });
+            const question = yield* world.question(workflows, runId);
+            expect(question).toMatchObject({
+              name: "approve-plan",
+              request: {
+                data: {
+                  reproduction,
+                  body: expect.stringContaining(reproduction.evidence),
+                  ...(scenario.withCritique ? { critique } : {}),
+                },
+              },
+            });
+            expect(world.turns.map((turn) => turn.origin.step)).toEqual(
+              scenario.withCritique
+                ? ["reproduce", "plan", "plan-critique"]
+                : ["reproduce", "plan"],
+            );
+            expect(world.turns[0]?.launch).toMatchObject({
+              interactionMode: "plan",
+              runtimeMode: "approval-required",
+            });
+            expect(world.turns[1]?.prompt).toContain(reproduction.evidence);
+            yield* workflows.answer(runId, question.name, { choice: "Drop" });
+            expect(yield* world.ended(workflows, runId)).toMatchObject({ status: "stopped" });
+            expect(world.acts).toEqual([]);
+          }),
+        ),
+    );
+  }),
 );

@@ -44,6 +44,7 @@ const DEFAULT_CONFIG = {
   mergeNeedsPerson: false,
   planModel: null,
   planCritiqueModel: null,
+  reproduceFirst: false,
   workerModel: null,
   reviewModel: null,
   baseRef: null,

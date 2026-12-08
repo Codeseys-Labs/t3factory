@@ -396,6 +396,7 @@ const readMerged = Effect.fnUntraced(function* (
     snapshot: { ...observed.snapshot, parent: pr.mergeCommit.parents.nodes[0]?.oid ?? null },
   };
 });
+const LATE_CHECK_GRACE_MS = 300_000;
 const failing = (status: string) => ["failure", "cancelled", "action-required"].includes(status);
 const passing = (status: string) => ["success", "neutral", "skipped"].includes(status);
 
@@ -410,6 +411,7 @@ export const verifyMergedChecks = Effect.fnUntraced(function* (
   let reason: string | null = "No pre-merge comparison was observed";
   let settled = false;
   let notRun: string[] = [];
+  let graceFrom: number | null = null;
   if (comparison !== null) {
     const duration = Duration.fromInput(checksTimeout as Parameters<typeof Duration.fromInput>[0]);
     const timeout = Option.isSome(duration) ? Duration.toMillis(duration.value) : 0;
@@ -445,9 +447,24 @@ export const verifyMergedChecks = Effect.fnUntraced(function* (
           )
             regressions.set(check.key, check.name);
         }
-        settled =
+        const finished =
           seen.checks.length > 0 &&
           seen.checks.every((check) => passing(check.status) || failing(check.status));
+        // A check that passed on the base can start late on the merge commit; give it a bounded grace.
+        const late =
+          comparison.baseSha !== null && comparison.baseSha === seen.parent
+            ? comparison.baseChecks.filter(
+                (base) =>
+                  base.key !== null &&
+                  base.status === "success" &&
+                  !seen.checks.some((target) => target.key === base.key),
+              )
+            : [];
+        if (finished && late.length > 0 && graceFrom === null) graceFrom = waited;
+        settled =
+          finished &&
+          (late.length === 0 ||
+            (graceFrom !== null && waited - graceFrom >= Math.min(LATE_CHECK_GRACE_MS, budget)));
         if (settled) {
           reason = null;
           notRun = comparison.checks
@@ -461,7 +478,9 @@ export const verifyMergedChecks = Effect.fnUntraced(function* (
         reason =
           seen.checks.length === 0
             ? "No target-commit checks were observed"
-            : "Target-commit checks are still pending";
+            : finished
+              ? "Checks that passed on the base have not started on the target commit"
+              : "Target-commit checks are still pending";
       }
       if (waited >= budget) {
         reason = `Check observation timed out: ${reason}`;

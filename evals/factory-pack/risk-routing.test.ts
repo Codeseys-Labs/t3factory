@@ -606,8 +606,9 @@ it.effect.each([null, { instanceId: "other", model: "critic-model" }])(
 );
 
 it.effect.each([
-  { withCritique: false, status: "reproduced" },
-  { withCritique: true, status: "unavailable" },
+  { withCritique: false, status: "reproduced", withRoles: false },
+  { withCritique: true, status: "unavailable", withRoles: false },
+  { withCritique: true, status: "reproduced", withRoles: true },
 ])("reproduce-first records $status before planning and shows the observation", (scenario) =>
   Effect.promise(() => {
     const reproduction = {
@@ -641,8 +642,22 @@ it.effect.each([
               ...(scenario.withCritique
                 ? { planCritiqueModel: { instanceId: "claude", model: "critic" } }
                 : {}),
+              ...(scenario.withRoles
+                ? { roleInstructions: { plan: "Prefer the smallest change." } }
+                : {}),
             });
             const question = yield* world.question(workflows, runId);
+            if (scenario.withRoles) {
+              expect(question).toMatchObject({
+                request: {
+                  data: {
+                    body: expect.stringMatching(
+                      /### Reproduction[\s\S]*### Plan critique[\s\S]*\*\*plan instructions\*\*[\s\S]*Prefer the smallest change\./,
+                    ),
+                  },
+                },
+              });
+            }
             expect(question).toMatchObject({
               name: "approve-plan",
               request: {
@@ -771,6 +786,22 @@ it.effect.each([
     note: "failed",
     prOnly: false,
   },
+  {
+    label: "late base check that then fails",
+    reads: ["early", "late-failing"],
+    expected: "regression",
+    expectedReads: 2,
+    note: "regression at",
+    prOnly: false,
+  },
+  {
+    label: "base check that never starts",
+    reads: ["early", "early"],
+    expected: "verified",
+    expectedReads: 2,
+    note: "Checks not run on the target branch: test.",
+    prOnly: false,
+  },
 ])("post-merge polls $label and records the note", (scenario) =>
   Effect.promise(() => {
     const head = "a".repeat(40),
@@ -809,7 +840,11 @@ it.effect.each([
               ? [checkRun("test", null, undefined, "IN_PROGRESS")]
               : read === "failing-pending"
                 ? [checkRun("test", "FAILURE"), checkRun("other", null, undefined, "IN_PROGRESS")]
-                : [checkRun("test", "SUCCESS")];
+                : read === "early"
+                  ? [checkRun("other", "SUCCESS")]
+                  : read === "late-failing"
+                    ? [checkRun("other", "SUCCESS"), checkRun("test", "FAILURE")]
+                    : [checkRun("test", "SUCCESS")];
           return {
             data: {
               repository: {

@@ -79,8 +79,10 @@ const DEFAULT_CONFIG = {
   concurrency: 2,
   askPlan: true,
   askMerge: true,
+  verifyAfterMerge: false,
   mergeNeedsPerson: false,
   planModel: null,
+  planCritiqueModel: null,
   workerModel: null,
   reviewModel: null,
   baseRef: null,
@@ -1682,7 +1684,7 @@ it("T19 a remote step whose launch was never acknowledged has no thread and no e
       ),
   ));
 
-it("T20 both task workflows are registered at version 10 only, and factory-start runs version 10", () =>
+it("T20 both task workflows are registered at version 11 only, and factory-start runs version 11", () =>
   withWorld(scenario(), (world) =>
     world.server(
       Effect.fn("factoryPack.placement.versions")(function* (workflows) {
@@ -1691,7 +1693,7 @@ it("T20 both task workflows are registered at version 10 only, and factory-start
             world.definitions
               .filter((definition) => definition.name === name)
               .map((definition) => definition.version),
-          ).toEqual([10]);
+          ).toEqual([11]);
         }
         yield* seedTask(workflows, { global: { askPlan: true } });
         const started = yield* workflows.start(
@@ -1702,7 +1704,7 @@ it("T20 both task workflows are registered at version 10 only, and factory-start
         const { runId } = decodeStarted((yield* world.ended(workflows, started.runId)).result);
         expect((yield* workflows.get(runId)).run).toMatchObject({
           workflow: "factory-task",
-          version: 10,
+          version: 11,
         });
         yield* asked(world, workflows, runId, "approve-plan");
         yield* workflows.answer(runId, "approve-plan", { choice: "Drop" });

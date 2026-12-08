@@ -504,3 +504,76 @@ it.effect.each([
     );
   }),
 );
+
+it.effect.each([true, false])(
+  "configured plan critique appears before approval (askPlan: %s)",
+  (askPlan) =>
+    Effect.promise(() => {
+      const planModel = { instanceId: "codex", model: "planner-model" };
+      const planCritiqueModel = { instanceId: "claude", model: "critic-model" };
+      const critique = {
+        challenge: "The input can be empty.",
+        evidence: "The parser permits an empty string.",
+        recommendation: "Cover that case in the validation.",
+      };
+      const base = script();
+      return withWorld(
+        {
+          ...base,
+          agent: (turn) =>
+            turn.origin.step === "plan-critique" ? { output: critique } : base.agent(turn),
+        },
+        (world) =>
+          world.server(
+            Effect.fn("factoryPack.riskRouting.planCritique")(function* (workflows) {
+              const { runId } = yield* start(workflows, 1, {
+                askPlan,
+                planModel,
+                planCritiqueModel,
+              });
+              const question = yield* world.question(workflows, runId);
+              expect(question).toMatchObject({
+                name: "approve-plan",
+                request: { data: { summary: PART.title, parts: [PART], critique } },
+              });
+              expect(
+                world.turns.map((turn) => ({ step: turn.origin.step, model: turn.model })),
+              ).toEqual([
+                { step: "plan", model: planModel },
+                { step: "plan-critique", model: planCritiqueModel },
+              ]);
+              expect(world.turns[1]?.launch).toMatchObject({
+                interactionMode: "plan",
+                runtimeMode: "approval-required",
+              });
+              expect(world.turns[1]?.prompt).toContain(PART.brief);
+              yield* workflows.answer(runId, question.name, { choice: "Drop" });
+              expect(yield* world.ended(workflows, runId)).toMatchObject({ status: "stopped" });
+              expect(world.acts).toEqual([]);
+            }),
+          ),
+      );
+    }),
+);
+
+it.effect.each([null, { instanceId: "codex", model: "critic-model" }])(
+  "configured critique refuses an unknown or identical planner (%#)",
+  (planModel) =>
+    Effect.promise(() =>
+      withWorld(script(), (world) =>
+        world.server(
+          Effect.fn("factoryPack.riskRouting.critiqueModelGuard")(function* (workflows) {
+            const { runId } = yield* start(workflows, 1, {
+              planModel,
+              planCritiqueModel: { instanceId: "other", model: "critic-model" },
+            });
+            expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+              status: "stopped",
+              detail: "planCritiqueModel needs an explicitly named, different plan model",
+            });
+            expect(world.turns).toEqual([]);
+          }),
+        ),
+      ),
+    ),
+);

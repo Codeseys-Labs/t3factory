@@ -32,6 +32,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import { layerConfigWrites } from "./FactoryConfig.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -396,6 +397,48 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
   );
 
+  const withStartLock = <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    input: { readonly taskId: string },
+  ) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const entry = startLocks.get(input.taskId) ?? {
+          semaphore: Semaphore.makeUnsafe(1),
+          users: 0,
+        };
+        entry.users++;
+        startLocks.set(input.taskId, entry);
+        return entry;
+      }),
+      (entry) => entry.semaphore.withPermits(1)(effect),
+      (entry) =>
+        Effect.sync(() => {
+          entry.users--;
+          if (entry.users === 0) startLocks.delete(input.taskId);
+        }),
+    );
+
+  const checkRun = Effect.fn("FactoryTasks.checkRun")(function* (runId: string | null) {
+    if (runId === null) return;
+    const running = yield* workflows.get(runId).pipe(
+      Effect.map(({ run }) => run.endedAt === null),
+      Effect.catchTags({
+        WorkflowInputError: (error) =>
+          error.problem === Workflows.OFF
+            ? Effect.fail(new FactoryTaskError({ reason: "workflows-off", message: error.message }))
+            : Effect.succeed(false),
+        WorkflowRunNotFoundError: () => Effect.succeed(false),
+      }),
+    );
+    if (running) {
+      return yield* new FactoryTaskError({
+        reason: "already-running",
+        message: "Task is already running.",
+      });
+    }
+  });
+
   const update = Effect.fn("FactoryTasks.update")(
     function* (input: FactoryTaskUpdateInput) {
       const current = yield* requireTask(input.taskId);
@@ -407,6 +450,27 @@ const make = Effect.gen(function* () {
         });
       }
       const now = DateTime.formatIso(yield* DateTime.now);
+      const resolvingClosure =
+        current.issueClosedAt !== undefined &&
+        (input.patch.lane === "done" || input.patch.lane === "dropped");
+      if (resolvingClosure) {
+        const attempts = yield* store.attempts.list(`${current.id}/`);
+        for (const { value: attempt } of attempts.items) {
+          if (attempt.runId !== null) {
+            yield* checkRun(attempt.runId);
+          } else if ((yield* store.pendingRun(attempt.workflow, attempt.key))?.ended_at === null) {
+            return yield* new FactoryTaskError({
+              reason: "already-running",
+              message: "Task is already running.",
+            });
+          }
+        }
+        if (attempts.damaged)
+          return yield* new FactoryTaskError({
+            reason: "invalid",
+            message: "The task's attempt history could not be verified.",
+          });
+      }
       const task = yield* validateTask({
         ...current,
         ...input.patch,
@@ -455,6 +519,12 @@ const make = Effect.gen(function* () {
     store.transaction,
     Effect.tap(() => notify),
     Effect.uninterruptible,
+    (effect, input) =>
+      input.patch.lane === "done" || input.patch.lane === "dropped"
+        ? Effect.flatMap(requireTask(input.taskId), (task) =>
+            task.issueClosedAt !== undefined ? withStartLock(effect, input) : effect,
+          )
+        : effect,
   );
 
   const get = Effect.fn("FactoryTasks.get")(function* (taskId: string) {
@@ -498,26 +568,6 @@ const make = Effect.gen(function* () {
       if (value.runId !== null && (ran === undefined || value.n > ran.n)) ran = value;
     }
     return { task, last, runId: ran?.runId ?? null };
-  });
-
-  const checkRun = Effect.fn("FactoryTasks.checkRun")(function* (runId: string | null) {
-    if (runId === null) return;
-    const running = yield* workflows.get(runId).pipe(
-      Effect.map(({ run }) => run.endedAt === null),
-      Effect.catchTags({
-        WorkflowInputError: (error) =>
-          error.problem === Workflows.OFF
-            ? Effect.fail(new FactoryTaskError({ reason: "workflows-off", message: error.message }))
-            : Effect.succeed(false),
-        WorkflowRunNotFoundError: () => Effect.succeed(false),
-      }),
-    );
-    if (running) {
-      return yield* new FactoryTaskError({
-        reason: "already-running",
-        message: "Task is already running.",
-      });
-    }
   });
 
   const blockerProblem = Effect.fn("FactoryTasks.blockerProblem")(function* (id: string) {
@@ -681,24 +731,7 @@ const make = Effect.gen(function* () {
       return yield* finishAttempt(attempt, runId);
     },
     Effect.uninterruptible,
-    (effect, input) =>
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          const entry = startLocks.get(input.taskId) ?? {
-            semaphore: Semaphore.makeUnsafe(1),
-            users: 0,
-          };
-          entry.users++;
-          startLocks.set(input.taskId, entry);
-          return entry;
-        }),
-        (entry) => entry.semaphore.withPermits(1)(effect),
-        (entry) =>
-          Effect.sync(() => {
-            entry.users--;
-            if (entry.users === 0) startLocks.delete(input.taskId);
-          }),
-      ),
+    withStartLock,
   );
 
   const setOrchestrator = Effect.fn("FactoryTasks.setOrchestrator")(
@@ -1109,7 +1142,10 @@ export const layer: Layer.Layer<
 > = Layer.effect(FactoryTasks, make).pipe(Layer.provide(NodeCrypto.layer));
 
 /** Built ahead of the workflow runtime, so the runtime's first read finds this build's pack. */
-export const layerBundledPack = Layer.effectDiscard(FactoryPackInstall.installBundled);
+const layerBundledPack = Layer.effectDiscard(FactoryPackInstall.installBundled);
+
+export const withFactoryRuntime = <A, E, R>(runtime: Layer.Layer<A, E, R>) =>
+  layerConfigWrites.pipe(Layer.provideMerge(runtime), Layer.provide(layerBundledPack));
 
 export const wsHandlers = (service: FactoryTasks["Service"]) => ({
   [FACTORY_WS_METHODS.factoryTasksSubscribe]: (_input: FactoryTasksSubscribeInput) => service.watch,

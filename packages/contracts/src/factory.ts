@@ -74,6 +74,7 @@ export const FactoryTask = Schema.Struct({
   description: FactoryTaskDescription,
   lane: FactoryTaskLane,
   laneSetAt: IsoDateTime,
+  issueClosedAt: Schema.optionalKey(IsoDateTime),
   parentId: Schema.NullOr(FactoryTaskId),
   blockedBy: FactoryTaskBlockedBy,
   assignee: FactoryTaskAssignee,

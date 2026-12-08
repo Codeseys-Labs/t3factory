@@ -114,6 +114,8 @@ t3 workflow store set factory/v1/intake/<projectId> '{"v":1,"enabled":true,"labe
 
 The project's tracker has to be connected under **Settings → Source control & issues**. Setting the key replaces the whole binding, so read it first (`t3 workflow store list factory/v1/intake/<projectId>`) and write it back whole.
 
+When intake confirms that a captured issue closed, it adds a task note and a **Needs you** item. Open the item and choose **Done** or **Drop** after the attempt ends. Reopening the issue removes the pending choice on the next intake check.
+
 ### Start issues automatically
 
 With `autoStart` on, intake also starts a captured task, but only when a GitHub account you listed in `authors` opened the issue after intake began on the project. Any other issue is still captured and waits in **Ready** until you start it.
@@ -228,6 +230,7 @@ Settings are JSON values in the workflow store. `factory/v1/config` applies to e
 - `mergeMethod`: `merge`, `squash`, `rebase` or `fast-forward`. Default `squash`.
 - `mergeNeedsPerson`: a merge goes ahead only on an answer you give in the app. An agent's answer through the command line makes the question come back, and only your answer counts. It also asks the merge question when `askMerge` is off. Default off. It guards against an agent answering by habit; it is not a security boundary.
 - `critiqueModel`, `briefDelivery`: for Knowledge tasks. `critiqueModel` has the same shape as the models above; unset, the brief gets no critique. `briefDelivery` is `none` or `issue-comment`. Default `none`.
+- `roleInstructions` can supply `plan`, `worker`, and `review` text, up to 2,000 characters each. Each agent receives its own role’s text. The plan or protocol question shows all configured roles before you approve. A project can override one role and inherit the others.
 - `protectedPaths`, `lowRiskPaths`: glob lists for pull-request risk routing. Protected paths (workflows, lockfiles, migrations, fork seams, plus any paths you add) always ask for a person's merge approval even when `askMerge` is off.
 - `readOnlyOn`: runs the reading steps of the project's reviews on another linked machine. It is valid only in a project's own key; see [Review on another machine](#review-on-another-machine).
 - `writeOn`: runs the workers for a project's Software tasks on another linked machine. It is valid only in a project's own key; see [Work on another machine](#work-on-another-machine).

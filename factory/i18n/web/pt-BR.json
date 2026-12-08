@@ -698,5 +698,8 @@
   "e86c76292ee9d1e5": "O que você salvar no console é mantido. O servidor define novamente o endereço, a porta, a chave de gerenciamento e a pasta de logins a cada vez que o proxy inicia, e plug-ins e descoberta de rede não estão disponíveis para ele.",
   "f14490ae9c6e24b8": "Remover os logins mantidos",
   "f3e544786f4c9b6b": "Os arquivos instalados do proxy ou a chave dele estão ausentes, ilegíveis ou alterados. Desinstale, mantendo os logins, e instale novamente.",
-  "f7546ed96b48ea66": "Nenhuma porta de 8317 a 8327 está livre nesta máquina."
+  "f7546ed96b48ea66": "Nenhuma porta de 8317 a 8327 está livre nesta máquina.",
+  "a3a41a1844d22f6c": "Issue fechada no rastreador",
+  "e2da3a03a94ff953": "Issue fechada no rastreador",
+  "c9279c7c59fe6067": "Descartar"
 }

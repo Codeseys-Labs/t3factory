@@ -699,5 +699,8 @@
   "e86c76292ee9d1e5": "Ce que vous enregistrez dans la console est conservé. Le serveur redéfinit l’adresse, le port, la clé de gestion et le dossier de connexion à chaque démarrage du proxy, et les extensions et la découverte du réseau ne sont pas disponibles pour lui.",
   "f14490ae9c6e24b8": "Retirer les connexions conservées",
   "f3e544786f4c9b6b": "Les fichiers installés du proxy ou sa clé sont absents, illisibles ou modifiés. Désinstallez en conservant les connexions, puis réinstallez.",
-  "f7546ed96b48ea66": "Aucun port de 8317 à 8327 n’est libre sur cette machine."
+  "f7546ed96b48ea66": "Aucun port de 8317 à 8327 n’est libre sur cette machine.",
+  "a3a41a1844d22f6c": "Ticket fermé dans le suivi",
+  "e2da3a03a94ff953": "Ticket fermé dans le suivi",
+  "c9279c7c59fe6067": "Abandonner"
 }

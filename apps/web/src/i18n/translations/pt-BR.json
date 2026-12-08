@@ -13399,6 +13399,7 @@
   "a1fd8b8c39d2e390": "Resistiu à etapa de refutação",
   "a26c1d48b7de6b24": "Artefatos e comprovantes",
   "a38cf2c6ea18b77f": "Falhou.",
+  "a3a41a1844d22f6c": "Issue fechada no rastreador",
   "a3a54668bf39c221": "Não aprovado",
   "a58a2368e460fc8b": "Mostrando as 2.000 tarefas mais recentes.",
   "a5ec8ea5b94f845a": "O proxy está em execução, mas o hub dele não pôde ser salvo nas configurações deste servidor.",
@@ -13483,6 +13484,7 @@
     }
   },
   "c9001d648bcdb06a": "Mudanças pedidas",
+  "c9279c7c59fe6067": "Descartar",
   "ca0372384b2cea51": "Entre com a chave de gerenciamento que você digitou ao instalar.",
   "cb17c315bf0817cb": "O proxy parou cinco vezes seguidas e não foi iniciado novamente.",
   "cc78c0c57bcb0361": "Tarefa pai",
@@ -13572,6 +13574,7 @@
   ],
   "e0639f900bf775e6": "Mostrar achados da parte {n}",
   "e273272382783e2c": "Aceito",
+  "e2da3a03a94ff953": "Issue fechada no rastreador",
   "e349d13d69961e52": "o endereço contém um nome de usuário ou senha",
   "e5567d65ffdb88e2": "Não instalado.",
   "e727bdbb71e2eb84": "Filtrar tarefas",

@@ -161,7 +161,7 @@ t3 workflow store list factory/v1/config/<projectId>
 t3 workflow store set factory/v1/config/<projectId> '{"v":1,"concurrency":2,"reviewModel":{"instanceId":"<instanceId>","model":"<model>"}}'
 ```
 
-`factory/v1/config` is the default for every project; the project's key overrides it field by field. Keys: `concurrency` (1 to 4, parts within one task), `askPlan`, `askMerge`, `mergeNeedsPerson`, `planModel`, `planCritiqueModel` (distinct instance/model pair from the planner, default null), `reproduceFirst` (default off), `workerModel`, `reviewModel`, `critiqueModel`, `verifyAfterMerge` (default off; post-merge target checks), `baseRef`, `stepTimeout`, `checksTimeout`, `fixRounds` (0 to 3), `mergeMethod`, `protectedPaths`, `lowRiskPaths`, `briefDelivery`, and on a project's key only, `readOnlyOn` and `writeOn`. Set only the keys the person named, and leave every other key as you read it.
+`factory/v1/config` is the default for every project; the project's key overrides it field by field. Keys: `concurrency` (1 to 4, parts within one task), `askPlan`, `askMerge`, `mergeNeedsPerson`, `planModel`, `planCritiqueModel` (distinct instance/model pair from the planner, default null), `reproduceFirst` (default off), `workerModel`, `reviewModel`, `critiqueModel`, `roleInstructions` (plan, worker and review, up to 2,000 characters each), `verifyAfterMerge` (default off; post-merge target checks), `baseRef`, `stepTimeout`, `checksTimeout`, `fixRounds` (0 to 3), `mergeMethod`, `protectedPaths`, `lowRiskPaths`, `briefDelivery`, and on a project's key only, `readOnlyOn` and `writeOn`. Set only the keys the person named, and leave every other key as you read it.
 
 ## Intake
 

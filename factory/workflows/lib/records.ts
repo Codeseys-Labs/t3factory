@@ -2,6 +2,7 @@
 // The records the pack shares with the server's FactoryTasks service, the store work both
 // workflow files do with them, and the review gates every workflow that merges goes through.
 // Everything here that touches the store is for inside a `step`.
+import { isRoleInstructions, ROLE_INSTRUCTIONS_EXPECTED } from "./roleInstructions.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
@@ -121,6 +122,7 @@ export const FactoryTask = Schema.Struct({
   description: Schema.String.check(Schema.isMaxLength(DESCRIPTION_MAX)),
   lane: TaskLane,
   laneSetAt: Schema.String,
+  issueClosedAt: Schema.optionalKey(Schema.String),
   parentId: Schema.NullOr(Schema.String),
   blockedBy: Schema.Array(Schema.String).check(Schema.isMaxLength(BLOCKED_BY_MAX)),
   assignee: Schema.NullOr(Schema.String.check(Schema.isMaxLength(ASSIGNEE_MAX))),
@@ -290,6 +292,30 @@ const ReadOnlyOn = Schema.Struct({
 });
 const WriteOn = ReadOnlyOn;
 
+const RoleInstructions = Schema.declare(isRoleInstructions, {
+  expected: ROLE_INSTRUCTIONS_EXPECTED,
+});
+
+export const roleLines = (config: PackConfig, role: keyof typeof RoleInstructions.Type) => {
+  const instruction = config.roleInstructions?.[role];
+  return instruction ? ["", `Project instructions for the ${role} role:`, instruction] : [];
+};
+
+export const roleQuestion = (config: PackConfig) => {
+  const sections = (["plan", "worker", "review"] as const).flatMap((role) => {
+    const text = config.roleInstructions?.[role];
+    return text
+      ? [
+          `**${role} instructions**\n\n${text
+            .split("\n")
+            .map((line) => `    ${line}`)
+            .join("\n")}`,
+        ]
+      : [];
+  });
+  return sections.length ? { body: sections.join("\n\n") } : {};
+};
+
 const configFields = {
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 })),
   askPlan: Schema.Boolean,
@@ -316,12 +342,14 @@ export const PackConfig = Schema.Struct({
   verifyAfterMerge: Schema.optionalKey(configFields.verifyAfterMerge),
   planCritiqueModel: Schema.optionalKey(configFields.planCritiqueModel),
   reproduceFirst: Schema.optionalKey(configFields.reproduceFirst),
+  roleInstructions: Schema.optionalKey(RoleInstructions),
   readOnlyOn: Schema.optionalKey(ReadOnlyOn),
   writeOn: Schema.optionalKey(WriteOn),
 });
 export type PackConfig = typeof PackConfig.Type;
 
 const StoredConfig = Schema.Struct({
+  roleInstructions: Schema.optionalKey(RoleInstructions),
   v: Schema.optionalKey(Schema.Literal(1)),
   concurrency: Schema.optionalKey(configFields.concurrency),
   askPlan: Schema.optionalKey(configFields.askPlan),
@@ -432,7 +460,7 @@ export const readAll = Effect.fn("factoryPack.readAll")(function* <S extends Dec
 
 export const readTask = (taskId: string) => readRecord(taskKey(taskId), FactoryTask);
 
-const comparableIssueUrl = (url: string) =>
+export const comparableIssueUrl = (url: string) =>
   comparableUrl(URL.canParse(url.trim()) ? url.replace(/[?#].*$/s, "") : url);
 
 /** Finds the task of `projectId` that carries an issue's address: one not dropped, then the first made. */
@@ -499,7 +527,15 @@ export const readConfig = Effect.fn("factoryPack.readConfig")(function* (project
   const global = yield* readConfigRow(GLOBAL_CONFIG_KEY);
   const project =
     projectId === null ? undefined : yield* readConfigRow(`${PREFIX}config/${projectId}`);
-  const config: PackConfig = { ...DEFAULT_CONFIG, ...global, ...project, v: 1 };
+  const config: PackConfig = {
+    ...DEFAULT_CONFIG,
+    ...global,
+    ...project,
+    v: 1,
+    ...(global?.roleInstructions || project?.roleInstructions
+      ? { roleInstructions: { ...global?.roleInstructions, ...project?.roleInstructions } }
+      : {}),
+  };
   return config;
 });
 

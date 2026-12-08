@@ -38,6 +38,7 @@ import {
   loadDefinitions,
   type WorkflowDefinitionsLoadError,
 } from "../../apps/server/src/workflows/WorkflowRuntime.ts";
+import { layerConfigWrites } from "../../apps/server/src/factory/FactoryConfig.ts";
 import * as Workflows from "../../apps/server/src/workflows/Workflows.ts";
 
 export type AgentTurnInput = Parameters<WorkflowAgents.WorkflowAgents["Service"]["start"]>[0];
@@ -618,7 +619,8 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
       if (definition !== undefined) loaded[intakeIndex] = injectIssueFailure(definition);
     }
     definitions.splice(0, definitions.length, ...loaded);
-    const engine = WorkflowEngine.layer(loaded).pipe(
+    const engine = layerConfigWrites.pipe(
+      Layer.provideMerge(WorkflowEngine.layer(loaded)),
       Layer.provide(Layer.succeed(WorkflowAgents.WorkflowAgents, agents)),
       Layer.provide(Layer.succeed(WorkflowForge.WorkflowForge, forge)),
       Layer.provide(database),

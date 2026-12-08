@@ -906,6 +906,78 @@ describe("R2 update", () => {
 });
 
 describe("R3 start", () => {
+  it.effect("rechecks the tracker closure choice after an in-flight start finishes", () =>
+    withFactory((workflows) =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const task = yield* tasks.create({ projectId: null, title: "Captured" });
+        yield* put(taskKey(task.id), { ...task, issueClosedAt: EPOCH });
+        const held = yield* holdStart(workflows);
+        const starting = yield* tasks.start({ taskId: task.id }, "tester").pipe(Effect.forkChild);
+        yield* held.entered;
+        const choice = yield* reasonOf(
+          tasks.update({ taskId: task.id, rev: task.rev, patch: { lane: "dropped" } }),
+        ).pipe(Effect.forkChild({ startImmediately: true }));
+        yield* held.release;
+        yield* Fiber.join(starting);
+        assert.strictEqual(yield* Fiber.join(choice), "conflict");
+        assert.strictEqual((yield* tasks.get(task.id)).task.lane, "doing");
+      }),
+    ),
+  );
+
+  it.effect("allows a tracker closure choice after a start failed before creating its run", () =>
+    withFactory((workflows) =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const task = yield* tasks.create({ projectId: null, title: "Captured" });
+        workflows.answers.start = () =>
+          Effect.fail(new Workflows.WorkflowInputError({ problem: Workflows.OFF }));
+        assert.strictEqual(
+          yield* reasonOf(tasks.start({ taskId: task.id }, "tester")),
+          "workflows-off",
+        );
+        const { attempts } = yield* tasks.get(task.id);
+        assert.strictEqual(attempts[0]?.runId, null);
+        yield* put(taskKey(task.id), { ...task, issueClosedAt: EPOCH });
+        const dropped = yield* tasks.update({
+          taskId: task.id,
+          rev: task.rev,
+          patch: { lane: "dropped" },
+        });
+        assert.strictEqual(dropped.lane, "dropped");
+        assert.deepStrictEqual((yield* tasks.get(task.id)).attempts, attempts);
+      }),
+    ),
+  );
+
+  it.effect("holds a tracker closure choice until the attempt ends", () =>
+    withFactory((workflows) =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const task = yield* tasks.create({ projectId: null, title: "Captured" });
+        yield* tasks.start({ taskId: task.id }, "tester");
+        const started = yield* tasks.get(task.id);
+        yield* put(taskKey(task.id), { ...started.task, issueClosedAt: EPOCH });
+        const move = { taskId: task.id, rev: started.task.rev, patch: { lane: "done" as const } };
+        workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, null));
+        assert.strictEqual(yield* reasonOf(tasks.update(move)), "already-running");
+        workflows.answers.get = () =>
+          Effect.fail(new Workflows.WorkflowInputError({ problem: Workflows.OFF }));
+        assert.strictEqual(yield* reasonOf(tasks.update(move)), "workflows-off");
+        workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, EPOCH));
+        const dropped = yield* tasks.update({ ...move, patch: { lane: "dropped" } });
+        const restored = yield* tasks.update({
+          taskId: task.id,
+          rev: dropped.rev,
+          patch: { lane: started.task.lane },
+        });
+        assert.strictEqual(restored.issueClosedAt, EPOCH);
+        assert.deepStrictEqual((yield* tasks.get(task.id)).attempts, started.attempts);
+      }),
+    ),
+  );
+
   // R3: attempt 1 is written before start, which gets the run input and key; then lane doing.
   it.effect(
     "start writes attempt 1, then starts factory-task with the run input under its key",

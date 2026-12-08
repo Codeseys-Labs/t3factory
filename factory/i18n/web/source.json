@@ -415,6 +415,7 @@
   "a1fd8b8c39d2e390": "Survived the disprove step",
   "a26c1d48b7de6b24": "Artifacts and receipts",
   "a38cf2c6ea18b77f": "Failed.",
+  "a3a41a1844d22f6c": "Tracker issue closed",
   "a3a54668bf39c221": "Not approved",
   "a58a2368e460fc8b": "Showing the newest 2,000 tasks.",
   "a5ec8ea5b94f845a": "The proxy is running, but its hub could not be saved in this server's settings.",
@@ -499,6 +500,7 @@
     }
   },
   "c9001d648bcdb06a": "Changes asked",
+  "c9279c7c59fe6067": "Drop",
   "ca0372384b2cea51": "Sign in with the management key you typed when installing.",
   "cb17c315bf0817cb": "The proxy stopped five times in a row and was not started again.",
   "cc78c0c57bcb0361": "Part of",
@@ -588,6 +590,7 @@
   ],
   "e0639f900bf775e6": "Show findings for part {n}",
   "e273272382783e2c": "Accepted",
+  "e2da3a03a94ff953": "Tracker issue closed",
   "e349d13d69961e52": "the address holds a user name or password",
   "e5567d65ffdb88e2": "Not installed.",
   "e727bdbb71e2eb84": "Filter tasks",

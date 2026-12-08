@@ -1,6 +1,11 @@
 // Every five minutes, turns the new issues of each project with intake on into Ready tasks.
 import {
   INTAKE_PREFIX,
+  FactoryTask,
+  readAll,
+  readTask,
+  writeNote,
+  comparableIssueUrl,
   IntakeBinding,
   StartOutcome,
   TaskRef,
@@ -231,6 +236,84 @@ const listIssues = (project: string, labels: ReadonlyArray<string>) =>
     })),
   );
 
+const CLOSURE_READ_LIMIT = 5;
+
+// A missing row in the capped, label-filtered open listing is not evidence of closure.
+const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function* (
+  projectId: string,
+  listed: ReadonlyArray<typeof NewIssue.Type>,
+) {
+  const open = new Set(listed.map((row) => comparableIssueUrl(row.url)));
+  const captured = yield* readAll(seenKey(projectId, ""), TaskRef);
+  const cursor = store.entry(`factory/v1/intake-closure-cursor/${projectId}`, Schema.String);
+  const previous = Option.getOrUndefined(yield* cursor.get);
+  const start = captured.findIndex(({ key }) => key === previous) + 1;
+  let reads = 0;
+  let last = previous;
+  let changed = 0;
+  for (let index = 0; index < captured.length; index++) {
+    const {
+      key,
+      value: { taskId },
+    } = captured[(start + index) % captured.length]!;
+    const found = yield* readTask(taskId);
+    if (Option.isNone(found)) continue;
+    const task = found.value;
+    if (
+      task.projectId !== projectId ||
+      task.source._tag !== "issue" ||
+      task.lane === "done" ||
+      task.lane === "dropped"
+    )
+      continue;
+    const { url, displayKey } = task.source;
+    let closed = false;
+    if (!open.has(comparableIssueUrl(url))) {
+      if (reads === CLOSURE_READ_LIMIT) continue;
+      reads++;
+      last = key;
+      const result = yield* Effect.result(issues.read({ project: projectId, url }));
+      if (result._tag === "Failure") {
+        yield* Effect.logDebug(`Could not verify tracker issue ${url}`, result.failure);
+        continue;
+      }
+      if (
+        result.success.projectId !== projectId ||
+        comparableIssueUrl(result.success.url) !== comparableIssueUrl(url)
+      )
+        continue;
+      closed = result.success.state.category === "closed";
+    }
+    if (closed === (task.issueClosedAt !== undefined)) continue;
+    const recorded = yield* store.transaction(
+      Effect.gen(function* () {
+        const latest = yield* readTask(taskId);
+        if (Option.isNone(latest) || latest.value.rev !== task.rev) return false;
+        const at = yield* now;
+        const { issueClosedAt: _previous, ...fields } = task;
+        if (closed)
+          yield* writeNote(
+            taskId,
+            `The tracker reports ${displayKey} closed. ${url}`,
+            "factory-intake",
+            at,
+          );
+        yield* store.entry(`factory/v1/task/${taskId}`, FactoryTask).set({
+          ...fields,
+          ...(closed ? { issueClosedAt: at } : {}),
+          rev: task.rev + 1,
+          updatedAt: at,
+        });
+        return true;
+      }),
+    );
+    if (recorded) changed++;
+  }
+  if (reads === CLOSURE_READ_LIMIT && last !== undefined && last !== previous)
+    yield* cursor.set(last);
+  return changed;
+});
+
 const keyCounts = (rows: ReadonlyArray<typeof NewIssue.Type>) => {
   const counts = new Map<string, number>();
   for (const { key } of rows) counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -292,7 +375,7 @@ export default [
   workflow(
     "factory-intake",
     {
-      version: 3,
+      version: 4,
       payload: Tick,
       returns: TickResult,
       triggers: [every("5 minutes")],
@@ -311,11 +394,19 @@ export default [
       const captured: Array<typeof CapturedIssue.Type> = [];
       const carried: Array<typeof CarriedIssue.Type> = [];
       const failed = [...refused];
+      let changed = 0;
       for (const binding of bindings) {
         const { projectId, labels, autoStart } = binding;
         const listing = yield* step.try(
           `issues/${projectId}`,
-          { returns: Schema.Struct({ rows: Schema.Array(NewIssue), evaluatedAt: Schema.String }) },
+          {
+            returns: Schema.Struct({
+              rows: Schema.Array(NewIssue),
+              evaluatedAt: Schema.String,
+              changed: Schema.Number,
+              failed: Schema.Array(Failure),
+            }),
+          },
           Effect.gen(function* () {
             const listed = yield* listIssues(projectId, labels);
             const counts = keyCounts(listed);
@@ -327,7 +418,12 @@ export default [
               }
               rows.push(issue);
             }
-            return { rows, evaluatedAt: yield* now };
+            return {
+              rows,
+              evaluatedAt: yield* now,
+              changed: yield* reconcileClosures(projectId, listed),
+              failed: [],
+            };
           }),
         );
         if (listing.outcome === "failed") {
@@ -335,6 +431,8 @@ export default [
           continue;
         }
         const { rows, evaluatedAt } = listing.value;
+        failed.push(...listing.value.failed);
+        changed += listing.value.changed;
         const counts = keyCounts(rows);
         for (const issue of rows) {
           const n = counts.get(issue.key) ?? 0;
@@ -403,7 +501,7 @@ export default [
           });
         }
       }
-      if (captured.length === 0 && carried.length === 0 && failed.length === 0) {
+      if (changed === 0 && captured.length === 0 && carried.length === 0 && failed.length === 0) {
         return yield* skip("no new issues");
       }
       return { captured, failed, ...(carried.length === 0 ? {} : { carried }) };

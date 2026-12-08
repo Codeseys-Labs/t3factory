@@ -699,5 +699,8 @@
   "e86c76292ee9d1e5": "Was du in der Konsole speicherst, bleibt erhalten. Der Server setzt Adresse, Port, Verwaltungsschlüssel und Anmeldeordner bei jedem Start des Proxys neu, und Plugins und Netzwerkerkennung stehen dafür nicht zur Verfügung.",
   "f14490ae9c6e24b8": "Behaltene Anmeldungen entfernen",
   "f3e544786f4c9b6b": "Die installierten Dateien des Proxys oder sein Schlüssel fehlen, sind unlesbar oder wurden geändert. Deinstalliere unter Beibehaltung der Anmeldungen und installiere dann erneut.",
-  "f7546ed96b48ea66": "Auf diesem Rechner ist kein Port von 8317 bis 8327 frei."
+  "f7546ed96b48ea66": "Auf diesem Rechner ist kein Port von 8317 bis 8327 frei.",
+  "a3a41a1844d22f6c": "Tracker-Issue geschlossen",
+  "e2da3a03a94ff953": "Tracker-Issue geschlossen",
+  "c9279c7c59fe6067": "Verwerfen"
 }

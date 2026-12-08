@@ -4038,6 +4038,17 @@ it("rejects oversized role instructions at config write time without replacing t
     ),
   ));
 
+it("refuses unknown role names in the stored config and when writing it", () =>
+  withWorld(script(), (world) => world.server(Effect.fnUntraced(function* (workflows) {
+    const {PackConfig} = yield* Effect.promise(() => import("../../factory/workflows/lib/records.ts"));
+    const schema = PackConfig.fields.roleInstructions;
+    for (const roleInstructions of [{ reviewer: "Check the diff." }, {worker: "Keep the tests.", workers: ""}]) {
+      const result = yield* Effect.result(workflows.storeSet("factory/v1/config", {roleInstructions}));
+      expect(result).toMatchObject({_tag: "Failure", failure: {problem: expect.stringMatching(/plan.*worker.*review/)}});
+      expect(Schema.decodeUnknownOption(schema)(roleInstructions)._tag).toBe("None");
+    }
+  }))));
+
 it("the do brief routes follow-ups to factory-capture and the review brief asks to disprove", () =>
   withWorld(script(), (world) =>
     world.server(

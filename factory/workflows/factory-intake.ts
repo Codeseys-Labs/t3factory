@@ -236,17 +236,26 @@ const listIssues = (project: string, labels: ReadonlyArray<string>) =>
     })),
   );
 
+const CLOSURE_READ_LIMIT = 5;
+
 // A missing row in the capped, label-filtered open listing is not evidence of closure.
 const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function* (
   projectId: string,
   listed: ReadonlyArray<typeof NewIssue.Type>,
 ) {
   const open = new Set(listed.map((row) => comparableIssueUrl(row.url)));
-  const failed: Array<typeof Failure.Type> = [];
+  const captured = yield* readAll(seenKey(projectId, ""), TaskRef);
+  const cursor = store.entry(`factory/v1/intake-closure-cursor/${projectId}`, Schema.String);
+  const previous = Option.getOrUndefined(yield* cursor.get);
+  const start = captured.findIndex(({ key }) => key === previous) + 1;
+  let reads = 0;
+  let last = previous;
   let changed = 0;
-  for (const {
-    value: { taskId },
-  } of yield* readAll(seenKey(projectId, ""), TaskRef)) {
+  for (let index = 0; index < captured.length; index++) {
+    const {
+      key,
+      value: { taskId },
+    } = captured[(start + index) % captured.length]!;
     const found = yield* readTask(taskId);
     if (Option.isNone(found)) continue;
     const task = found.value;
@@ -260,9 +269,12 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
     const { url, displayKey } = task.source;
     let closed = false;
     if (!open.has(comparableIssueUrl(url))) {
+      if (reads === CLOSURE_READ_LIMIT) continue;
+      reads++;
+      last = key;
       const result = yield* Effect.result(issues.read({ project: projectId, url }));
       if (result._tag === "Failure") {
-        failed.push({ projectId, reason: `Could not verify ${url}: ${String(result.failure)}` });
+        yield* Effect.logDebug(`Could not verify tracker issue ${url}`, result.failure);
         continue;
       }
       if (
@@ -297,7 +309,9 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
     );
     if (recorded) changed++;
   }
-  return { changed, failed };
+  if (reads === CLOSURE_READ_LIMIT && last !== undefined && last !== previous)
+    yield* cursor.set(last);
+  return changed;
 });
 
 const keyCounts = (rows: ReadonlyArray<typeof NewIssue.Type>) => {
@@ -407,7 +421,8 @@ export default [
             return {
               rows,
               evaluatedAt: yield* now,
-              ...(yield* reconcileClosures(projectId, listed)),
+              changed: yield* reconcileClosures(projectId, listed),
+              failed: [],
             };
           }),
         );

@@ -1083,45 +1083,53 @@ const decodeIssueDetail = Schema.decodeSync(WorkflowForge.IssueDetail);
 
 it("observes a captured issue closing once without moving its task or altering its attempt", () => {
   const row = issue("94");
-  let closed = false;
+  let listed = true;
+  let state: "open" | "closed" = "closed";
+  let response: "match" | "transfer" | "unavailable" = "match";
   return withWorld(
     {
-      ...script(() => (closed ? [] : [row])),
+      ...script(() => (listed ? [row] : [])),
       readIssue: () =>
-        Effect.succeed(
-          decodeIssueDetail({
-            ...row,
-            state: { category: "closed", name: "closed" },
-            closedAt: AT,
-            writable: false,
-            viewer: null,
-            body: "",
-            comments: [],
-            commentsCursor: null,
-            events: [],
-            linkedPullRequests: [],
-            states: [],
-            capabilities: {
-              create: false,
-              edit: false,
-              comment: false,
-              labels: false,
-              assignees: false,
-              reactions: false,
-              templates: false,
-              linkedPullRequests: false,
-              events: false,
-              search: false,
-            },
-            viewerPermissions: {
-              setState: false,
-              comment: false,
-              edit: false,
-              labels: false,
-              assignees: false,
-            },
-          }),
-        ),
+        response === "unavailable"
+          ? Effect.fail(new WorkflowForge.WorkflowForgeError({ reason: "gone" }))
+          : Effect.succeed(
+              decodeIssueDetail({
+                ...row,
+                url:
+                  response === "transfer"
+                    ? row.url.replace("factory/pack", "factory/moved")
+                    : row.url,
+                state: { category: state, name: state },
+                closedAt: state === "closed" ? AT : null,
+                writable: false,
+                viewer: null,
+                body: "",
+                comments: [],
+                commentsCursor: null,
+                events: [],
+                linkedPullRequests: [],
+                states: [],
+                capabilities: {
+                  create: false,
+                  edit: false,
+                  comment: false,
+                  labels: false,
+                  assignees: false,
+                  reactions: false,
+                  templates: false,
+                  linkedPullRequests: false,
+                  events: false,
+                  search: false,
+                },
+                viewerPermissions: {
+                  setState: false,
+                  comment: false,
+                  edit: false,
+                  labels: false,
+                  assignees: false,
+                },
+              }),
+            ),
     },
     (world) =>
       world.server(
@@ -1132,7 +1140,16 @@ it("observes a captured issue closing once without moving its task or altering i
           const { taskId } = onlyOf(decodeTick(first.result).captured);
           const attempts = yield* workflows.stored(`factory/v1/attempt/${taskId}/`);
           expect(attempts).toHaveLength(1);
-          closed = true;
+          listed = false;
+          const before = yield* workflows.stored(`factory/v1/task/${taskId}`);
+          for (const outcome of ["unavailable", "transfer"] as const) {
+            response = outcome;
+            expect((yield* tick(world, workflows, `before-close-${outcome}`)).status).toBe(
+              "skipped",
+            );
+            expect(yield* workflows.stored(`factory/v1/task/${taskId}`)).toEqual(before);
+          }
+          response = "match";
           yield* tick(world, workflows, "closed");
           yield* tick(world, workflows, "still-closed");
           expect(yield* notesOf(workflows, taskId)).toEqual([
@@ -1143,11 +1160,50 @@ it("observes a captured issue closing once without moving its task or altering i
             issueClosedAt: expect.any(String),
           });
           expect(yield* workflows.stored(`factory/v1/attempt/${taskId}/`)).toEqual(attempts);
-          closed = false;
+          const pending = yield* workflows.stored(`factory/v1/task/${taskId}`);
+          state = "open";
+          for (const outcome of ["unavailable", "transfer"] as const) {
+            response = outcome;
+            expect((yield* tick(world, workflows, `before-reopen-${outcome}`)).status).toBe(
+              "skipped",
+            );
+            expect(yield* workflows.stored(`factory/v1/task/${taskId}`)).toEqual(pending);
+          }
+          listed = true;
           yield* tick(world, workflows, "reopened");
           expect(
             (yield* workflows.stored(`factory/v1/task/${taskId}`))[0]?.value,
           ).not.toHaveProperty("issueClosedAt");
+        }),
+      ),
+  );
+});
+
+it("bounds closure lookups and visits every missing issue across ticks", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => issue(String(i + 1)));
+  let listed = true;
+  const reads: string[] = [];
+  return withWorld(
+    {
+      ...script(() => (listed ? rows : [])),
+      readIssue: (address) => {
+        reads.push("url" in address ? address.url : "");
+        return Effect.fail(new WorkflowForge.WorkflowForgeError({ reason: "unavailable" }));
+      },
+    },
+    (world) =>
+      world.server(
+        Effect.fnUntraced(function* (workflows) {
+          yield* workflows.storeSet(bindingKey(PROJECT), binding({ autoStart: false }));
+          yield* tick(world, workflows, "capture");
+          listed = false;
+          for (const index of [0, 1, 2]) {
+            const count = reads.length;
+            const result = yield* tick(world, workflows, `unavailable-${index}`);
+            expect(reads.length - count).toBeLessThanOrEqual(5);
+            expect(result.status).toBe("skipped");
+          }
+          expect(new Set(reads)).toEqual(new Set(rows.map((row) => row.url)));
         }),
       ),
   );

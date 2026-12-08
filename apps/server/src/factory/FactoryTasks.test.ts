@@ -946,9 +946,9 @@ describe("R3 start", () => {
           Effect.fail(new Workflows.WorkflowInputError({ problem: Workflows.OFF }));
         assert.strictEqual(yield* reasonOf(tasks.update(move)), "workflows-off");
         workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, EPOCH));
-        const done = yield* tasks.update(move);
-        assert.strictEqual(done.lane, "done");
-        assert.isFalse("issueClosedAt" in done);
+        const dropped = yield* tasks.update({ ...move, patch: { lane: "dropped" } });
+        const restored = yield* tasks.update({ taskId: task.id, rev: dropped.rev, patch: { lane: started.task.lane } });
+        assert.strictEqual(restored.issueClosedAt, EPOCH);
         assert.deepStrictEqual((yield* tasks.get(task.id)).attempts, started.attempts);
       }),
     ),

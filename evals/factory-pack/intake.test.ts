@@ -267,12 +267,12 @@ const previewRow = (row: WorkflowForge.Issue, outcome: string, reason: string) =
   reason,
 });
 
-it("T1 factory-intake is version 3 only, factory-intake-preview version 2 with no trigger, and a tick stamps beside the binding", () =>
+it("T1 factory-intake is version 4 only, factory-intake-preview version 2 with no trigger, and a tick stamps beside the binding", () =>
   withWorld(script([]), (world) =>
     world.server(
       Effect.fn("factoryPack.intake.versions")(function* (workflows) {
         const intake = onlyOf(world.definitions.filter((entry) => entry.name === "factory-intake"));
-        expect(intake.version).toBe(3);
+        expect(intake.version).toBe(4);
         expect(
           intake.triggers.map((trigger) =>
             trigger.kind === "schedule" ? trigger.schedule : trigger.kind,
@@ -1078,3 +1078,77 @@ it.each([1, 2])(
     );
   },
 );
+
+const decodeIssueDetail = Schema.decodeSync(WorkflowForge.IssueDetail);
+
+it("observes a captured issue closing once without moving its task or altering its attempt", () => {
+  const row = issue("94");
+  let closed = false;
+  return withWorld(
+    {
+      ...script(() => (closed ? [] : [row])),
+      readIssue: () =>
+        Effect.succeed(
+          decodeIssueDetail({
+            ...row,
+            state: { category: "closed", name: "closed" },
+            closedAt: AT,
+            writable: false,
+            viewer: null,
+            body: "",
+            comments: [],
+            commentsCursor: null,
+            events: [],
+            linkedPullRequests: [],
+            states: [],
+            capabilities: {
+              create: false,
+              edit: false,
+              comment: false,
+              labels: false,
+              assignees: false,
+              reactions: false,
+              templates: false,
+              linkedPullRequests: false,
+              events: false,
+              search: false,
+            },
+            viewerPermissions: {
+              setState: false,
+              comment: false,
+              edit: false,
+              labels: false,
+              assignees: false,
+            },
+          }),
+        ),
+    },
+    (world) =>
+      world.server(
+        Effect.fnUntraced(function* (workflows) {
+          yield* workflows.storeSet(bindingKey(PROJECT), binding({ authors: ["octo"] }));
+          yield* workflows.storeSet(stampKey(PROJECT), { v: 1, since: SINCE });
+          const first = yield* tick(world, workflows, "open");
+          const { taskId } = onlyOf(decodeTick(first.result).captured);
+          const attempts = yield* workflows.stored(`factory/v1/attempt/${taskId}/`);
+          expect(attempts).toHaveLength(1);
+          closed = true;
+          yield* tick(world, workflows, "closed");
+          yield* tick(world, workflows, "still-closed");
+          expect(yield* notesOf(workflows, taskId)).toEqual([
+            expect.objectContaining({ text: expect.stringContaining("#94") }),
+          ]);
+          expect((yield* workflows.stored(`factory/v1/task/${taskId}`))[0]?.value).toMatchObject({
+            lane: "doing",
+            issueClosedAt: expect.any(String),
+          });
+          expect(yield* workflows.stored(`factory/v1/attempt/${taskId}/`)).toEqual(attempts);
+          closed = false;
+          yield* tick(world, workflows, "reopened");
+          expect(
+            (yield* workflows.stored(`factory/v1/task/${taskId}`))[0]?.value,
+          ).not.toHaveProperty("issueClosedAt");
+        }),
+      ),
+  );
+});

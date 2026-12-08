@@ -906,6 +906,26 @@ describe("R2 update", () => {
 });
 
 describe("R3 start", () => {
+  it.effect("holds a tracker closure choice until the attempt ends", () =>
+    withFactory((workflows) =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const task = yield* tasks.create({ projectId: null, title: "Captured" });
+        yield* tasks.start({ taskId: task.id }, "tester");
+        const started = yield* tasks.get(task.id);
+        yield* put(taskKey(task.id), { ...started.task, issueClosedAt: EPOCH });
+        const move = { taskId: task.id, rev: started.task.rev, patch: { lane: "done" as const } };
+        workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, null));
+        assert.strictEqual(yield* reasonOf(tasks.update(move)), "already-running");
+        workflows.answers.get = (runId) => Effect.succeed(workflowRun(runId, EPOCH));
+        const done = yield* tasks.update(move);
+        assert.strictEqual(done.lane, "done");
+        assert.isFalse("issueClosedAt" in done);
+        assert.deepStrictEqual((yield* tasks.get(task.id)).attempts, started.attempts);
+      }),
+    ),
+  );
+
   // R3: attempt 1 is written before start, which gets the run input and key; then lane doing.
   it.effect(
     "start writes attempt 1, then starts factory-task with the run input under its key",

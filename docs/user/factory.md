@@ -114,6 +114,8 @@ t3 workflow store set factory/v1/intake/<projectId> '{"v":1,"enabled":true,"labe
 
 The project's tracker has to be connected under **Settings → Source control & issues**. Setting the key replaces the whole binding, so read it first (`t3 workflow store list factory/v1/intake/<projectId>`) and write it back whole.
 
+When intake confirms that a captured issue closed, it adds a task note and a **Needs you** item. Open the item and choose **Done** or **Drop** after the attempt ends. Reopening the issue removes the pending choice on the next intake check.
+
 ### Start issues automatically
 
 With `autoStart` on, intake also starts a captured task, but only when a GitHub account you listed in `authors` opened the issue after intake began on the project. Any other issue is still captured and waits in **Ready** until you start it.

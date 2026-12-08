@@ -244,7 +244,8 @@ export function deriveWorkCards(input: {
       (run.status === "stopped" || run.status === "cancelled") &&
       task.laneSetAt <= run.endedAt;
     const badges: WorkBadge[] = [];
-    if (run !== null && askingRuns.has(run.runId)) badges.push("needs-you");
+    if (task.issueClosedAt !== undefined || (run !== null && askingRuns.has(run.runId)))
+      badges.push("needs-you");
     if (paused) badges.push("failed");
     if (openBlockers.length > 0) badges.push("blocked");
     if (stopped) badges.push("stopped");
@@ -264,6 +265,7 @@ export function deriveWorkCards(input: {
 }
 
 export type AttentionKind =
+  | "issue-closed"
   | "approve-plan"
   | "approve-merge"
   | "accept"
@@ -278,7 +280,7 @@ export interface AttentionItem {
   readonly taskNumber: number;
   readonly taskTitle: string;
   /** The run that asks or is paused: the task's own run or a part below it. */
-  readonly runId: string;
+  readonly runId: string | null;
   readonly kind: AttentionKind;
   /** The question's title, or why the run paused. */
   readonly detail: string | null;
@@ -314,7 +316,7 @@ export function selectAttentionItems(input: {
   for (const card of input.cards) {
     if (card.run !== null) cardOfRun.set(card.run.runId, card);
   }
-  if (cardOfRun.size === 0) return [];
+
   const runsById = new Map<string, WorkflowRun>();
   for (const run of input.runs) runsById.set(run.runId, run);
 
@@ -352,6 +354,19 @@ export function selectAttentionItems(input: {
   };
 
   const items: AttentionItem[] = [];
+  for (const { task } of input.cards) {
+    if (task.issueClosedAt === undefined) continue;
+    items.push({
+      key: `issue-closed ${task.id}`,
+      kind: "issue-closed",
+      taskId: task.id,
+      taskNumber: task.number,
+      taskTitle: task.title,
+      askedAt: task.issueClosedAt,
+      runId: null,
+      detail: task.source._tag === "issue" ? task.source.displayKey : null,
+    });
+  }
   for (const question of input.questions) {
     const card = ownerOf(question.runId);
     if (card === null) continue;

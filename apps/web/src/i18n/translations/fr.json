@@ -13400,6 +13400,7 @@
   "a1fd8b8c39d2e390": "A résisté à l’étape de réfutation",
   "a26c1d48b7de6b24": "Artefacts et reçus",
   "a38cf2c6ea18b77f": "Échec.",
+  "a3a41a1844d22f6c": "Ticket fermé dans le suivi",
   "a3a54668bf39c221": "Non approuvé",
   "a58a2368e460fc8b": "Affichage des 2 000 tâches les plus récentes.",
   "a5ec8ea5b94f845a": "Le proxy est en cours d’exécution, mais son hub n’a pas pu être enregistré dans les paramètres de ce serveur.",
@@ -13484,6 +13485,7 @@
     }
   },
   "c9001d648bcdb06a": "Modifications demandées",
+  "c9279c7c59fe6067": "Abandonner",
   "ca0372384b2cea51": "Connectez-vous avec la clé de gestion que vous avez saisie lors de l’installation.",
   "cb17c315bf0817cb": "Le proxy s’est arrêté cinq fois de suite et n’a pas été redémarré.",
   "cc78c0c57bcb0361": "Fait partie de",
@@ -13573,6 +13575,7 @@
   ],
   "e0639f900bf775e6": "Afficher les constats de la partie {n}",
   "e273272382783e2c": "Accepté",
+  "e2da3a03a94ff953": "Ticket fermé dans le suivi",
   "e349d13d69961e52": "l’adresse contient un nom d’utilisateur ou un mot de passe",
   "e5567d65ffdb88e2": "Non installé.",
   "e727bdbb71e2eb84": "Filtrer les tâches",

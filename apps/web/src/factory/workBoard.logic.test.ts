@@ -650,6 +650,14 @@ describe("parent column rollup", () => {
 });
 
 describe("selectAttentionItems", () => {
+  it("shows a tracker closure on a Ready task with no run", () => {
+    const cards = cardsFor([task("captured", { lane: "ready", issueClosedAt: at(12) })]);
+    expect(cards[0]).toMatchObject({ column: "ready", badges: ["needs-you"] });
+    expect(selectAttentionItems({ cards, runs: [], questions: [] })).toEqual([
+      expect.objectContaining({ taskId: "captured", kind: "issue-closed", runId: null }),
+    ]);
+  });
+
   it("maps root and child questions to their task and preserves the question details", () => {
     const tasks = [task("task-a", { number: 42, title: "Ship feature", attempt: taskRun("root") })];
     const runs = [

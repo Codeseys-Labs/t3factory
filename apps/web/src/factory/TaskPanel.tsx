@@ -642,6 +642,28 @@ export function TaskPanel({
                   ))}
                 </SelectPopup>
               </Select>
+              {base.issueClosedAt !== undefined && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm">
+                    <T>Tracker issue closed</T>
+                  </span>
+                  <Button
+                    size="xs"
+                    disabled={locked || running}
+                    onClick={() => void moveLane("done")}
+                  >
+                    <T>Done</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={locked || running}
+                    onClick={() => void moveLane("dropped")}
+                  >
+                    <T>Drop</T>
+                  </Button>
+                </div>
+              )}
               {problemFor("lane")}
             </div>
             <div className="flex flex-col gap-2">

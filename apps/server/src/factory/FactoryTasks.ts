@@ -407,8 +407,34 @@ const make = Effect.gen(function* () {
         });
       }
       const now = DateTime.formatIso(yield* DateTime.now);
+      const resolvingClosure =
+        current.issueClosedAt !== undefined &&
+        (input.patch.lane === "done" || input.patch.lane === "dropped");
+      if (resolvingClosure) {
+        const attempts = yield* store.attempts.list(`${current.id}/`);
+        for (const { value: attempt } of attempts.items) {
+          const ended =
+            attempt.runId !== null &&
+            (yield* workflows.get(attempt.runId).pipe(
+              Effect.map(({ run }) => run.endedAt !== null),
+              Effect.orElseSucceed(() => false),
+            ));
+          if (!ended)
+            return yield* new FactoryTaskError({
+              reason: "already-running",
+              message: "Wait until the task attempt ends before resolving the tracker closure.",
+            });
+        }
+        if (attempts.damaged)
+          return yield* new FactoryTaskError({
+            reason: "invalid",
+            message: "The task's attempt history could not be verified.",
+          });
+      }
+      const { issueClosedAt, ...fields } = current;
       const task = yield* validateTask({
-        ...current,
+        ...fields,
+        ...(!resolvingClosure && issueClosedAt !== undefined ? { issueClosedAt } : {}),
         ...input.patch,
         title: input.patch.title?.trim() ?? current.title,
         blockedBy: [...new Set(input.patch.blockedBy ?? current.blockedBy)],

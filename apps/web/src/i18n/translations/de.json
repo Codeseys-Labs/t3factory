@@ -13400,6 +13400,7 @@
   "a1fd8b8c39d2e390": "Hat den Widerlegungsschritt überstanden",
   "a26c1d48b7de6b24": "Artefakte und Belege",
   "a38cf2c6ea18b77f": "Fehlgeschlagen.",
+  "a3a41a1844d22f6c": "Tracker-Issue geschlossen",
   "a3a54668bf39c221": "Nicht genehmigt",
   "a58a2368e460fc8b": "Die neuesten 2.000 Aufgaben werden angezeigt.",
   "a5ec8ea5b94f845a": "Der Proxy läuft, aber sein Hub konnte nicht in den Einstellungen dieses Servers gespeichert werden.",
@@ -13484,6 +13485,7 @@
     }
   },
   "c9001d648bcdb06a": "Änderungen verlangt",
+  "c9279c7c59fe6067": "Verwerfen",
   "ca0372384b2cea51": "Melde dich mit dem Verwaltungsschlüssel an, den du bei der Installation eingegeben hast.",
   "cb17c315bf0817cb": "Der Proxy wurde fünfmal hintereinander gestoppt und nicht erneut gestartet.",
   "cc78c0c57bcb0361": "Teil von",
@@ -13573,6 +13575,7 @@
   ],
   "e0639f900bf775e6": "Befunde für Teil {n} zeigen",
   "e273272382783e2c": "Akzeptiert",
+  "e2da3a03a94ff953": "Tracker-Issue geschlossen",
   "e349d13d69961e52": "die Adresse enthält einen Benutzernamen oder ein Passwort",
   "e5567d65ffdb88e2": "Nicht installiert.",
   "e727bdbb71e2eb84": "Aufgaben filtern",

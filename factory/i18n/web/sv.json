@@ -698,5 +698,8 @@
   "e86c76292ee9d1e5": "Det du sparar i konsolen finns kvar. Servern ställer in adressen, porten, hanteringsnyckeln och inloggningsmappen igen varje gång proxyn startar, och plugins och nätverksupptäckt är inte tillgängliga för den.",
   "f14490ae9c6e24b8": "Ta bort bevarade inloggningar",
   "f3e544786f4c9b6b": "Proxyns installerade filer eller dess nyckel saknas, kan inte läsas eller har ändrats. Avinstallera, behåll inloggningarna, och installera igen.",
-  "f7546ed96b48ea66": "Ingen port från 8317 till 8327 är ledig på den här maskinen."
+  "f7546ed96b48ea66": "Ingen port från 8317 till 8327 är ledig på den här maskinen.",
+  "a3a41a1844d22f6c": "Ärendet har stängts",
+  "e2da3a03a94ff953": "Ärendet har stängts",
+  "c9279c7c59fe6067": "Slopa"
 }

@@ -1015,7 +1015,7 @@ it("intake captures two open issues once and skips the next tick", () => {
           autoStart: false,
         });
         const definition = world.definitions.find((entry) => entry.name === "factory-intake");
-        expect(definition?.version).toBe(3);
+        expect(definition?.version).toBe(4);
         expect(
           definition?.triggers.map((trigger) =>
             trigger.kind === "schedule" ? trigger.schedule : trigger.kind,

@@ -13406,6 +13406,7 @@
   "a1fd8b8c39d2e390": "Klarade motbevisningssteget",
   "a26c1d48b7de6b24": "Artefakter och kvitton",
   "a38cf2c6ea18b77f": "Misslyckades.",
+  "a3a41a1844d22f6c": "Ärendet har stängts",
   "a3a54668bf39c221": "Inte godkänd",
   "a58a2368e460fc8b": "Visar de 2 000 senaste uppgifterna.",
   "a5ec8ea5b94f845a": "Proxyn kör, men dess hubb kunde inte sparas i den här serverns inställningar.",
@@ -13490,6 +13491,7 @@
     }
   },
   "c9001d648bcdb06a": "Ändringar begärda",
+  "c9279c7c59fe6067": "Slopa",
   "ca0372384b2cea51": "Logga in med den hanteringsnyckel du skrev in vid installationen.",
   "cb17c315bf0817cb": "Proxyn stannade fem gånger i rad och startades inte igen.",
   "cc78c0c57bcb0361": "Överordnad uppgift",
@@ -13579,6 +13581,7 @@
   ],
   "e0639f900bf775e6": "Visa fynd för del {n}",
   "e273272382783e2c": "Accepterad",
+  "e2da3a03a94ff953": "Ärendet har stängts",
   "e349d13d69961e52": "adressen innehåller ett användarnamn eller lösenord",
   "e5567d65ffdb88e2": "Inte installerad.",
   "e727bdbb71e2eb84": "Filtrera uppgifter",

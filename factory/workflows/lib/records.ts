@@ -2,6 +2,7 @@
 // The records the pack shares with the server's FactoryTasks service, the store work both
 // workflow files do with them, and the review gates every workflow that merges goes through.
 // Everything here that touches the store is for inside a `step`.
+import { isRoleInstructions, ROLE_INSTRUCTIONS_EXPECTED } from "./roleInstructions.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
@@ -291,11 +292,8 @@ const ReadOnlyOn = Schema.Struct({
 });
 const WriteOn = ReadOnlyOn;
 
-const roleInstruction = Schema.String.check(Schema.isMaxLength(2000));
-const RoleInstructions = Schema.Struct({
-  plan: Schema.optionalKey(roleInstruction),
-  worker: Schema.optionalKey(roleInstruction),
-  review: Schema.optionalKey(roleInstruction),
+const RoleInstructions = Schema.declare(isRoleInstructions, {
+  expected: ROLE_INSTRUCTIONS_EXPECTED,
 });
 
 export const roleLines = (config: PackConfig, role: keyof typeof RoleInstructions.Type) => {

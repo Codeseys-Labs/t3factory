@@ -1,17 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+import {
+  isRoleInstructions,
+  ROLE_INSTRUCTIONS_EXPECTED,
+} from "../../../../factory/workflows/lib/roleInstructions.ts";
 
 import * as Workflows from "../workflows/Workflows.ts";
-
-const text = Schema.String.check(Schema.isMaxLength(2000));
-const validRoles = Schema.is(
-  Schema.Struct({
-    plan: Schema.optionalKey(text),
-    worker: Schema.optionalKey(text),
-    review: Schema.optionalKey(text),
-  }),
-);
 
 export const layerConfigWrites = Layer.effect(
   Workflows.Workflows,
@@ -24,10 +18,10 @@ export const layerConfigWrites = Layer.effect(
           typeof value === "object" &&
           value !== null &&
           "roleInstructions" in value &&
-          !validRoles(value.roleInstructions)
+          !isRoleInstructions(value.roleInstructions)
         ) {
           return yield* new Workflows.WorkflowInputError({
-            problem: `Invalid roleInstructions at ${key}. Supply plan, worker or review strings of at most 2,000 characters each.`,
+            problem: `Invalid roleInstructions at ${key}. Supply ${ROLE_INSTRUCTIONS_EXPECTED}.`,
           });
         }
         yield* workflows.storeSet(key, value);

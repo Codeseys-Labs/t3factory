@@ -650,6 +650,12 @@ describe("parent column rollup", () => {
 });
 
 describe("selectAttentionItems", () => {
+  it.each(["done", "dropped"] as const)("hides a resolved tracker closure in %s", (lane) => {
+    const cards = cardsFor([task("captured", { lane, issueClosedAt: at(12) })]);
+    expect(cards.flatMap((card) => card.badges)).not.toContain("needs-you");
+    expect(selectAttentionItems({ cards, runs: [], questions: [] })).toEqual([]);
+  });
+
   it("shows a tracker closure on a Ready task with no run", () => {
     const cards = cardsFor([task("captured", { lane: "ready", issueClosedAt: at(12) })]);
     expect(cards[0]).toMatchObject({ column: "ready", badges: ["needs-you"] });

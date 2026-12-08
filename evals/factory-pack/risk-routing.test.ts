@@ -388,3 +388,119 @@ it.effect("merge approval compares matching checks at the observed exact base", 
     );
   }),
 );
+
+it.effect.each([
+  {
+    baseStatus: "SUCCESS",
+    mergedStatus: "FAILURE",
+    expected: "regression",
+    followUp: true,
+    moved: false,
+    headMoved: false,
+  },
+  {
+    baseStatus: "FAILURE",
+    mergedStatus: "FAILURE",
+    expected: "failed",
+    followUp: false,
+    moved: false,
+    headMoved: false,
+  },
+  {
+    baseStatus: "SUCCESS",
+    mergedStatus: "FAILURE",
+    expected: "failed",
+    followUp: false,
+    moved: true,
+    headMoved: false,
+  },
+  {
+    baseStatus: "SUCCESS",
+    mergedStatus: "FAILURE",
+    expected: "unknown",
+    followUp: false,
+    moved: false,
+    headMoved: true,
+  },
+  {
+    baseStatus: "SUCCESS",
+    mergedStatus: "SUCCESS",
+    expected: "verified",
+    followUp: false,
+    moved: false,
+    headMoved: false,
+  },
+])("post-merge verification records $expected without reopening the original", (scenario) =>
+  Effect.promise(() => {
+    const head = "a".repeat(40);
+    const base = "b".repeat(40);
+    const merge = "c".repeat(40);
+    const commit = (oid: string, conclusion: string) => ({
+      oid,
+      statusCheckRollup: {
+        contexts: {
+          pageInfo: { hasNextPage: false },
+          nodes: [{ __typename: "CheckRun", name: "test", status: "COMPLETED", conclusion }],
+        },
+      },
+    });
+    return withWorld(
+      {
+        ...script({ initialHead: head, reportedHead: head }),
+        githubRead: (args) => ({
+          data: {
+            repository: {
+              pullRequest: {
+                headRefOid: head,
+                baseRefName: "main",
+                ...(args.some((arg) => arg.includes("mergeCommit"))
+                  ? {
+                      merged: true,
+                      headRefOid: scenario.headMoved ? "d".repeat(40) : head,
+                      mergeCommit: {
+                        ...commit(merge, scenario.mergedStatus),
+                        parents: { nodes: [{ oid: scenario.moved ? "e".repeat(40) : base }] },
+                      },
+                    }
+                  : { baseRef: { target: commit(base, scenario.baseStatus) } }),
+              },
+            },
+          },
+        }),
+      },
+      (world) =>
+        world.server(
+          Effect.fn("factoryPack.riskRouting.postMerge")(function* (workflows) {
+            const { runId } = yield* start(workflows, 1, { verifyAfterMerge: true });
+            expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+              status: "completed",
+              result: {
+                parts: [
+                  {
+                    outcome: "merged",
+                    prUrl: PR_URL,
+                    postMergeVerification: {
+                      status: scenario.expected,
+                      mergeSha: scenario.headMoved ? null : merge,
+                    },
+                  },
+                ],
+              },
+            });
+            const tasks = yield* workflows.stored("factory/v1/task/");
+            const followUps = tasks.filter((entry) => entry.key !== `factory/v1/task/${TASK_ID}`);
+            expect(followUps).toHaveLength(scenario.followUp ? 1 : 0);
+            if (scenario.followUp) {
+              expect(followUps[0]?.value).toMatchObject({
+                lane: "backlog",
+                blockedBy: [TASK_ID],
+                description: expect.stringContaining(PR_URL),
+              });
+            }
+            expect(world.acts).toEqual([MERGE_ACT]);
+            expect(world.questions).toEqual([]);
+          }),
+        ),
+    );
+  }),
+);

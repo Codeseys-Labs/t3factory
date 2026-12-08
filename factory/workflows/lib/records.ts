@@ -260,7 +260,7 @@ type TaskWorkflow = Parameters<typeof start<FactoryTaskRunInput>>[0];
 
 // `start` reads only the name and version. A workflow file cannot import another for its
 // definition: the loader would register that file's workflows twice.
-export const FACTORY_TASK_VERSION = 9;
+export const FACTORY_TASK_VERSION = 10;
 const workflowRef = (name: string) =>
   ({ name, version: name === FACTORY_TASK ? FACTORY_TASK_VERSION : 1 }) as unknown as TaskWorkflow;
 
@@ -294,6 +294,7 @@ const configFields = {
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 })),
   askPlan: Schema.Boolean,
   askMerge: Schema.Boolean,
+  verifyAfterMerge: Schema.Boolean,
   mergeNeedsPerson: Schema.Boolean,
   planModel: Schema.NullOr(ModelChoice),
   workerModel: Schema.NullOr(ModelChoice),
@@ -320,6 +321,7 @@ const StoredConfig = Schema.Struct({
   concurrency: Schema.optionalKey(configFields.concurrency),
   askPlan: Schema.optionalKey(configFields.askPlan),
   askMerge: Schema.optionalKey(configFields.askMerge),
+  verifyAfterMerge: Schema.optionalKey(configFields.verifyAfterMerge),
   mergeNeedsPerson: Schema.optionalKey(configFields.mergeNeedsPerson),
   planModel: Schema.optionalKey(configFields.planModel),
   workerModel: Schema.optionalKey(configFields.workerModel),
@@ -340,6 +342,7 @@ const DEFAULT_CONFIG: PackConfig = {
   concurrency: 2,
   askPlan: true,
   askMerge: true,
+  verifyAfterMerge: false,
   mergeNeedsPerson: false,
   planModel: null,
   workerModel: null,

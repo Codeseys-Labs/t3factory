@@ -88,7 +88,12 @@ import {
   wrongBase,
   wrongRepository,
 } from "./lib/placement.ts";
-import { CheckComparison, compareChecks } from "./lib/checks.ts";
+import {
+  CheckComparison,
+  compareChecks,
+  PostMergeVerification,
+  verifyMergedChecks,
+} from "./lib/checks.ts";
 import { classifyRisk, ratchetRiskTier, type RiskTier } from "./lib/risk.ts";
 
 const { workflow, step, agent, ask, invoke, stop, title, tags, within, pullRequests } = T3;
@@ -162,6 +167,7 @@ const PartResult = Schema.Struct({
   outcome: Schema.Literals(["accepted", "merged"]),
   prUrl: Schema.NullOr(Schema.String),
   stats: PartStats,
+  postMergeVerification: Schema.optionalKey(PostMergeVerification),
 });
 
 const TaskResult = Schema.Struct({ parts: Outcome.fields.parts });
@@ -810,6 +816,7 @@ const factoryTaskPart = workflow(
     const merged = Effect.fnUntraced(function* (
       tier = risk.tier ?? null,
       authorizedHead: string | null = null,
+      checkComparison: typeof CheckComparison.Type | null = null,
     ) {
       if (verifiedWriter !== null) {
         const { expectedHead, target: expectedTarget } = verifiedWriter;
@@ -851,7 +858,60 @@ const factoryTaskPart = workflow(
           return yield* stop(text);
         }
       }
-      return { outcome: "merged", prUrl, stats: { ...stats, tier } } as const;
+      if (!config.verifyAfterMerge)
+        return { outcome: "merged", prUrl, stats: { ...stats, tier } } as const;
+      const verification = yield* verifyMergedChecks(prUrl, checkComparison, config.checksTimeout);
+      const followUp =
+        verification.status === "regression"
+          ? yield* step(
+              "post-merge/follow-up",
+              { returns: Captured },
+              Effect.map(
+                createTask(
+                  {
+                    title: `Investigate post-merge check regression for T-${input.number} part ${input.part + 1}`,
+                    description:
+                      `Refs ${prUrl}\nMerged commit: ${verification.mergeSha}\nPreviously passing checks now failing: ${verification.regressions.join(", ")}`.slice(
+                        0,
+                        8000,
+                      ),
+                    projectId: input.projectId,
+                    parentId: null,
+                    blockedBy: [input.taskId],
+                    lane: "backlog",
+                    assignee: null,
+                    model: input.model,
+                    source: { _tag: "local" },
+                  },
+                  capturedKey(run.id, "post-merge/follow-up"),
+                ),
+                (created) =>
+                  "problem" in created
+                    ? created
+                    : { taskId: created.task.id, number: created.task.number },
+              ),
+            )
+          : null;
+      const postMergeVerification = {
+        ...verification,
+        followUpTaskId: followUp !== null && "taskId" in followUp ? followUp.taskId : null,
+      };
+      yield* step(
+        "post-merge/note",
+        { returns: Schema.Void },
+        addNote(
+          input.taskId,
+          `Post-merge verification for ${prUrl}: ${verification.status} at ${verification.mergeSha ?? "unknown commit"}.${followUp === null ? "" : "taskId" in followUp ? ` Follow-up T-${followUp.number}.` : ` Follow-up not captured: ${followUp.problem}`}`,
+          "factory-task",
+          capturedKey(run.id, "post-merge/note"),
+        ),
+      );
+      return {
+        outcome: "merged",
+        prUrl,
+        stats: { ...stats, tier },
+        postMergeVerification,
+      } as const;
     });
     if (localWriter?.state === "merged") return yield* merged();
     const noteRisk = (reasons: ReadonlyArray<string>) => {
@@ -1382,13 +1442,14 @@ const factoryTaskPart = workflow(
       agentRuled || needsAuthorization || finalTier === "high" || config.mergeNeedsPerson;
     const mustAskMerge = needsPerson || config.askMerge;
     if (mustAskMerge) stats.asks++;
-    const checkComparison = mustAskMerge
-      ? yield* step(
-          "merge-check-comparison",
-          { returns: CheckComparison },
-          compareChecks(pr, prUrl, headSha),
-        )
-      : null;
+    const checkComparison =
+      mustAskMerge || config.verifyAfterMerge
+        ? yield* step(
+            "merge-check-comparison",
+            { returns: CheckComparison },
+            compareChecks(pr, prUrl, headSha),
+          )
+        : null;
     if (
       mustAskMerge &&
       !(yield* mergeApproved(
@@ -1434,7 +1495,7 @@ const factoryTaskPart = workflow(
         });
       }
     }
-    return yield* merged(finalTier, authorizedHead);
+    return yield* merged(finalTier, authorizedHead, checkComparison);
   }),
 );
 

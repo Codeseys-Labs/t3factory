@@ -57,6 +57,7 @@ const BaseResult = Schema.Struct({
   }),
 });
 
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const decodeBase = Schema.decodeUnknownOption(BaseResult);
 const childProcess = (
   NodeChildProcess as typeof NodeChildProcess & { default: typeof NodeChildProcess }
@@ -77,7 +78,8 @@ const githubRead = (query: string, variables: ReadonlyArray<string>) =>
           (error, stdout) => (error ? reject(error) : resolve(stdout)),
         ),
       );
-      return JSON.parse(stdout) as unknown;
+      const decoded = decodeJson(stdout);
+      return Option.isSome(decoded) ? decoded.value : null;
     },
     catch: () => null,
   }).pipe(Effect.orElseSucceed(() => null));
@@ -127,7 +129,7 @@ export const compareChecks = Effect.fnUntraced(function* (
   pr: Parameters<typeof T3.pullRequests.read>[0],
   url: string,
   expectedHead: string | null,
-): Effect.fn.Return<typeof CheckComparison.Type> {
+) {
   const detail = yield* Effect.option(T3.pullRequests.read(pr));
   if (Option.isNone(detail))
     return { candidateHead: null, baseBranch: null, baseSha: null, checks: [] };
@@ -152,4 +154,147 @@ export const compareChecks = Effect.fnUntraced(function* (
       };
     }),
   };
+});
+
+const MergedCommit = Schema.Struct({
+  ...Commit.fields,
+  parents: Schema.Struct({ nodes: Schema.Array(Schema.Struct({ oid: Schema.String })) }),
+});
+const MergeResult = Schema.Struct({
+  data: Schema.Struct({
+    repository: Schema.NullOr(
+      Schema.Struct({
+        pullRequest: Schema.NullOr(
+          Schema.Struct({
+            merged: Schema.Boolean,
+            headRefOid: Schema.String,
+            baseRefName: Schema.String,
+            mergeCommit: Schema.NullOr(MergedCommit),
+          }),
+        ),
+      }),
+    ),
+  }),
+});
+const decodeMerge = Schema.decodeUnknownOption(MergeResult);
+const MergedChecks = Schema.Struct({
+  ...CheckSnapshot.fields,
+  parent: Schema.NullOr(Schema.String),
+});
+
+export const PostMergeVerification = Schema.Struct({
+  status: Schema.Literals(["verified", "failed", "regression", "unknown"]),
+  mergeSha: Schema.NullOr(Schema.String),
+  checks: Schema.Array(Check),
+  regressions: Schema.Array(Schema.String),
+  followUpTaskId: Schema.NullOr(Schema.String),
+});
+
+const readMerged = Effect.fnUntraced(function* (
+  url: string,
+  comparison: typeof CheckComparison.Type,
+) {
+  const address = githubAddress(url);
+  if (
+    address === null ||
+    comparison.candidateHead === null ||
+    !isFullSha(comparison.candidateHead) ||
+    comparison.baseBranch === null
+  )
+    return null;
+  const result = yield* githubRead(
+    `query($owner: String!, $repo: String!, $number: Int!) {
+    repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
+      merged headRefOid baseRefName mergeCommit { ${commitFields} parents(first: 1) { nodes { oid } } }
+    } }
+  }`,
+    address,
+  );
+  const decoded = decodeMerge(result);
+  if (Option.isNone(decoded)) return null;
+  const pr = decoded.value.data.repository?.pullRequest;
+  if (
+    pr?.merged !== true ||
+    pr.headRefOid !== comparison.candidateHead ||
+    pr.baseRefName !== comparison.baseBranch ||
+    pr.mergeCommit === null
+  )
+    return null;
+  const snapshot = observedCommit(pr.mergeCommit);
+  return snapshot === null
+    ? null
+    : { ...snapshot, parent: pr.mergeCommit.parents.nodes[0]?.oid ?? null };
+});
+
+const failing = (status: string) =>
+  [
+    "failure",
+    "error",
+    "cancelled",
+    "timed-out",
+    "action-required",
+    "startup-failure",
+    "stale",
+  ].includes(status);
+const passing = (status: string) => ["success", "neutral", "skipped"].includes(status);
+
+export const verifyMergedChecks = Effect.fnUntraced(function* (
+  url: string,
+  comparison: typeof CheckComparison.Type | null,
+  checksTimeout: string,
+) {
+  let latest: typeof MergedChecks.Type | null = null;
+  let status: typeof PostMergeVerification.Type.status = "unknown";
+  let regressions: string[] = [];
+  if (comparison !== null) {
+    const duration = Duration.fromInput(checksTimeout as Parameters<typeof Duration.fromInput>[0]);
+    const timeout = Option.isSome(duration) ? Duration.toMillis(duration.value) : 0;
+    const budget = Number.isFinite(timeout) ? timeout : 3_600_000;
+    let waited = 0;
+    for (let index = 0; ; index++) {
+      const seen = yield* T3.step(
+        `post-merge/checks/${index}`,
+        { returns: Schema.NullOr(MergedChecks) },
+        readMerged(url, comparison),
+      );
+      if (seen === null || (latest !== null && seen.sha !== latest.sha)) break;
+      latest = seen;
+      // A failure is only a regression against the observed base when it is the merge's first parent.
+      if (comparison.baseSha !== null && comparison.baseSha === seen.parent) {
+        regressions = comparison.checks
+          .filter(
+            (check) =>
+              check.base === "success" &&
+              seen.checks.filter((entry) => entry.name === check.name).length === 1 &&
+              seen.checks.some((entry) => entry.name === check.name && failing(entry.status)),
+          )
+          .map((check) => check.name);
+      }
+      if (regressions.length > 0) {
+        status = "regression";
+        break;
+      }
+      const hasFailure = seen.checks.some((check) => failing(check.status));
+      const settled =
+        comparison.checks.length > 0 &&
+        comparison.checks.every(
+          (check) => seen.checks.filter((entry) => entry.name === check.name).length === 1,
+        ) &&
+        seen.checks.every((check) => passing(check.status) || failing(check.status));
+      if (settled || waited >= budget) {
+        status = hasFailure ? "failed" : settled ? "verified" : "unknown";
+        break;
+      }
+      const delay = Math.min(60_000, budget - waited);
+      yield* T3.sleep(`post-merge/wait/${index}`, delay);
+      waited += delay;
+    }
+  }
+  return {
+    status,
+    mergeSha: latest?.sha ?? null,
+    checks: latest?.checks ?? [],
+    regressions,
+    followUpTaskId: null,
+  } satisfies typeof PostMergeVerification.Type;
 });

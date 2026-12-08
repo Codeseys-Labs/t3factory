@@ -471,10 +471,8 @@ const make = Effect.gen(function* () {
             message: "The task's attempt history could not be verified.",
           });
       }
-      const { issueClosedAt, ...fields } = current;
       const task = yield* validateTask({
-        ...fields,
-        ...(!resolvingClosure && issueClosedAt !== undefined ? { issueClosedAt } : {}),
+        ...current,
         ...input.patch,
         title: input.patch.title?.trim() ?? current.title,
         blockedBy: [...new Set(input.patch.blockedBy ?? current.blockedBy)],
@@ -523,7 +521,9 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
     (effect, input) =>
       input.patch.lane === "done" || input.patch.lane === "dropped"
-        ? withStartLock(effect, input)
+        ? Effect.flatMap(requireTask(input.taskId), (task) =>
+            task.issueClosedAt !== undefined ? withStartLock(effect, input) : effect,
+          )
         : effect,
   );
 

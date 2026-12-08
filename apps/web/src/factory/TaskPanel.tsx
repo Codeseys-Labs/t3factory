@@ -71,7 +71,7 @@ import {
   type TaskDraftSent,
 } from "./taskDraft.logic";
 import { shownActivity, TASK_KIND_LABELS, taskNumber, WorkActivity, WorkBadges } from "./WorkBoard";
-import type { WorkCard } from "./workBoard.logic";
+import { pendingTrackerClosure, type WorkCard } from "./workBoard.logic";
 import { type PartReviewView, selectDirectRelations, selectReviewParts } from "./workDetail.logic";
 import type { WorkSearch } from "./WorkPage";
 
@@ -642,7 +642,7 @@ export function TaskPanel({
                   ))}
                 </SelectPopup>
               </Select>
-              {base.issueClosedAt !== undefined && (
+              {pendingTrackerClosure(base) !== undefined && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm">
                     <T>Tracker issue closed</T>

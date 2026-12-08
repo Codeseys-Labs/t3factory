@@ -9,6 +9,10 @@ import { msg } from "gt-react";
 
 export type WorkColumn = "backlog" | "ready" | "doing" | "review" | "done";
 
+export function pendingTrackerClosure(task: Pick<FactoryTaskSummary, "lane" | "issueClosedAt">) {
+  return task.lane === "done" || task.lane === "dropped" ? undefined : task.issueClosedAt;
+}
+
 export const WORK_COLUMNS: ReadonlyArray<WorkColumn> = [
   "backlog",
   "ready",
@@ -244,7 +248,7 @@ export function deriveWorkCards(input: {
       (run.status === "stopped" || run.status === "cancelled") &&
       task.laneSetAt <= run.endedAt;
     const badges: WorkBadge[] = [];
-    if (task.issueClosedAt !== undefined || (run !== null && askingRuns.has(run.runId)))
+    if (pendingTrackerClosure(task) !== undefined || (run !== null && askingRuns.has(run.runId)))
       badges.push("needs-you");
     if (paused) badges.push("failed");
     if (openBlockers.length > 0) badges.push("blocked");
@@ -355,14 +359,15 @@ export function selectAttentionItems(input: {
 
   const items: AttentionItem[] = [];
   for (const { task } of input.cards) {
-    if (task.issueClosedAt === undefined) continue;
+    const askedAt = pendingTrackerClosure(task);
+    if (askedAt === undefined) continue;
     items.push({
       key: `issue-closed ${task.id}`,
       kind: "issue-closed",
       taskId: task.id,
       taskNumber: task.number,
       taskTitle: task.title,
-      askedAt: task.issueClosedAt,
+      askedAt,
       runId: null,
       detail: task.source._tag === "issue" ? task.source.displayKey : null,
     });

@@ -88,6 +88,7 @@ import {
   wrongBase,
   wrongRepository,
 } from "./lib/placement.ts";
+import { CheckComparison, compareChecks } from "./lib/checks.ts";
 import { classifyRisk, ratchetRiskTier, type RiskTier } from "./lib/risk.ts";
 
 const { workflow, step, agent, ask, invoke, stop, title, tags, within, pullRequests } = T3;
@@ -1381,6 +1382,13 @@ const factoryTaskPart = workflow(
       agentRuled || needsAuthorization || finalTier === "high" || config.mergeNeedsPerson;
     const mustAskMerge = needsPerson || config.askMerge;
     if (mustAskMerge) stats.asks++;
+    const checkComparison = mustAskMerge
+      ? yield* step(
+          "merge-check-comparison",
+          { returns: CheckComparison },
+          compareChecks(pr, prUrl, headSha),
+        )
+      : null;
     if (
       mustAskMerge &&
       !(yield* mergeApproved(
@@ -1399,6 +1407,7 @@ const factoryTaskPart = workflow(
             noOpFixRounds: stats.noOpFixRounds,
             ...latest,
             rulings,
+            checkComparison,
             riskTier: finalTier,
             riskReasons: risk.reasons,
           },

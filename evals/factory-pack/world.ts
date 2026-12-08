@@ -26,6 +26,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import { vi } from "vite-plus/test";
 
 import { runMigrations } from "../../apps/server/src/persistence/Migrations.ts";
 import { RunContext, type WorkflowDefinition } from "../../apps/server/src/workflows/workflow.ts";
@@ -96,6 +97,7 @@ export interface World {
 }
 
 interface Script {
+  readonly githubRead?: (args: readonly string[]) => unknown;
   readonly agent: (turn: AgentTurnInput) => Partial<WorkflowAgents.AgentResult>;
   readonly standing: (
     pullRequest: WorkflowForge.PullRequestAddress,
@@ -234,6 +236,33 @@ const encodeKey = Schema.encodeEffect(JsonKey);
 let loads = 0;
 
 const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
+  const childProcess = (
+    NodeChildProcess as typeof NodeChildProcess & { default: typeof NodeChildProcess }
+  ).default;
+  const exec = childProcess.execFile;
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      vi.spyOn(childProcess, "execFile").mockImplementation(((
+        file: string,
+        args: readonly string[],
+        options: NodeChildProcess.ExecFileOptionsWithStringEncoding,
+        callback: (
+          error: NodeChildProcess.ExecFileException | null,
+          stdout: string,
+          stderr: string,
+        ) => void,
+      ) => {
+        if (file !== "gh") return exec(file, args, options, callback);
+        const output = script.githubRead?.(args) ?? null;
+        callback(null, JSON.stringify(output), "");
+        return {};
+      }) as unknown as typeof NodeChildProcess.execFile),
+    ),
+    (spy) =>
+      Effect.sync(() => {
+        spy.mockRestore();
+      }),
+  );
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-factory-pack-" });

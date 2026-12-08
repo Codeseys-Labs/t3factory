@@ -52,8 +52,9 @@ const script = ({
   reportedHead = HEAD,
   changedFiles = 1,
   fix = false,
+  initialHead = HEAD,
 } = {}) => {
-  let headSha = HEAD;
+  let headSha = initialHead;
   return {
     pullRequests: [pullRequest],
     standing: (address: WorkflowForge.PullRequestAddress): WorkflowForge.PullRequestStanding => {
@@ -298,4 +299,92 @@ it.effect(
         ),
       ),
     ),
+);
+
+it.effect("merge approval carries observed candidate checks and unknown base when unobserved", () =>
+  Effect.promise(() =>
+    withWorld(script(), (world) =>
+      world.server(
+        Effect.fn("factoryPack.riskRouting.checkComparison")(function* (workflows) {
+          const { runId } = yield* start(workflows, 1, { askMerge: true });
+          const child = yield* world.child(workflows, runId, 0);
+          const question = yield* world.question(workflows, child.runId);
+          expect(question.request).toMatchObject({
+            data: {
+              checkComparison: {
+                candidateHead: HEAD,
+                baseBranch: "main",
+                baseSha: null,
+                checks: [{ name: "test", candidate: "success", base: "unknown" }],
+              },
+            },
+          });
+          yield* workflows.answer(child.runId, question.name, { choice: "Merge" });
+          expect(yield* world.ended(workflows, runId, true)).toMatchObject({ status: "completed" });
+        }),
+      ),
+    ),
+  ),
+);
+
+it.effect("merge approval compares matching checks at the observed exact base", () =>
+  Effect.promise(() => {
+    const head = "a".repeat(40);
+    const base = "b".repeat(40);
+    return withWorld(
+      {
+        ...script({ initialHead: head, reportedHead: head }),
+        githubRead: () => ({
+          data: {
+            repository: {
+              pullRequest: {
+                headRefOid: head,
+                baseRefName: "main",
+                baseRef: {
+                  target: {
+                    oid: base,
+                    statusCheckRollup: {
+                      contexts: {
+                        pageInfo: { hasNextPage: false },
+                        nodes: [
+                          {
+                            __typename: "CheckRun",
+                            name: "test",
+                            status: "COMPLETED",
+                            conclusion: "FAILURE",
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      },
+      (world) =>
+        world.server(
+          Effect.fn("factoryPack.riskRouting.observedBase")(function* (workflows) {
+            const { runId } = yield* start(workflows, 1, { askMerge: true });
+            const child = yield* world.child(workflows, runId, 0);
+            const question = yield* world.question(workflows, child.runId);
+            expect(question.request).toMatchObject({
+              data: {
+                checkComparison: {
+                  candidateHead: head,
+                  baseBranch: "main",
+                  baseSha: base,
+                  checks: [{ name: "test", candidate: "success", base: "failure" }],
+                },
+              },
+            });
+            yield* workflows.answer(child.runId, question.name, { choice: "Merge" });
+            expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+              status: "completed",
+            });
+          }),
+        ),
+    );
+  }),
 );

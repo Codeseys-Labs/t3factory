@@ -291,6 +291,33 @@ const ReadOnlyOn = Schema.Struct({
 });
 const WriteOn = ReadOnlyOn;
 
+const roleInstruction = Schema.String.check(Schema.isMaxLength(2000));
+const RoleInstructions = Schema.Struct({
+  plan: Schema.optionalKey(roleInstruction),
+  worker: Schema.optionalKey(roleInstruction),
+  review: Schema.optionalKey(roleInstruction),
+});
+
+export const roleLines = (config: PackConfig, role: keyof typeof RoleInstructions.Type) => {
+  const instruction = config.roleInstructions?.[role];
+  return instruction ? ["", `Project instructions for the ${role} role:`, instruction] : [];
+};
+
+export const roleQuestion = (config: PackConfig) => {
+  const sections = (["plan", "worker", "review"] as const).flatMap((role) => {
+    const text = config.roleInstructions?.[role];
+    return text
+      ? [
+          `**${role} instructions**\n\n${text
+            .split("\n")
+            .map((line) => `    ${line}`)
+            .join("\n")}`,
+        ]
+      : [];
+  });
+  return sections.length ? { body: sections.join("\n\n") } : {};
+};
+
 const configFields = {
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 })),
   askPlan: Schema.Boolean,
@@ -311,12 +338,14 @@ const configFields = {
 export const PackConfig = Schema.Struct({
   v: Schema.Literal(1),
   ...configFields,
+  roleInstructions: Schema.optionalKey(RoleInstructions),
   readOnlyOn: Schema.optionalKey(ReadOnlyOn),
   writeOn: Schema.optionalKey(WriteOn),
 });
 export type PackConfig = typeof PackConfig.Type;
 
 const StoredConfig = Schema.Struct({
+  roleInstructions: Schema.optionalKey(RoleInstructions),
   v: Schema.optionalKey(Schema.Literal(1)),
   concurrency: Schema.optionalKey(configFields.concurrency),
   askPlan: Schema.optionalKey(configFields.askPlan),
@@ -488,7 +517,15 @@ export const readConfig = Effect.fn("factoryPack.readConfig")(function* (project
   const global = yield* readConfigRow(GLOBAL_CONFIG_KEY);
   const project =
     projectId === null ? undefined : yield* readConfigRow(`${PREFIX}config/${projectId}`);
-  const config: PackConfig = { ...DEFAULT_CONFIG, ...global, ...project, v: 1 };
+  const config: PackConfig = {
+    ...DEFAULT_CONFIG,
+    ...global,
+    ...project,
+    v: 1,
+    ...(global?.roleInstructions || project?.roleInstructions
+      ? { roleInstructions: { ...global?.roleInstructions, ...project?.roleInstructions } }
+      : {}),
+  };
   return config;
 });
 

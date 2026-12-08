@@ -32,6 +32,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import { layerConfigWrites } from "./FactoryConfig.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -1135,7 +1136,10 @@ export const layer: Layer.Layer<
 > = Layer.effect(FactoryTasks, make).pipe(Layer.provide(NodeCrypto.layer));
 
 /** Built ahead of the workflow runtime, so the runtime's first read finds this build's pack. */
-export const layerBundledPack = Layer.effectDiscard(FactoryPackInstall.installBundled);
+const layerBundledPack = Layer.effectDiscard(FactoryPackInstall.installBundled);
+
+export const withFactoryRuntime = <A, E, R>(runtime: Layer.Layer<A, E, R>) =>
+  layerConfigWrites.pipe(Layer.provideMerge(runtime), Layer.provide(layerBundledPack));
 
 export const wsHandlers = (service: FactoryTasks["Service"]) => ({
   [FACTORY_WS_METHODS.factoryTasksSubscribe]: (_input: FactoryTasksSubscribeInput) => service.watch,

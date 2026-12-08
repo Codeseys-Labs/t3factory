@@ -18,6 +18,8 @@ import {
   createTask,
   hashFile,
   readConfig,
+  roleLines,
+  roleQuestion,
   resolveTarget,
   taskTags,
   writeArtifact,
@@ -568,13 +570,14 @@ export default workflow(
         "Choose an existing evaluator and its executable and argv (no shell). Its last nonempty stdout line must be JSON with a numeric metric. Seal the data and code on which that measurement depends.",
         "Choose repository-relative paths, edit globs using only * and **, a hypothesis, metric, direction, minimum improvement, and 1–20 iterations.",
         "Use duration strings for both the wall clock (up to 12 hours) and per-command timeout (up to one hour).",
+        ...roleLines(config, "plan"),
       ].join("\n"),
     });
     const approval = yield* ask("approve-protocol", {
       title: `Seal this experiment protocol for T-${input.number}?`,
       kind: "protocol",
       choices: ["Seal", "Drop"],
-      data: protocol,
+      data: { ...protocol, ...roleQuestion(config) },
     });
     if (Option.isNone(approval) || approval.value.choice !== "Seal")
       return yield* stop("protocol not approved");
@@ -586,8 +589,10 @@ export default workflow(
       runtimeMode: "full-access",
       timeout: config.stepTimeout,
       ...(workerModel === null ? {} : { model: workerModel }),
-      brief:
+      brief: [
         "Start this experiment on its own clean worktree. Change nothing: do not run the evaluator or change files, branches, or commits. Return only its absolute root. If the engine created the worktree, leave the baseline repository as-is.",
+        ...roleLines(config, "worker"),
+      ].join("\n"),
     });
     const { taskId, attempt } = input;
     const runId = run.id;
@@ -690,6 +695,7 @@ export default workflow(
             `Never edit the evaluator (${protocol.evaluator.path}) or sealed paths: ${protocol.sealedPaths.join(", ")}.`,
             `Return a short idea describing what you tried. Prior observations (including failed trials):`,
             encodeRows(rows),
+            ...roleLines(config, "worker"),
           ].join("\n"),
         }),
       );

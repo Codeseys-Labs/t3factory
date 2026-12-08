@@ -24,6 +24,8 @@ import {
   projectPullRequest,
   pullRequestHead,
   readConfig,
+  roleLines,
+  roleQuestion,
   readOriginHead,
   readPullRequestBase,
   recordAttemptPullRequest,
@@ -420,6 +422,7 @@ const factoryTaskPart = workflow(
           followUps,
           ...priorPrs,
           ...returnRules(false),
+          ...roleLines(config, "worker"),
         ].join("\n"),
         runtimeMode: "full-access",
         timeout: config.stepTimeout,
@@ -461,6 +464,7 @@ const factoryTaskPart = workflow(
                       : "Do not start over. Look through this folder to see what is already done, then carry on from there: finish the part and check that it works.",
                     followUps,
                     ...returnRules(true),
+                    ...roleLines(config, "worker"),
                   ].join("\n"),
                   timeout: config.stepTimeout,
                   returns,
@@ -484,6 +488,7 @@ const factoryTaskPart = workflow(
               : [`The pull request must target \`${baseTarget(config.baseRef)}\`.`]),
             ...issueLine,
             "Return `prUrl` only once the pull request is open, and include a short summary of the change.",
+            ...roleLines(config, "worker"),
           ].join("\n"),
           timeout: config.stepTimeout,
           returns: Done,
@@ -1015,6 +1020,7 @@ const factoryTaskPart = workflow(
                 ? "For any other failure, return `report` containing only `error`: the last line of output."
                 : SCOPE_ERROR_LINE,
               quotation,
+              ...roleLines(config, "review"),
             ].join("\n"),
             timeout: config.stepTimeout,
             returns: pinnedReader ? PinnedScopeReport : ScopeReport,
@@ -1103,7 +1109,9 @@ const factoryTaskPart = workflow(
               agent(lens === "brief" ? `review/${at}` : `review/${at}/defects`, {
                 ...readOptions,
                 title: `${label} ${lens === "brief" ? "review" : "defects"}: ${input.title}`,
-                brief: [READER_LINE, ...brief, quotation].join("\n"),
+                brief: [READER_LINE, ...brief, quotation, ...roleLines(config, "review")].join(
+                  "\n",
+                ),
                 timeout: config.stepTimeout,
                 returns: ReviewReport,
               }),
@@ -1140,6 +1148,7 @@ const factoryTaskPart = workflow(
                 })),
               ),
               quotation,
+              ...roleLines(config, "review"),
             ].join("\n"),
             ...(model === null ? {} : { model }),
             timeout: config.stepTimeout,
@@ -1219,7 +1228,13 @@ const factoryTaskPart = workflow(
       const afterName = `fix-after/${at}`;
       const after = yield* Effect.gen(function* () {
         if (remoteWriter === null) {
-          yield* held(agent(name, { thread: done.thread, brief, timeout: config.stepTimeout }));
+          yield* held(
+            agent(name, {
+              thread: done.thread,
+              brief: [brief, ...roleLines(config, "worker")].join("\n"),
+              timeout: config.stepTimeout,
+            }),
+          );
           if (localWriter !== null && localFolder !== null) {
             const branch = localWriter.branch;
             const expected = yield* step(
@@ -1243,7 +1258,7 @@ const factoryTaskPart = workflow(
         const fixed = yield* holdWrite(
           agent(name, {
             thread: done.thread,
-            brief: `${brief}\n${FIX_PUSH_LINE}`,
+            brief: [brief, FIX_PUSH_LINE, ...roleLines(config, "worker")].join("\n"),
             timeout: config.stepTimeout,
             returns: Pushed,
           }),
@@ -1474,6 +1489,7 @@ const factoryTask = workflow(
         target.workspace === "worktree" ? PLAN_WORKTREE_LINE : PLAN_FOLDER_LINE,
         "Each agent sees only its part's brief, so make every brief complete: what to change, where, and how to check it.",
         "Return a short summary of the plan and the parts, each with a title and its brief.",
+        ...roleLines(config, "plan"),
       ].join("\n"),
       interactionMode: "plan",
       ...(planModel === null ? {} : { model: planModel }),
@@ -1485,7 +1501,7 @@ const factoryTask = workflow(
         title: `Start T-${input.number} ${input.title} in ${plan.value.parts.length} parts?`,
         kind: "plan",
         choices: ["Start", "Drop"],
-        data: plan.value,
+        data: { ...plan.value, ...roleQuestion(config) },
       });
       if (Option.isNone(answer) || answer.value.choice !== "Start") {
         return yield* stop("plan not approved");

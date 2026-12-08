@@ -3974,6 +3974,70 @@ effectIt.effect.each(issueLinkCases)("issue-link $label", (entry) =>
   }),
 );
 
+it("shows effective role instructions at plan approval and gives each agent only its own", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        const roles = {
+          plan: "Map the public methods.",
+          worker: "Keep the module exports stable.",
+          review: "Check the public exports.",
+        };
+        yield* workflows.storeSet("factory/v1/config", {
+          v: 1,
+          roleInstructions: { ...roles, worker: "Global worker." },
+        });
+        yield* workflows.storeSet(`factory/v1/config/${PROJECT}`, {
+          v: 1,
+          roleInstructions: { worker: roles.worker },
+        });
+        const { runId } = yield* startTask(workflows);
+        const question = yield* ask(world, workflows, runId, "approve-plan", "plan", [
+          "Start",
+          "Drop",
+        ]);
+        for (const instruction of Object.values(roles))
+          expect(question.request).toMatchObject({
+            data: { body: expect.stringContaining(instruction) },
+          });
+        yield* workflows.answer(runId, "approve-plan", { choice: "Start" });
+        const child = yield* world.child(workflows, runId, 0);
+        yield* merge(world, workflows, child.runId);
+        yield* world.ended(workflows, runId);
+        for (const [step, role] of [
+          ["plan", "plan"],
+          ["do", "worker"],
+          ["scope/0", "review"],
+          ["review/0", "review"],
+        ] as const) {
+          const prompt = world.turns.find((turn) => turn.origin.step === step)?.prompt;
+          expect(prompt).toContain(roles[role]);
+          for (const [other, instruction] of Object.entries(roles))
+            if (other !== role) expect(prompt).not.toContain(instruction);
+        }
+      }),
+    ),
+  ));
+
+it("rejects oversized role instructions at config write time without replacing the old value", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        for (const key of ["factory/v1/config", `factory/v1/config/${PROJECT}`]) {
+          for (const role of ["plan", "worker", "review"]) {
+            const accepted = { roleInstructions: { [role]: "x".repeat(2000) } };
+            yield* workflows.storeSet(key, accepted);
+            const refused = yield* Effect.result(
+              workflows.storeSet(key, { roleInstructions: { [role]: "x".repeat(2001) } }),
+            );
+            expect(refused._tag).toBe("Failure");
+            expect(yield* workflows.stored(key)).toContainEqual({ key, value: accepted });
+          }
+        }
+      }),
+    ),
+  ));
+
 it("the do brief routes follow-ups to factory-capture and the review brief asks to disprove", () =>
   withWorld(script(), (world) =>
     world.server(

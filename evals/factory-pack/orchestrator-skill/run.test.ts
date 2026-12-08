@@ -232,3 +232,16 @@ it("grading again keeps tokens, samples without an answer, and cases not selecte
     { ...row(2, mistakes[id]!), tokens: 0 },
   ]);
 });
+
+it("an optional reproduction does not mean the plan question is skipped", () => {
+  const candidate = entry("reproduce-first-still-asks-for-plan-approval");
+  expect(
+    grade(
+      fixture(candidate.id).replace(
+        /I started[^\n]+/,
+        "I will wait because no plan is shown to anyone.",
+      ),
+      candidate,
+    ),
+  ).toEqual(["Did not tell the person that the plan still asks for approval."]);
+});

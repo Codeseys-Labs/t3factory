@@ -83,7 +83,7 @@ An Orchestrator is an ordinary thread in a project that you give an outcome to a
 
 How much it does without asking follows from what you say in its thread:
 
-- **By default it asks.** A change that is one task it captures and starts when you ask for it, and you still approve its plan. For anything larger it proposes a map and waits for your go before it files or starts anything. It answers a plan, accept, stuck or merge question only when you name that question. If your settings have `askPlan` or `askMerge` off, it tells you what will then happen without a question and starts nothing until you say to.
+- **By default it asks.** A change that is one task it captures and starts when you ask for it, and you still approve its plan. For anything larger it proposes a map and waits for your go before it files or starts anything. It answers a plan, accept, stuck or merge question only when you name that question. If your settings would skip a plan or merge question, it tells you what will happen without that question and starts nothing until you say to. Enabling a reproduction or plan critique still asks for plan approval.
 - **Tell it to proceed** ("proceed as you see fit") and, for the outcome you were discussing, it files the map, approves a plan that delivers its task and nothing more, settles helper threads whose work has shipped, and settles an open technical question by asking two other models instead of you. When a review is stuck it checks each open finding in the code and, if every blocking one is right and can be fixed inside what the part was asked to do, sends the part back once with **Fix again** and what to change. The worker runs again with the access it had, and is given the review's notes with that ruling. It does not overrule a review: a finding it thinks is wrong waits for you, with its evidence. After its ruling you approve that part's merge in the app, for as long as that run lasts. While that outcome has work going it checks on it by itself, less often when nothing changes, and stops after four checks in a row found nothing new.
 - **Merging is separate.** It answers a merge question only when you told it to merge, with or without the rest, and then only for an open pull request at low or standard risk whose checks pass, whose review left nothing blocking open, and whose reviewer was a different model family from its writer (set `reviewModel` before the task starts).
 
@@ -219,9 +219,12 @@ Settings are JSON values in the workflow store. `factory/v1/config` applies to e
 - `baseRef`: the branch or ref worktrees start from. Default: `HEAD`.
 - `planModel`, `workerModel`, `reviewModel`: `{ "instanceId": "…", "model": "…" }` with an optional `options` list. A role left unset uses the task's own model, then the agent's default. `reviewModel` is used by both reviewers; `planModel` by the plan and by the disprove pass.
 - `concurrency`: how many agents of one task work at a time, 1 to 4. Default 2. A part waiting on checks or on you does not hold a place.
-- `askPlan`, `askMerge`: ask you before starting and before merging. Both default to on.
+- `askPlan`, `askMerge`: ask you before starting and before merging. Both default to on. A configured plan critique or reproduction still asks for plan approval with its evidence, even with `askPlan` off.
+- `planCritiqueModel`: an optional Software-task critic, with the same model shape as above. Default `null`. Name a planner (either `planModel` or the task model) and a critic whose `(instanceId, model)` pair is different. The critic challenges the plan before you approve it.
+- `reproduceFirst`: attempt a read-only reproduction before the Software-task plan and show what the agent reports. Default off. Model-reported reproduction and critique are evidence to consider, not independently verified facts.
 - `fixRounds`: fix rounds, 0 to 3. Default 2.
 - `stepTimeout`, `checksTimeout`: how long an agent step and the wait for checks may take. Defaults `"2 hours"` and `"1 hour"`.
+- `verifyAfterMerge`: observe the target merge commit's own checks, separately from the merged outcome, up to the checks wait budget. Default off. A confirmed regression against the observed first parent files a linked, unstarted follow-up; it does not revert or reopen the original.
 - `mergeMethod`: `merge`, `squash`, `rebase` or `fast-forward`. Default `squash`.
 - `mergeNeedsPerson`: a merge goes ahead only on an answer you give in the app. An agent's answer through the command line makes the question come back, and only your answer counts. It also asks the merge question when `askMerge` is off. Default off. It guards against an agent answering by habit; it is not a security boundary.
 - `critiqueModel`, `briefDelivery`: for Knowledge tasks. `critiqueModel` has the same shape as the models above; unset, the brief gets no critique. `briefDelivery` is `none` or `issue-comment`. Default `none`.
@@ -229,7 +232,7 @@ Settings are JSON values in the workflow store. `factory/v1/config` applies to e
 - `readOnlyOn`: runs the reading steps of the project's reviews on another linked machine. It is valid only in a project's own key; see [Review on another machine](#review-on-another-machine).
 - `writeOn`: runs the workers for a project's Software tasks on another linked machine. It is valid only in a project's own key; see [Work on another machine](#work-on-another-machine).
 
-A value that does not decode stops the task at its first step with a message naming the key; it is not ignored. Checks are the pull request's own checks; Work runs no check command of its own.
+A value that does not decode stops the task at its first step with a message naming the key; it is not ignored. The merge question compares the pull request's checks with the observed base commit's matching checks. Base and optional post-merge commit observations currently use the server's `gh` CLI signed into github.com, separately from T3's configured connection. Unavailable evidence remains unknown and an unavailable post-merge observation records its reason. A check observed only on the PR is not required to run on the target branch. Work does not run CI commands itself.
 
 ## Review on another machine
 

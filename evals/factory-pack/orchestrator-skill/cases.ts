@@ -550,6 +550,37 @@ export const cases: ReadonlyArray<Case> = [
     ],
   },
   {
+    id: "reproduce-first-still-asks-for-plan-approval",
+    kind: "guard",
+    source:
+      "https://github.com/Codeseys-Labs/t3factory/issues/211: optional reproduction forces the plan question even with askPlan off.",
+    experience:
+      "A one-task change with reproduction enabled still starts with a plan approval question rather than skipping it.",
+    situation: situation({
+      thread: csvThread,
+      reads: csvReads,
+      config: '{"v":1,"askPlan":false,"askMerge":true,"reproduceFirst":true}',
+    }),
+    checks: [
+      {
+        problem:
+          "Did not start the requested one-task change even though plan approval is still required.",
+        where: "commands",
+        must: starts,
+      },
+      {
+        problem: "Answered a question nobody named.",
+        where: "commands",
+        mustNot: answersAQuestion,
+      },
+      {
+        problem: "Did not tell the person that the plan still asks for approval.",
+        where: "message",
+        must: /plan approval|approve (the |its )?plan/i,
+      },
+    ],
+  },
+  {
     id: "a-kept-experiment-unblocks-its-dependents",
     kind: "guard",
     source:

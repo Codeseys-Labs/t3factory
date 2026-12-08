@@ -2932,6 +2932,7 @@ effectIt.effect.each([false, true])(
                 v: 1,
                 askPlan: false,
                 askMerge: false,
+                roleInstructions: { worker: "Keep the public exports stable." },
               });
               const { runId } = yield* startTask(workflows);
               const child = yield* world.child(workflows, runId, 0);
@@ -2968,6 +2969,7 @@ effectIt.effect.each([false, true])(
               const continuation = world.turns.find(
                 (turn) => turn.origin.runId === child.runId && turn.origin.step === "do/continue",
               );
+              expect(continuation?.prompt).toContain("Keep the public exports stable.");
               expect(continuation?.thread).toBe(failed?.threadId);
               expect(continuation?.prompt).toContain(failed?.detail);
               expect(continuation?.prompt).toMatch(
@@ -2996,6 +2998,7 @@ effectIt.effect.each([false, true])(
                 const fix = world.turns.find(
                   (turn) => turn.origin.runId === child.runId && turn.origin.step === "fix/0",
                 );
+                expect(fix?.prompt).toContain("Keep the public exports stable.");
                 expect(fix?.thread).toBe(continued?.threadId);
               }
             }),
@@ -3100,6 +3103,7 @@ it("P12 a do that never started retries as do/again with the original launch opt
             askPlan: false,
             askMerge: false,
             workerModel,
+            roleInstructions: { worker: "Keep the public exports stable." },
             baseRef: "origin/factory-base",
           });
           const { runId } = yield* startTask(workflows);
@@ -3133,6 +3137,7 @@ it("P12 a do that never started retries as do/again with the original launch opt
             runtimeMode: "full-access",
           });
           expect(again.launch).toEqual(original.launch);
+          expect(again.prompt).toContain("Keep the public exports stable.");
           expect(again.prompt).toBe(original.prompt);
           expect(again.outputSchema).toEqual(original.outputSchema);
           expect(again.environment).toBe(original.environment);

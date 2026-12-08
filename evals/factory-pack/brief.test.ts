@@ -439,7 +439,10 @@ effectIt.effect(
     withBrief(
       { critiques: ["revise", "pass"] },
       Effect.fn("factoryPack.test.briefCritique")(function* (brief, world, workflows) {
-        const { runId } = yield* begin(workflows, brief, { config: { critiqueModel: CRITIC } });
+        const roles = { worker: "Cite the primary source.", review: "Verify each citation." };
+        const { runId } = yield* begin(workflows, brief, {
+          config: { critiqueModel: CRITIC, roleInstructions: roles },
+        });
         const question = yield* askAccept(world, workflows, runId);
         expect(world.turns.map((turn) => turn.origin.step)).toEqual([
           "draft",
@@ -448,7 +451,13 @@ effectIt.effect(
           "critique/1",
         ]);
         const [draft, first, revise, second] = world.turns;
+        for (const writer of [draft, revise]) {
+          expect(writer?.prompt).toContain(roles.worker);
+          expect(writer?.prompt).not.toContain(roles.review);
+        }
         for (const critique of [first, second]) {
+          expect(critique?.prompt).toContain(roles.review);
+          expect(critique?.prompt).not.toContain(roles.worker);
           expect(critique?.model).toEqual(CRITIC);
           expect(critique?.thread).toBeUndefined();
           expect(critique?.launch?.interactionMode).toBe("plan");

@@ -331,6 +331,11 @@ effectIt.effect.each([
       return withWorld(experiment(repo, commits), (world) =>
         world.server(
           Effect.fn("factoryExperiment.test.loop")(function* (workflows) {
+            const roles = {
+              plan: "Name the independent variable.",
+              worker: "Record the measured score.",
+            };
+            yield* workflows.storeSet("factory/v1/config", { v: 1, roleInstructions: roles });
             yield* seedTarget(workflows, PROJECT, {
               projectId: PROJECT,
               workspace: "worktree",
@@ -359,6 +364,12 @@ effectIt.effect.each([
               "candidate/3",
             ]);
             const [protocolTurn, baselineTurn, ...candidateTurns] = world.turns;
+            expect(protocolTurn?.prompt).toContain(roles.plan);
+            expect(protocolTurn?.prompt).not.toContain(roles.worker);
+            for (const turn of [baselineTurn, ...candidateTurns]) {
+              expect(turn?.prompt).toContain(roles.worker);
+              expect(turn?.prompt).not.toContain(roles.plan);
+            }
             expect(protocolTurn?.launch?.interactionMode).toBe("plan");
             expect(baselineTurn?.project).toBe(PROJECT);
             expect(baselineTurn?.launch?.workspace?.type).toBe("worktree");

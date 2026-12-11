@@ -122,6 +122,7 @@ interface Script {
   readonly failFinishAfterCommit?: boolean;
   readonly failStartAfterCommit?: boolean;
   readonly failIssueCapture?: { readonly projectId: string; readonly issueKey: string };
+  readonly seedDatabase?: Effect.Effect<void, never, SqlClient.SqlClient>;
 }
 
 const decodePullRequestDetail = Schema.decodeSync(PullRequestDetail);
@@ -287,6 +288,9 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
     Layer.orDie,
   );
   yield* runMigrations().pipe(Effect.provide(database));
+  if (script.seedDatabase !== undefined) {
+    yield* script.seedDatabase.pipe(Effect.provide(database));
+  }
 
   const definitions: Array<WorkflowDefinition> = [];
   const turns: Array<AgentTurnInput> = [];

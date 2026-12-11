@@ -491,6 +491,30 @@ export const listAttempts = (taskId: string) =>
     rows.map((row) => row.value),
   );
 
+export const observeLatestAttempt = Effect.fn("factoryPack.observeLatestAttempt")(function* (
+  taskId: string,
+) {
+  const decode = Schema.decodeUnknownOption(FactoryAttempt);
+  const unreadable = { outcome: "unreadable" } as const;
+  const rows = yield* store
+    .entries(attemptPrefix(taskId), Schema.Json)
+    .pipe(Effect.catchTag("StoreValueError", () => Effect.succeed(null)));
+  if (rows === null) return unreadable;
+  let latest: FactoryAttempt | undefined;
+  for (const row of rows) {
+    const decoded = decode(row.value);
+    if (Option.isNone(decoded)) return unreadable;
+    const attempt = decoded.value;
+    if (attempt.taskId !== taskId || row.key !== attemptKey(taskId, attempt.n)) {
+      return unreadable;
+    }
+    if (latest === undefined || attempt.n > latest.n) latest = attempt;
+  }
+  return latest === undefined
+    ? ({ outcome: "none" } as const)
+    : ({ outcome: "found", attempt: latest } as const);
+});
+
 const decodeStoredConfig = Schema.decodeUnknownEffect(StoredConfig);
 const GLOBAL_CONFIG_KEY = `${PREFIX}config`;
 const GLOBAL_ROW_REFUSED =

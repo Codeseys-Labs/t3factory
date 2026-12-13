@@ -19,6 +19,17 @@ describe("Factory's scoped operations", () => {
     ])
       expect(scopedStoreKey("p", key, true)).toBe(false);
   });
+  it("reads the task list or one task, and nothing else by prefix", () => {
+    for (const key of ["factory/v1/task/", "factory/v1/task/x", "factory/v1/config"])
+      expect(scopedStoreKey("p", key, false)).toBe(true);
+    for (const key of [
+      "factory/v1/task",
+      "factory/v1/",
+      "factory/v1/config/q",
+      "factory/v1/receipt/x",
+    ])
+      expect(scopedStoreKey("p", key, false)).toBe(false);
+  });
   it("keeps every agent off person gates and emergency merges", () => {
     const request = {
       data: { riskTier: "low", rulings: [], findings: [], requiresPerson: false },

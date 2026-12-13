@@ -164,16 +164,24 @@ it.effect(
           Effect.sync(() => {
             calls.push(args);
           }),
-        stored: () =>
-          Effect.succeed([
-            { key: "factory/v1/task/a", value: { projectId: "project" } },
-            { key: "factory/v1/task/b", value: { projectId: "foreign" } },
-          ]),
+        stored: (prefix) =>
+          Effect.succeed(
+            [
+              { key: "factory/v1/task/a", value: { projectId: "project" } },
+              { key: "factory/v1/task/b", value: { projectId: "foreign" } },
+            ].filter((row) => row.key.startsWith(prefix)),
+          ),
       });
       yield* Effect.gen(function* () {
         expect(yield* workflow({ action: "questions" })).toEqual({ questions: [question("mine")] });
         expect(yield* workflow({ action: "store", key: "factory/v1/task/" })).toEqual({
           entries: [{ key: "factory/v1/task/a", value: { projectId: "project" } }],
+        });
+        expect(yield* workflow({ action: "store", key: "factory/v1/task/a" })).toEqual({
+          entries: [{ key: "factory/v1/task/a", value: { projectId: "project" } }],
+        });
+        expect(yield* workflow({ action: "store", key: "factory/v1/task/b" })).toEqual({
+          entries: [],
         });
         for (const id of ["other", "arbitrary"])
           expect((yield* Effect.result(workflow({ action: "resume", runId: id })))._tag).toBe(

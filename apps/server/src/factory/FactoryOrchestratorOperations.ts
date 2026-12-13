@@ -41,10 +41,11 @@ const caller = Effect.gen(function* () {
 });
 const obj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
+const TASK_KEYS = "factory/v1/task/";
 export const scopedStoreKey = (project: string, key: string, write: boolean) =>
   key === "factory/v1/config/" + project ||
   key === "factory/v1/intake/" + project ||
-  (!write && (key === "factory/v1/config" || key === "factory/v1/task/"));
+  (!write && (key === "factory/v1/config" || key.startsWith(TASK_KEYS)));
 const strings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((part) => typeof part === "string");
 
@@ -172,7 +173,7 @@ export const workflow = Effect.fn("FactoryOrchestrator.workflow")(function* (
     }
     return {
       entries: (yield* wf.stored(key)).filter((row) =>
-        key === "factory/v1/task/"
+        key.startsWith(TASK_KEYS)
           ? obj(row.value) && row.value.projectId === project
           : row.key === key,
       ),

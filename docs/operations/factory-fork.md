@@ -184,7 +184,7 @@ For `port-in-use`, identify the program listening on the recorded port on that m
 `.github/workflows/factory.yml` runs on pull requests and pushes to `factory`, and by hand. Upstream's workflows are disabled in the fork. It checks, in order:
 
 - the lockfile equals the merge base with `origin/main`;
-- `node scripts/factory-seams.ts --base origin/main` (at most twelve seam files, each within its `maxAdded` line cap, and all of them together within `maxAddedTotal`);
+- `node scripts/factory-seams.ts --base origin/main` (at most fifteen seam files, each within its `maxAdded` line cap, and all of them together within `maxAddedTotal`);
 - `node scripts/factory-desktop.ts check`, the desktop overlay against the tree ([drift](#when-check-reports-drift));
 - typecheck of contracts, server, client-runtime, web, mobile, scripts and evals;
 - the server's `factory` tests, all `scripts/factory-*.test.ts` tests, and `evals/factory-pack`, which tests every pack workflow: `run`, `sync`, `brief`, `experiment`, `risk`, `self-repair`, `ledger`, `metrics`, `intake`, `signals`, `placement`, `remote-writer` and `reader`;

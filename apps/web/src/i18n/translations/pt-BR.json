@@ -13094,6 +13094,7 @@
   "33544dea21c9d7c9": "O head mudou",
   "339dae6f825c6866": "Tornar esta thread o orquestrador do projeto",
   "34fabd5b00324ca9": "Tipo",
+  "3a761e2a32fd4a6a": "Desvincular o Orquestrador",
   "3acc2e4803ca995a": "Título",
   "3ace5eff11c0f9f9": "Na máquina selecionada, identifique o processo que está escutando nesta porta antes de encerrar qualquer processo. Quando a porta estiver livre, escolha Iniciar.",
   "3bd8b55944df1bf4": "Abrir T-{number}",
@@ -13493,6 +13494,7 @@
   "cf75789d434680ab": "Não foi possível carregar o plano. Abra a execução para vê-lo.",
   "d35730dea8ec42d4": "Título",
   "d3d1343241c287e7": "Próximo item que precisa de mim",
+  "d52d0606e9daa098": "Escolha primeiro um modelo para este projeto.",
   "d7839dbea6b6cb69": [
     "Instalado: CLIProxyAPI",
     " ",
@@ -13573,6 +13575,7 @@
     "."
   ],
   "e0639f900bf775e6": "Mostrar achados da parte {n}",
+  "e2555840cd6b2d65": "Orquestrador",
   "e273272382783e2c": "Aceito",
   "e2da3a03a94ff953": "Issue fechada no rastreador",
   "e349d13d69961e52": "o endereço contém um nome de usuário ou senha",

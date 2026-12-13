@@ -1,10 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off - The checkout's own path is an expected value.
-import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  applyFactoryTasksUpdate,
   CommandId,
   type FactoryArtifact,
   type FactoryAttempt,
@@ -15,9 +12,10 @@ import {
   type FactoryTaskCreateInput,
   type FactoryTaskError,
   type FactoryTaskPatch,
-  FactoryTasksUpdate,
+  type FactoryTasksUpdate,
   ProjectId,
   ProviderInstanceId,
+  ProviderDriverKind,
   ThreadId,
   type WorkflowRun,
 } from "@t3tools/contracts";
@@ -32,7 +30,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -41,6 +38,11 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ServerConfig from "../config.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import * as OrchestratorPolicy from "./FactoryOrchestratorPolicy.ts";
+import { ProviderSessionManagerV2 } from "../orchestration-v2/ProviderSessionManager.ts";
+import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
+import * as ProviderRegistry from "../provider/ProviderInstanceRegistry.ts";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -56,16 +58,10 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { KeyValues, layerKeyValues } from "../workflows/stepServices.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import * as FactoryPackInstall from "./FactoryPackInstall.ts";
 import * as FactoryTasks from "./FactoryTasks.ts";
 
 const EPOCH = "1970-01-01T00:00:00.000Z";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const CHECKOUT_SKILL = NodePath.resolve(
-  import.meta.dirname,
-  "../../../../factory/skills/t3factory-orchestrator/SKILL.md",
-);
-const decodeUpdate = Schema.decodeUnknownEffect(FactoryTasksUpdate);
 const ISSUE = {
   _tag: "issue",
   url: "https://github.com/acme/app/issues/7",
@@ -305,6 +301,7 @@ const withFactory = <A, E>(
     E,
     FactoryTasks.FactoryTasks | KeyValues | SqlClient.SqlClient | Scope.Scope
   >,
+  sessions = Layer.mock(ProviderSessionManagerV2)({}),
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -315,6 +312,7 @@ const withFactory = <A, E>(
     return yield* Effect.provide(
       Effect.scoped(use(workflows)),
       Layer.merge(FactoryTasks.layer, layerKeyValues).pipe(
+        Layer.provide(sessions),
         Layer.provide(Layer.succeed(Workflows.Workflows, workflows.service)),
         Layer.provideMerge(Layer.effectDiscard(runMigrations())),
         Layer.provideMerge(database),
@@ -1490,13 +1488,183 @@ describe("R4 get", () => {
   );
 });
 
+const seedBindingThread = Effect.fn("test.seedBindingThread")(function* (
+  project: string,
+  thread: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`INSERT INTO orchestration_v2_projection_threads
+    (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json)
+    VALUES (${thread}, ${project}, 'title', 'claudeAgent', 'auto', 'default', 'now', 'now', '{}')`;
+});
+
 describe("R5 setOrchestrator", () => {
+  it.effect.each(["running", "queued", "background", "foreign"])(
+    "refuses a bind with %s in the projection",
+    (state) =>
+      withFactory(() =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const projectId = ProjectId.make("project");
+          const threadId = ThreadId.make("candidate");
+          yield* seedBindingThread(state === "foreign" ? "other" : projectId, threadId);
+          if (state === "background")
+            yield* sql`INSERT INTO orchestration_v2_projection_provider_threads
+          (provider_thread_id,thread_id,provider,status,updated_at,payload_json)
+          VALUES ('former',${threadId},'claudeAgent','idle','now','{"pendingBackgroundTasks":[{"taskId":"wake","kind":"command"}]}')`;
+          if (state === "queued" || state === "running")
+            yield* sql`INSERT INTO orchestration_v2_projection_runs
+          (run_id,thread_id,ordinal,provider,status,requested_at,payload_json)
+          VALUES ('run',${threadId},1,'claudeAgent',${state},'now','{}')`;
+          const result = yield* Effect.result(
+            (yield* FactoryTasks.FactoryTasks).setOrchestrator({ projectId, threadId }),
+          );
+          assert.strictEqual(result._tag, "Failure");
+          if (result._tag === "Failure")
+            assert.match(
+              result.failure.message,
+              state === "foreign" ? /project/ : /stop the thread/i,
+            );
+          assert.isUndefined(yield* record("factory/v1/orchestrator/project"));
+        }),
+      ),
+  );
+  it.effect.each([
+    { outcome: "released", released: true, stillLive: false },
+    { outcome: "busy", released: false, stillLive: true },
+    { outcome: "expired on its idle timer", released: false, stillLive: false },
+  ])("binding after the provider session is $outcome", ({ released, stillLive }) => {
+    let live = true;
+    return withFactory(
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const projectId = ProjectId.make("project");
+          const threadId = ThreadId.make("idle");
+          yield* seedBindingThread(projectId, threadId);
+          yield* sql`INSERT INTO orchestration_v2_projection_provider_sessions
+        (provider_session_id,thread_id,driver,provider,status,updated_at,payload_json)
+        VALUES ('session',${threadId},'claudeAgent','claudeAgent','ready','now','{}')`;
+          const result = yield* Effect.result(
+            (yield* FactoryTasks.FactoryTasks).setOrchestrator({ projectId, threadId }),
+          );
+          assert.strictEqual(result._tag, stillLive ? "Failure" : "Success");
+          assert.strictEqual(live, stillLive);
+          assert.deepStrictEqual(
+            yield* record("factory/v1/orchestrator/project"),
+            stillLive ? undefined : { v: 1, threadId },
+          );
+        }),
+      Layer.mock(ProviderSessionManagerV2)({
+        isLive: () => Effect.succeed(live),
+        releaseUnlessBusy: (request) =>
+          Effect.sync(() => {
+            assert.deepStrictEqual(request.ownProviderThreadIds, []);
+            live = stillLive;
+            return released;
+          }),
+      }),
+    );
+  });
+  it.effect("a stale Work page cannot replace or unbind a newer Orchestrator", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const projectId = ProjectId.make("project");
+        const threadId = ThreadId.make("winner");
+        yield* seedBindingThread(projectId, threadId);
+        yield* tasks.setOrchestrator({ projectId, threadId, expectedThreadId: null });
+        for (const expectedThreadId of [null, ThreadId.make("old")]) {
+          const result = yield* Effect.result(
+            tasks.setOrchestrator({ projectId, threadId: null, expectedThreadId }),
+          );
+          assert.strictEqual(result._tag, "Failure");
+        }
+        assert.deepStrictEqual(yield* record("factory/v1/orchestrator/project"), {
+          v: 1,
+          threadId,
+        });
+      }),
+    ),
+  );
+  it.effect.each([true, false])(
+    "resolves Work and palette bindings at each turn including resume (create %s)",
+    (create) =>
+      withFactory(() =>
+        Effect.gen(function* () {
+          const tasks = yield* FactoryTasks.FactoryTasks;
+          const projectId = ProjectId.make("project");
+          const threadId = ThreadId.make("thread");
+          yield* seedBindingThread(projectId, threadId);
+          const normal = {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: "/repo",
+          } as const;
+          const policy = OrchestratorPolicy.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                Layer.succeed(RuntimePolicy.RuntimePolicyV2, {
+                  resolve: () => Effect.succeed(normal),
+                }),
+                Layer.mock(ProviderRegistry.ProviderInstanceRegistry)({
+                  getInstance: (id) =>
+                    Effect.succeed({
+                      driverKind: ProviderDriverKind.make(
+                        id === "known" ? "claudeAgent" : "future-driver",
+                      ),
+                    } as NonNullable<
+                      Effect.Success<
+                        ReturnType<
+                          ProviderRegistry.ProviderInstanceRegistry["Service"]["getInstance"]
+                        >
+                      >
+                    >),
+                }),
+              ),
+            ),
+          );
+          yield* Effect.gen(function* () {
+            const service = yield* RuntimePolicy.RuntimePolicyV2;
+            const turn = service.resolve({
+              thread: { id: threadId, projectId } as OrchestrationV2AppThread,
+              modelSelection: { instanceId: ProviderInstanceId.make("unavailable"), model: "test" },
+            });
+            assert.strictEqual(yield* turn, normal);
+            yield* tasks.setOrchestrator({
+              projectId,
+              threadId,
+              ...(create ? { expectedThreadId: null } : {}),
+            });
+            for (let i = 0; i < 2; i++) {
+              const resolved = yield* turn;
+              assert.strictEqual(resolved.approvalPolicy, "never");
+              assert.include(OrchestratorPolicy.refusal(resolved)?.message ?? "", "unbind");
+            }
+            const known = (project: ProjectId) =>
+              service.resolve({
+                thread: { id: threadId, projectId: project } as OrchestrationV2AppThread,
+                modelSelection: { instanceId: ProviderInstanceId.make("known"), model: "test" },
+              });
+            assert.isUndefined(OrchestratorPolicy.refusal(yield* known(projectId)));
+            assert.include(
+              OrchestratorPolicy.refusal(yield* known(ProjectId.make("foreign")))?.message ?? "",
+              "unbind",
+            );
+            yield* tasks.setOrchestrator({ projectId, threadId: null, expectedThreadId: threadId });
+            assert.strictEqual(yield* turn, normal);
+          }).pipe(Effect.provide(policy));
+        }),
+      ),
+  );
   // R5: a threadId writes the record, another replaces it, null deletes it, for any project.
-  it.effect("an orchestrator is set, replaced and cleared for a project nobody knows", () =>
+  it.effect("an orchestrator is set, replaced and cleared among threads of one project", () =>
     withFactory(() =>
       Effect.gen(function* () {
         const tasks = yield* FactoryTasks.FactoryTasks;
         const projectId = ProjectId.make("project-nobody-knows");
+        yield* seedBindingThread(projectId, "thread-1");
+        yield* seedBindingThread(projectId, "thread-2");
         const key = "factory/v1/orchestrator/project-nobody-knows";
         yield* tasks.setOrchestrator({ projectId, threadId: ThreadId.make("thread-1") });
         assert.deepStrictEqual(yield* record(key), { v: 1, threadId: "thread-1" });
@@ -1520,6 +1688,7 @@ describe("R6 watch", () => {
         const keyValues = yield* KeyValues;
         const projectId = ProjectId.make("project-1");
         const threadId = ThreadId.make("thread-1");
+        yield* seedBindingThread(projectId, threadId);
         const created = yield* tasks.create({ projectId, title: "Started", description: "Body" });
         const attempt = yield* tasks.start({ taskId: created.id }, "tester");
         const { task: started } = yield* tasks.get(created.id);
@@ -1571,7 +1740,6 @@ describe("R6 watch", () => {
           orchestrators: [{ projectId, threadId }],
           damaged: 2,
           truncated: false,
-          orchestratorSkillPath: CHECKOUT_SKILL,
         });
       }),
     ),
@@ -1610,6 +1778,7 @@ describe("R6 watch", () => {
         const tasks = yield* FactoryTasks.FactoryTasks;
         const projectId = ProjectId.make("project-1");
         const threadId = ThreadId.make("thread-1");
+        yield* seedBindingThread(projectId, threadId);
         const first = yield* tasks.create({ projectId: null, title: "First" });
         const updates = yield* tasks.watch.pipe(Stream.toQueue({ capacity: "unbounded" }));
         assert.deepStrictEqual(yield* snapshot(updates), {
@@ -1617,7 +1786,6 @@ describe("R6 watch", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
-          orchestratorSkillPath: CHECKOUT_SKILL,
         });
 
         const second = yield* tasks.create({ projectId: null, title: "Second" });
@@ -1702,7 +1870,6 @@ describe("R7 liveness", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
-          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         yield* snapshot(other);
         yield* TestClock.adjust(FactoryTasks.FACTORY_POLL_INTERVAL);
@@ -1779,7 +1946,6 @@ describe("R7 liveness", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
-          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         const second = outsideTask(uuid(2), 2, { title: "Seen by both" });
         yield* put(taskKey(second.id), second);
@@ -1820,7 +1986,6 @@ describe("R8 isolation", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
-          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         const task = yield* tasks.create({ projectId: null, title: "Ours" });
         assert.strictEqual(task.number, 1);
@@ -1833,6 +1998,7 @@ describe("R8 isolation", () => {
         yield* tasks.start({ taskId: task.id }, "tester");
         yield* tasks.get(task.id);
         const projectId = ProjectId.make("project-1");
+        yield* seedBindingThread(projectId, "thread-1");
         yield* tasks.setOrchestrator({ projectId, threadId: ThreadId.make("thread-1") });
         yield* tasks.setOrchestrator({ projectId, threadId: null });
         yield* TestClock.adjust(FactoryTasks.FACTORY_POLL_INTERVAL);
@@ -2237,7 +2403,6 @@ describe("L8 review evidence", () => {
           orchestrators: [],
           damaged: 0,
           truncated: false,
-          orchestratorSkillPath: CHECKOUT_SKILL,
         });
         yield* TestClock.adjust(FactoryTasks.FACTORY_POLL_INTERVAL);
         yield* put(`factory/v1/ledger/${task.id}/a1/p0/1`, {
@@ -2267,55 +2432,5 @@ describe("L8 review evidence", () => {
         });
       }),
     ),
-  );
-});
-
-describe("#237 Orchestrator skill", () => {
-  it.effect.each([
-    { label: "the installed file on a packaged server", bundled: "# Skill", installs: true },
-    { label: "null on a packaged server without the file", bundled: "# Skill", installs: false },
-    { label: "null in a checkout without the file", bundled: null, installs: true },
-  ])("the snapshot's path is $label", ({ bundled, installs }) =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-factory-skill-" });
-      const file = path.join(home, "skills", "t3factory-orchestrator", "SKILL.md");
-      yield* Effect.gen(function* () {
-        if (installs) yield* FactoryPackInstall.installBundled;
-        yield* withFactory(() =>
-          Effect.gen(function* () {
-            const tasks = yield* FactoryTasks.FactoryTasks;
-            const updates = yield* tasks.watch.pipe(Stream.toQueue({ capacity: "unbounded" }));
-            assert.strictEqual(
-              (yield* snapshot(updates)).orchestratorSkillPath,
-              bundled !== null && installs ? file : null,
-            );
-          }),
-        );
-      }).pipe(
-        Effect.provideService(FactoryPackInstall.OrchestratorSkill, {
-          bundled,
-          checkout: path.join(home, "no-checkout"),
-        }),
-        Effect.provide(ServerConfig.layerTest(home, home)),
-      );
-      assert.strictEqual(
-        yield* fileSystem.exists(path.join(home, "skills")),
-        bundled !== null && installs,
-      );
-    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-  );
-
-  it.effect("an older server's snapshot decodes, and a change keeps a newer one's path", () =>
-    Effect.gen(function* () {
-      const older = { tasks: [], orchestrators: [], damaged: 0, truncated: false };
-      assert.deepStrictEqual(yield* decodeUpdate(older), older);
-
-      const newer = yield* decodeUpdate({ ...older, orchestratorSkillPath: "/home/SKILL.md" });
-      const changed = yield* decodeUpdate({ _tag: "changed", tasks: [], removed: [] });
-      const kept = applyFactoryTasksUpdate(applyFactoryTasksUpdate(undefined, newer), changed);
-      assert.strictEqual(kept.orchestratorSkillPath, "/home/SKILL.md");
-    }),
   );
 });

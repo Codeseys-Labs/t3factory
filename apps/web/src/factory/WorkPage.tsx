@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
   type FactoryTaskSummary,
@@ -13,9 +13,13 @@ import { BotIcon, KanbanIcon, NetworkIcon, PlusIcon, RssIcon } from "lucide-reac
 import { useRef, useState, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
-import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useComposerDraftStore } from "../composerDraftStore";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
+import { threadEnvironment } from "../state/threads";
+import { useAtomCommand } from "../state/use-atom-command";
 import { useStableCallback } from "../hooks/useStableCallback";
-import { cn } from "../lib/utils";
+import { cn, newThreadId } from "../lib/utils";
 import { useProjects } from "../state/entities";
 import {
   useConnectedEnvironmentIds,
@@ -23,7 +27,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
-import { serverEnvironment } from "../state/server";
+import { serverEnvironment, environmentServerConfigsAtom } from "../state/server";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -58,6 +62,7 @@ import { SignalsDialog } from "./SignalsDialog";
 import { pendingTotal } from "./signals.logic";
 import {
   createFactoryTask,
+  setFactoryOrchestrator,
   factoryProxyStatus,
   factorySignalsList,
   factoryTasksLive,
@@ -118,7 +123,9 @@ export function WorkPage() {
   const search = useSearch({ from: "/_chat/work" });
   const navigate = useNavigate();
   const gt = useGT();
-  const handleNewThread = useNewThreadHandler();
+  const createThread = useAtomCommand(threadEnvironment.create);
+  const bind = useAtomCommand(setFactoryOrchestrator);
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const connectedIds = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
@@ -152,6 +159,7 @@ export function WorkPage() {
   );
   const allProjects = useProjects();
   const projects = allProjects.filter((project) => project.environmentId === environmentId);
+  const canBind = useAtomValue(setFactoryOrchestrator.permissionAtom(environmentId));
   const canCreate = useAtomValue(createFactoryTask.permissionAtom(environmentId));
   // The environment New task was opened on: the dialog stays on it whatever the page shows.
   const [creatingOn, setCreatingOn] = useState<EnvironmentId | null>(null);
@@ -266,22 +274,49 @@ export function WorkPage() {
     projectFilter === undefined || projectFilter === null
       ? null
       : (projects.find((project) => project.id === projectFilter) ?? null);
-  const openOrchestrator = (projectId: ProjectId) => {
+  const binding = snapshot?.orchestrators.find((entry) => entry.projectId === listedProject?.id);
+  const openOrchestrator = async (projectId: ProjectId) => {
     if (environmentId === null) return;
-    const known = snapshot?.orchestrators.find((entry) => entry.projectId === projectId);
-    if (known !== undefined) {
-      void navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(scopeThreadRef(environmentId, known.threadId)),
+    let threadId = binding?.threadId;
+    if (threadId === undefined) {
+      const server = serverConfigs.get(environmentId);
+      if (!server || !canBind) return;
+      const defaults = resolveProjectSettings(server.settings, projectId, listedProject).settings;
+      const modelSelection =
+        defaults.defaultModelSelection ??
+        resolveProjectDefaultProviderModelSelection(server.providers, server.settings, projectId);
+      if (!modelSelection) {
+        toastManager.add({ type: "error", title: gt("Choose a model for this project first.") });
+        return;
+      }
+      threadId = newThreadId();
+      const created = await createThread({
+        environmentId,
+        input: {
+          threadId,
+          projectId,
+          title: gt("Orchestrator"),
+          modelSelection,
+          runtimeMode: defaults.defaultRuntimeMode,
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        },
       });
-      return;
+      if (created._tag !== "Success") return;
+      const bound = await bind({
+        environmentId,
+        input: { projectId, threadId, expectedThreadId: null },
+      });
+      if (bound._tag !== "Success") return;
+      useComposerDraftStore
+        .getState()
+        .setPrompt(scopeThreadRef(environmentId, threadId), orchestratorPrompt());
     }
-    // A null answer means the person went elsewhere meanwhile; only a throw is a failure.
-    void handleNewThread(scopeProjectRef(environmentId, projectId), {
-      prompt: orchestratorPrompt(snapshot?.orchestratorSkillPath),
-    }).catch(() =>
-      toastManager.add({ type: "error", title: gt("T3 Code could not open a new thread.") }),
-    );
+    await navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
+    });
   };
   // Opens a task of the environment a dialog was opened on, which the page may not be showing.
   const openFromDialog = (dialogOn: EnvironmentId, taskId: string) => {
@@ -617,7 +652,8 @@ export function WorkPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => openOrchestrator(listedProject.id)}
+                  disabled={!binding && (!canBind || snapshot === undefined)}
+                  onClick={() => void openOrchestrator(listedProject.id)}
                 >
                   <BotIcon />
                   <T context="opens the agent thread that runs this project's tasks">
@@ -625,6 +661,24 @@ export function WorkPage() {
                   </T>
                 </Button>
               )}
+              {binding && canBind && environmentId ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void bind({
+                      environmentId,
+                      input: {
+                        projectId: binding.projectId,
+                        threadId: null,
+                        expectedThreadId: binding.threadId,
+                      },
+                    })
+                  }
+                >
+                  {gt("Unbind Orchestrator")}
+                </Button>
+              ) : null}
             </div>
           ) : null}
           {notices.map((notice) => (

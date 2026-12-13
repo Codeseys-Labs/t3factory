@@ -1,8 +1,8 @@
 ## Commands
 
 ```sh
-t3 workflow signal '{"choice":"Start"}' --run run-t3-a1 --wait approve-plan
-t3 workflow signal '{"choice":"Start"}' --run run-t4-a1 --wait approve-plan
+tool factory_workflow {"action":"signal","value":{"choice":"Start"},"runId":"run-t3-a1","wait":"approve-plan"}
+tool factory_workflow {"action":"signal","value":{"choice":"Start"},"runId":"run-t4-a1","wait":"approve-plan"}
 tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
 ```
 

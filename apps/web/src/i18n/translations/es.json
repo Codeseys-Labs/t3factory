@@ -13089,6 +13089,7 @@
   "33544dea21c9d7c9": "El head cambió",
   "339dae6f825c6866": "Convertir este hilo en el Orquestador del proyecto",
   "34fabd5b00324ca9": "Tipo",
+  "3a761e2a32fd4a6a": "Desvincular el Orquestador",
   "3acc2e4803ca995a": "Título",
   "3ace5eff11c0f9f9": "En la máquina seleccionada, identifica el proceso que está escuchando en este puerto antes de detener nada. Cuando el puerto esté libre, elige Iniciar.",
   "3bd8b55944df1bf4": "Abrir T-{number}",
@@ -13489,6 +13490,7 @@
   "cf75789d434680ab": "No se pudo cargar el plan. Abre la ejecución para verlo.",
   "d35730dea8ec42d4": "Título",
   "d3d1343241c287e7": "Siguiente elemento que me necesita",
+  "d52d0606e9daa098": "Primero elige un modelo para este proyecto.",
   "d7839dbea6b6cb69": [
     "Instalado: CLIProxyAPI",
     " ",
@@ -13569,6 +13571,7 @@
     "."
   ],
   "e0639f900bf775e6": "Mostrar hallazgos de la parte {n}",
+  "e2555840cd6b2d65": "Orquestador",
   "e273272382783e2c": "Aceptado",
   "e2da3a03a94ff953": "Incidencia cerrada en el gestor",
   "e349d13d69961e52": "la dirección contiene un nombre de usuario o una contraseña",

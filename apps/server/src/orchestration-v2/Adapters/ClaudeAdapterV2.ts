@@ -1,3 +1,4 @@
+import * as FactoryOrchestrator from "../../factory/FactoryOrchestratorPolicy.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -3802,6 +3803,7 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
   availability: ClaudeBypassAvailability = CLAUDE_BYPASS_FULLY_AVAILABLE,
 ): ClaudeRuntimeQueryPolicy {
+  if (FactoryOrchestrator.isFactoryPolicy(runtimePolicy)) return FactoryOrchestrator.claudePolicy;
   const requestedMode = permissionModeForClaudeRuntimePolicy(runtimePolicy);
   const downgraded = requestedMode === "bypassPermissions" && availability.bypassDisabled;
   const permissionMode = downgraded
@@ -13610,6 +13612,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
+            (existing.queryPolicyKey === queryPolicyKey ||
+              (existing.queryPolicy !== FactoryOrchestrator.claudePolicy &&
+                queryPolicy !== FactoryOrchestrator.claudePolicy)) &&
             isClaudeProviderContinuationTurn(turnInput)
           ) {
             return existing;
@@ -13832,7 +13837,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 .open({
                   threadId: turnInput.threadId,
                   providerSessionId: input.providerSessionId,
-                  options: queryOptions,
+                  options: FactoryOrchestrator.isFactoryPolicy(turnInput.runtimePolicy)
+                    ? FactoryOrchestrator.claudeOptions(queryOptions)
+                    : queryOptions,
                   ...(turnInput.resume ? { resume: true } : {}),
                   onStartupPhase: reportStartupPhase,
                 })

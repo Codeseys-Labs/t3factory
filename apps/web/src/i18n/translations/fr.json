@@ -13094,6 +13094,7 @@
   "33544dea21c9d7c9": "Head déplacé",
   "339dae6f825c6866": "Faire de ce fil l’Orchestrateur du projet",
   "34fabd5b00324ca9": "Type",
+  "3a761e2a32fd4a6a": "Dissocier l’orchestrateur",
   "3acc2e4803ca995a": "Titre",
   "3ace5eff11c0f9f9": "Sur la machine sélectionnée, identifiez le processus qui écoute sur ce port avant d’arrêter quoi que ce soit. Une fois le port libre, choisissez Démarrer.",
   "3bd8b55944df1bf4": "Ouvrir T-{number}",
@@ -13494,6 +13495,7 @@
   "cf75789d434680ab": "Impossible de charger le plan. Ouvrez l’exécution pour le voir.",
   "d35730dea8ec42d4": "Titre",
   "d3d1343241c287e7": "Élément suivant ayant besoin de moi",
+  "d52d0606e9daa098": "Choisissez d’abord un modèle pour ce projet.",
   "d7839dbea6b6cb69": [
     "Installé : CLIProxyAPI",
     " ",
@@ -13574,6 +13576,7 @@
     "."
   ],
   "e0639f900bf775e6": "Afficher les constats de la partie {n}",
+  "e2555840cd6b2d65": "Orchestrateur",
   "e273272382783e2c": "Accepté",
   "e2da3a03a94ff953": "Ticket fermé dans le suivi",
   "e349d13d69961e52": "l’adresse contient un nom d’utilisateur ou un mot de passe",

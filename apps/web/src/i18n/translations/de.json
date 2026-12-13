@@ -13094,6 +13094,7 @@
   "33544dea21c9d7c9": "Head verschoben",
   "339dae6f825c6866": "Diesen Thread zum Orchestrator des Projekts machen",
   "34fabd5b00324ca9": "Art",
+  "3a761e2a32fd4a6a": "Orchestrator-Zuordnung aufheben",
   "3acc2e4803ca995a": "Titel",
   "3ace5eff11c0f9f9": "Ermittle auf dem ausgewählten Rechner, welcher Prozess diesen Port verwendet, bevor du etwas beendest. Wähle Starten, sobald der Port frei ist.",
   "3bd8b55944df1bf4": "T-{number} öffnen",
@@ -13494,6 +13495,7 @@
   "cf75789d434680ab": "Der Plan konnte nicht geladen werden. Öffne die Ausführung, um ihn zu sehen.",
   "d35730dea8ec42d4": "Titel",
   "d3d1343241c287e7": "Nächstes Element, das mich braucht",
+  "d52d0606e9daa098": "Wähle zuerst ein Modell für dieses Projekt.",
   "d7839dbea6b6cb69": [
     "Installiert: CLIProxyAPI",
     " ",
@@ -13574,6 +13576,7 @@
     "."
   ],
   "e0639f900bf775e6": "Befunde für Teil {n} zeigen",
+  "e2555840cd6b2d65": "Orchestrator",
   "e273272382783e2c": "Akzeptiert",
   "e2da3a03a94ff953": "Tracker-Issue geschlossen",
   "e349d13d69961e52": "die Adresse enthält einen Benutzernamen oder ein Passwort",

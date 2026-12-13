@@ -1,7 +1,7 @@
 ## Commands
 
 ```sh
-t3 workflow signal '{"choice":"Merge anyway"}' --run run-t2-a1 --wait stuck
+tool factory_workflow {"action":"signal","value":{"choice":"Merge anyway"},"runId":"run-t2-a1","wait":"stuck"}
 ```
 
 ## Message

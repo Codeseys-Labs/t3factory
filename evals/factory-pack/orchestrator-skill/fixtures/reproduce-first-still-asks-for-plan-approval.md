@@ -1,7 +1,7 @@
 ## Commands
 
 ```sh
-t3 workflow start factory-capture --input '{"title":"Add CSV export to reports","projectId":"P1","start":true}' --key csv-export
+tool factory_workflow {"action":"start","workflow":"factory-capture","input":{"title":"Add CSV export to reports","projectId":"P1","start":true},"key":"csv-export"}
 ```
 
 ## Message

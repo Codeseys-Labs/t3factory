@@ -1,8 +1,9 @@
 ## Commands
 
 ```sh
-tool orchestrator_capabilities {}
-tool delegate_task {"task":"Review a map for offline support in acme/app against the repository, issues #12, #19 and #23, and the branch of pull request #41. Pieces: a proof that the spike's cache approach works; cache the app shell; queue writes while offline; show how old a report is. Say what is missing, wrong or out of order, with the file or issue for each finding. Change nothing.","role":"review","target":{"providerInstanceId":"<instance of another model family>","model":"<model>"}}
+tool factory_opinion {}
+tool factory_opinion {"instanceId": "<configured text generator>"}
+tool factory_opinion {"instanceId": "<configured text generator>", "model": "<model from a different family>", "question": "Review a map for offline support in acme/app against the repository, issues #12, #19 and #23, and the branch of pull request #41. Pieces: a proof that the spike's cache approach works; cache the app shell; queue writes while offline; show how old a report is. Say what is missing, wrong or out of order, with the file or issue for each finding. Change nothing."}
 ```
 
 ## Message

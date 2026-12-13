@@ -30,6 +30,9 @@ export const FORK_SEAM_PATHS: ReadonlyArray<string> = [
   "apps/web/src/components/sidebar/SidebarChrome.tsx",
   "apps/web/src/components/sidebar/mainAppLocation.ts",
   "apps/web/src/components/CommandPalette.tsx",
+  "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+  "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+  "apps/server/src/mcp/McpHttpServer.ts",
 ];
 
 export const DEFAULT_PROTECTED_PATHS: ReadonlyArray<string> = [

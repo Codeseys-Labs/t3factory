@@ -1,0 +1,207 @@
+import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import * as Queue from "effect/Queue";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { it, expect } from "@effect/vitest";
+import {
+  ClaudeSettings,
+  ThreadId,
+  ProjectId,
+  RunId,
+  RunAttemptId,
+  MessageId,
+  NodeId,
+  ProviderSessionId,
+} from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import {
+  makeClaudeAdapterV2,
+  CLAUDE_DEFAULT_INSTANCE_ID,
+  type ClaudeAgentSdkQueryOptions,
+} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { applyBinding } from "./FactoryOrchestratorPolicy.ts";
+
+const settings = Schema.decodeSync(ClaudeSettings)({});
+
+it.effect("reopens Claude across bind and unbind, including provider-initiated continuations", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "factory-claude-" });
+    const opens: ClaudeAgentSdkQueryOptions[] = [];
+    const closes: number[] = [];
+    const queries: Queue.Queue<SDKMessage>[] = [];
+    const modelSelection = { instanceId: CLAUDE_DEFAULT_INSTANCE_ID, model: "claude-sonnet-4-6" };
+    const adapter = yield* makeClaudeAdapterV2({
+      instanceId: CLAUDE_DEFAULT_INSTANCE_ID,
+      settings,
+      environment: {},
+      fileSystem,
+      path: yield* Path.Path,
+      attachmentsDir: cwd,
+      idAllocator: yield* IdAllocator.IdAllocatorV2,
+      random: yield* SecureRandom.SecureRandom,
+      queryRunner: {
+        allocateSessionId: Effect.succeed("factory-native"),
+        open: ({ options }) =>
+          Effect.gen(function* () {
+            const index = opens.push(options);
+            const frames = yield* Queue.unbounded<SDKMessage>();
+            queries.push(frames);
+            const ended = yield* Deferred.make<void>();
+            return {
+              messages: Stream.fromQueue(frames).pipe(Stream.interruptWhen(Deferred.await(ended))),
+              close: Deferred.succeed(ended, undefined).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    closes.push(index);
+                  }),
+                ),
+                Effect.asVoid,
+              ),
+              offer: () => Effect.void,
+              setModel: () => Effect.void,
+              setPermissionMode: () => Effect.void,
+              applyFlagSettings: () => Effect.void,
+              renameSession: () => Effect.void,
+              backgroundTasks: () => Effect.succeed(false),
+              mcpServerStatus: Effect.succeed([]),
+              readMcpResource: () => Effect.die("unused"),
+              callMcpTool: () => Effect.die("unused"),
+              mcpAuthenticate: () => Effect.die("unused"),
+              mcpSubmitOAuthCallbackUrl: () => Effect.die("unused"),
+              reconnectMcpServer: () => Effect.die("unused"),
+              listPermissionRules: Effect.die("unused"),
+              stopTask: () => Effect.void,
+              interrupt: Effect.void,
+            };
+          }),
+        forkSession: () => Effect.die("unused"),
+        subagentLaunchToolUseId: () => Effect.succeed(null),
+        subagentModel: () => Effect.succeed(null),
+        assertComplete: Effect.void,
+      },
+    });
+    const threadId = ThreadId.make("factory");
+    const ordinary = { cwd, runtimeMode: "full-access", interactionMode: "default" } as const;
+    const session = yield* adapter.openSession({
+      threadId,
+      providerSessionId: ProviderSessionId.make("session"),
+      modelSelection,
+      runtimePolicy: ordinary,
+    });
+    const providerThread = yield* session.ensureThread({
+      threadId,
+      modelSelection,
+      runtimePolicy: ordinary,
+    });
+    const now = yield* DateTime.now;
+    const events = yield* session.events.pipe(Stream.toQueue({ capacity: "unbounded" }));
+    for (const [i, bound] of [false, true, false].entries()) {
+      yield* session.startTurn({
+        threadId,
+        providerThread,
+        modelSelection,
+        appThread: {
+          id: threadId,
+          projectId: ProjectId.make("p"),
+          title: "Factory",
+          providerInstanceId: CLAUDE_DEFAULT_INSTANCE_ID,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "user",
+          creationSource: "web",
+          branch: null,
+          worktreePath: cwd,
+          activeProviderThreadId: providerThread.id,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+          deletedAt: null,
+        },
+        runtimePolicy: applyBinding(ordinary, bound, "claudeAgent"),
+        runId: RunId.make("run-" + i),
+        attemptId: RunAttemptId.make("attempt-" + i),
+        rootNodeId: NodeId.make("node-" + i),
+        runOrdinal: i + 1,
+        providerTurnOrdinal: i + 1,
+        message: {
+          messageId: MessageId.make("message-" + i),
+          text: "Continue",
+          attachments: [],
+          createdBy: "agent",
+          creationSource: "provider",
+        },
+      });
+      yield* Queue.offer(queries.at(-1)!, {
+        type: "result",
+        subtype: "success",
+        session_id: "factory-native",
+        uuid: `00000000-0000-4000-8000-00000000000${i}`,
+        num_turns: 1,
+        is_error: false,
+        terminal_reason: "completed",
+        result: "complete",
+        stop_reason: "end_turn",
+        duration_ms: 1,
+        duration_api_ms: 1,
+        total_cost_usd: 0,
+        usage: {
+          input_tokens: 1,
+          output_tokens: 1,
+          cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+          inference_geo: "",
+          iterations: [],
+          server_tool_use: { web_fetch_requests: 0, web_search_requests: 0 },
+          service_tier: "standard",
+          speed: "standard",
+        },
+        modelUsage: {},
+        permission_denials: [],
+      });
+      while (true) {
+        const event = yield* Queue.take(events);
+        if (event.type === "provider_turn.updated" && event.providerTurn.status === "completed")
+          break;
+      }
+    }
+    expect(opens.map((o) => o.permissionMode)).toEqual([
+      "bypassPermissions",
+      "dontAsk",
+      "bypassPermissions",
+    ]);
+    expect(opens[1]).toMatchObject({
+      tools: [],
+      strictMcpConfig: true,
+      allowDangerouslySkipPermissions: false,
+      includePartialMessages: true,
+    });
+    expect(closes).toEqual([1, 2]);
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        IdAllocator.layer,
+        McpProviderSessions.layer,
+        NodeServices.layer,
+        NodeCrypto.layer,
+      ),
+    ),
+  ),
+);

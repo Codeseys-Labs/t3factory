@@ -207,7 +207,7 @@ export const classifySeamChanges = (
     }
   }
 
-  if (config.seams.length > 12) {
+  if (config.seams.length > 15) {
     offences.push({ path: "factory/seams.json", reason: "too-many-seams" });
   }
 

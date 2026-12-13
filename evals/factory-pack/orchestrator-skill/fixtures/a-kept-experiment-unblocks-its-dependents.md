@@ -1,7 +1,7 @@
 ## Commands
 
 ```sh
-t3 workflow start factory-start --input '{"taskId":"task-2"}' --key start/task-2/1
+tool factory_workflow {"action":"start","workflow":"factory-start","input":{"taskId":"task-2"},"key":"start/task-2/1"}
 tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
 ```
 

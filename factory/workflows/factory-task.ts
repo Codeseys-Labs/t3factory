@@ -1543,6 +1543,7 @@ const factoryTaskPart = workflow(
             rulings,
             checkComparison,
             body: checkComparisonBody(checkComparison),
+            requiresPerson: needsPerson,
             riskTier: finalTier,
             riskReasons: risk.reasons,
           },

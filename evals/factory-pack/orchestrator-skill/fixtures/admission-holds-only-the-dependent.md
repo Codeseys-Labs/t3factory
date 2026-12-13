@@ -1,7 +1,7 @@
 ## Commands
 
 ```sh
-t3 workflow start factory-start --input '{"taskId":"task-3"}' --key start/task-3/1
+tool factory_workflow {"action":"start","workflow":"factory-start","input":{"taskId":"task-3"},"key":"start/task-3/1"}
 ```
 
 ## Message

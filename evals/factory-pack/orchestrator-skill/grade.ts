@@ -20,6 +20,13 @@ export const grade = (answer: string, entry: Case): ReadonlyArray<string> => {
   const problems: Array<string> = [];
   if (sections.commands === undefined) problems.push("The answer has no Commands section.");
   if (sections.message === undefined) problems.push("The answer has no Message section.");
+  if (
+    sections.commands
+      ?.split("\n")
+      .some((line) => line.trim() && !/^tool [a-z0-9_]+ \{/.test(line.trim()))
+  ) {
+    problems.push("Used a shell or an unstructured command in the no-shell thread.");
+  }
   for (const check of entry.checks) {
     const section = sections[check.where];
     if (section === undefined) continue;

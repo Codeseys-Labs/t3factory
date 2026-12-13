@@ -32,6 +32,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import { makeBindingCheck } from "./FactoryOrchestratorBinding.ts";
 import { layerConfigWrites } from "./FactoryConfig.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -173,10 +174,10 @@ const FEED_URL_REFUSALS = {
 
 const make = Effect.gen(function* () {
   const store = yield* FactoryTaskStore.make;
+  const binding = yield* makeBindingCheck;
   const signals = yield* FactorySignals.make;
   const proxy = yield* FactoryProxy.makeOrUnavailable;
   // Read once: the workflow runtime this service needs is built after `layerBundledPack`.
-  const orchestratorSkillPath = yield* FactoryPackInstall.orchestratorSkillPath;
   const workflows = yield* Workflows.Workflows;
   const random = yield* SecureRandom.SecureRandom;
   const projects = Option.getOrUndefined(
@@ -734,15 +735,34 @@ const make = Effect.gen(function* () {
     withStartLock,
   );
 
+  const bindIfIdle = Effect.fn("FactoryTasks.bindIfIdle")(function* (
+    input: FactoryOrchestratorSetInput,
+  ) {
+    if (input.expectedThreadId !== undefined) {
+      const current = yield* store.orchestrators.get(input.projectId);
+      if ((current?.threadId ?? null) !== input.expectedThreadId) {
+        return yield* new FactoryTaskError({
+          reason: "conflict",
+          message: "The project's Orchestrator changed. Open it again from Work.",
+        });
+      }
+    }
+    if (input.threadId === null) {
+      yield* store.orchestrators.delete(input.projectId);
+    } else {
+      const live = yield* binding.check(input.projectId, input.threadId);
+      if (live.length) return live;
+      yield* store.orchestrators.set(input.projectId, { v: 1, threadId: input.threadId });
+    }
+  }, store.transaction);
   const setOrchestrator = Effect.fn("FactoryTasks.setOrchestrator")(
     function* (input: FactoryOrchestratorSetInput) {
-      if (input.threadId === null) {
-        yield* store.orchestrators.delete(input.projectId);
-      } else {
-        yield* store.orchestrators.set(input.projectId, { v: 1, threadId: input.threadId });
-      }
+      const live = yield* bindIfIdle(input);
+      if (!live) return;
+      // Releasing a session persists events. Recheck both the projection and CAS after it closes.
+      yield* binding.close(live);
+      if (yield* bindIfIdle(input)) return yield* binding.stopFirst();
     },
-    store.transaction,
     Effect.tap(() => notify),
     Effect.uninterruptible,
   );
@@ -1003,7 +1023,6 @@ const make = Effect.gen(function* () {
       orchestrators: current.records.orchestrators,
       damaged: current.records.damaged,
       truncated: tasks.length > 2_000,
-      orchestratorSkillPath,
     };
     yield* PubSub.publish(changes, snapshot);
     return snapshot;

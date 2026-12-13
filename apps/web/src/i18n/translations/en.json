@@ -13103,6 +13103,7 @@
   "33544dea21c9d7c9": "Head moved",
   "339dae6f825c6866": "Make this thread the project's Orchestrator",
   "34fabd5b00324ca9": "Kind",
+  "3a761e2a32fd4a6a": "Unbind Orchestrator",
   "3acc2e4803ca995a": "Title",
   "3ace5eff11c0f9f9": "On the selected machine, identify the process listening on this port before stopping anything. Once the port is free, choose Start.",
   "3bd8b55944df1bf4": "Open T-{number}",
@@ -13505,6 +13506,7 @@
   "cf75789d434680ab": "The plan could not load. Open the run to see it.",
   "d35730dea8ec42d4": "Title",
   "d3d1343241c287e7": "Next item needing me",
+  "d52d0606e9daa098": "Choose a model for this project first.",
   "d7839dbea6b6cb69": [
     "Installed: CLIProxyAPI",
     " ",
@@ -13585,6 +13587,7 @@
     "."
   ],
   "e0639f900bf775e6": "Show findings for part {n}",
+  "e2555840cd6b2d65": "Orchestrator",
   "e273272382783e2c": "Accepted",
   "e2da3a03a94ff953": "Tracker issue closed",
   "e349d13d69961e52": "the address holds a user name or password",

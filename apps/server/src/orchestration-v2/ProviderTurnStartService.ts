@@ -1,3 +1,4 @@
+import { refusal as factoryRefusal } from "../factory/FactoryOrchestratorPolicy.ts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
@@ -999,6 +1000,10 @@ export const layer: Layer.Layer<
         return;
       }
       const resolvedRuntimePolicy = resolvedPolicy.success;
+      const refusal = factoryRefusal(resolvedRuntimePolicy);
+      if (refusal !== undefined) {
+        return yield* settleStartFailure(refusal);
+      }
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,

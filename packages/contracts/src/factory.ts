@@ -17,7 +17,62 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { WorkflowRunStatus } from "./workflow.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
 import { ModelSelection } from "./modelSelection.ts";
+
+export const FACTORY_ORCHESTRATOR_REFUSAL =
+  "This provider cannot run the Factory Orchestrator without a shell or permission escalation. Pick a Claude Code model or unbind this thread on the Work page.";
+
+export const FactoryOrchestratorWorkflowInput = Schema.Struct({
+  action: Schema.Literals([
+    "instructions",
+    "store",
+    "store_set",
+    "store_delete",
+    "list",
+    "show",
+    "questions",
+    "signal",
+    "withdraw",
+    "resume",
+    "cancel",
+    "start",
+  ]),
+  key: Schema.optionalKey(Schema.String),
+  value: Schema.optionalKey(Schema.Json),
+  runId: Schema.optionalKey(Schema.String),
+  wait: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String),
+  tag: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(WorkflowRunStatus),
+  workflow: Schema.optionalKey(
+    Schema.Literals(["factory-capture", "factory-start", "factory-intake-preview"]),
+  ),
+  input: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
+});
+
+export const FactoryOrchestratorRepositoryInput = Schema.Struct({
+  action: Schema.Literals(["status", "log", "branches", "diff", "file"]),
+  threadId: Schema.optionalKey(ThreadId),
+  head: Schema.optionalKey(Schema.String),
+  base: Schema.optionalKey(Schema.String),
+  path: Schema.optionalKey(Schema.String),
+});
+
+export const FactoryOrchestratorRelationshipInput = Schema.Struct({
+  action: Schema.Literals(["parent", "blocker", "children", "blockers"]),
+  issue: Schema.Int.check(Schema.isGreaterThan(0)),
+  related: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+});
+
+export const FactoryOrchestratorOpinionInput = Schema.Struct({
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  model: Schema.optionalKey(Schema.String),
+  question: Schema.optionalKey(
+    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(24000)),
+  ),
+});
 
 export const FactoryTaskId = Schema.String;
 export type FactoryTaskId = typeof FactoryTaskId.Type;
@@ -348,7 +403,6 @@ export const FactoryTasksSnapshot = Schema.Struct({
   damaged: NonNegativeInt,
   truncated: Schema.Boolean,
   /** The Orchestrator's instructions on the server's machine, or null when it has no such file. */
-  orchestratorSkillPath: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type FactoryTasksSnapshot = typeof FactoryTasksSnapshot.Type;
 
@@ -403,6 +457,7 @@ export const FactoryTaskStartInput = Schema.Struct({ taskId: FactoryTaskId });
 export type FactoryTaskStartInput = typeof FactoryTaskStartInput.Type;
 
 export const FactoryOrchestratorSetInput = Schema.Struct({
+  expectedThreadId: Schema.optionalKey(Schema.NullOr(ThreadId)),
   projectId: ProjectId,
   threadId: Schema.NullOr(ThreadId),
 });

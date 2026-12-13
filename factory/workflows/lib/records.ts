@@ -2,6 +2,7 @@
 // The records the pack shares with the server's FactoryTasks service, the store work both
 // workflow files do with them, and the review gates every workflow that merges goes through.
 // Everything here that touches the store is for inside a `step`.
+import { DEFAULT_CONFIG } from "./configDefaults.ts";
 import { isRoleInstructions, ROLE_INSTRUCTIONS_EXPECTED } from "./roleInstructions.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -371,27 +372,6 @@ const StoredConfig = Schema.Struct({
   readOnlyOn: Schema.optionalKey(Schema.NullOr(ReadOnlyOn)),
   writeOn: Schema.optionalKey(Schema.NullOr(WriteOn)),
 });
-
-const DEFAULT_CONFIG: PackConfig = {
-  v: 1,
-  concurrency: 2,
-  askPlan: true,
-  askMerge: true,
-  verifyAfterMerge: false,
-  mergeNeedsPerson: false,
-  planModel: null,
-  planCritiqueModel: null,
-  reproduceFirst: false,
-  workerModel: null,
-  reviewModel: null,
-  baseRef: null,
-  stepTimeout: "2 hours",
-  checksTimeout: "1 hour",
-  fixRounds: 2,
-  mergeMethod: "squash",
-  protectedPaths: [],
-  lowRiskPaths: [],
-};
 
 /** How a start from the pack went: begun, refused for a live run, or refused for a dropped task. */
 export const StartOutcome = Schema.Union([

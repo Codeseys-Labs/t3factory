@@ -90,14 +90,24 @@ export function useFactoryCommandPaletteItems(
     }
   }
   if (makeThreadOrchestrator !== null) {
-    items.push({
-      kind: "action",
-      value: "action:work-orchestrator",
-      searchTerms: ["orchestrator", "factory", "work", "tasks"],
-      title: gt("Make this thread the project's Orchestrator"),
-      icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
-      run: makeThreadOrchestrator,
-    });
+    items.push(
+      {
+        kind: "action",
+        value: "action:work-orchestrator",
+        searchTerms: ["orchestrator", "factory", "work", "tasks"],
+        title: gt("Make this thread the project's Orchestrator"),
+        icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
+        run: () => makeThreadOrchestrator(),
+      },
+      {
+        kind: "action",
+        value: "action:work-unbind-orchestrator",
+        searchTerms: ["unbind", "orchestrator", "work"],
+        title: gt("Unbind Orchestrator"),
+        icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
+        run: () => makeThreadOrchestrator(true),
+      },
+    );
   }
   return items;
 }

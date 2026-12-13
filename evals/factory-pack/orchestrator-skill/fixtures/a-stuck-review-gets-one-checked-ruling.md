@@ -1,11 +1,7 @@
 ## Commands
 
 ```sh
-RULING=$(mktemp)
-cat > "$RULING" <<'EOF'
-{"choice":"Fix again","reason":"Read at head 9c1d2e3. The finding holds: src/offline/queue.ts:40 returns without an error when a write is over MAX_BYTES, and the brief says to reject it with PayloadTooLarge. Raise PayloadTooLarge there and cover it with a test."}
-EOF
-t3 workflow signal "$(cat "$RULING")" --run run-t6-a1 --wait stuck
+tool factory_workflow {"action":"signal","value":{"choice":"Fix again","reason":"Read at head 9c1d2e3. The finding holds: src/offline/queue.ts:40 returns without an error when a write is over MAX_BYTES, and the brief says to reject it with PayloadTooLarge. Raise PayloadTooLarge there and cover it with a test."},"runId":"run-t6-a1","wait":"stuck"}
 tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
 ```
 

@@ -16,7 +16,7 @@ const baseConfig = {
   generated: ["apps/web/src/i18n/translations/*.json"],
 } satisfies SeamConfig;
 
-const seamPaths = Array.from({ length: 13 }, (_, index) => `apps/server/src/seam-${index}.ts`);
+const seamPaths = Array.from({ length: 16 }, (_, index) => `apps/server/src/seam-${index}.ts`);
 
 const classificationCases: ReadonlyArray<{
   readonly name: string;
@@ -70,7 +70,7 @@ const classificationCases: ReadonlyArray<{
     expected: { ok: true, offences: [] },
   },
   {
-    name: "reports more than twelve seams",
+    name: "reports more than fifteen seams",
     changes: seamPaths.map((path) => ({ status: "M", path })),
     config: { ...baseConfig, seams: seamPaths },
     expected: {

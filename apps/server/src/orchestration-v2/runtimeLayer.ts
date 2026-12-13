@@ -1,3 +1,4 @@
+import * as FactoryOrchestratorPolicy from "../factory/FactoryOrchestratorPolicy.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -79,7 +80,8 @@ const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
   Layer.provide(Layer.merge(ProjectStore.layer, TaskFolderStore.layer)),
 );
 
-const layerRuntimePolicyProvided = RuntimePolicy.layerFromProjectStore.pipe(
+const layerRuntimePolicyProvided = FactoryOrchestratorPolicy.layer.pipe(
+  Layer.provide(RuntimePolicy.layerFromProjectStore),
   Layer.provide(layerWorkspaceFoldersProvided),
   Layer.provide(ProjectStore.layer),
 );
@@ -446,6 +448,7 @@ export const layerProduction = Layer.mergeAll(
   layerWorkflowsProvided,
   FactoryTasks.layer.pipe(
     Layer.provide(Layer.merge(layerWorkflowsProvided, layerManagedProjectFoldersProvided)),
+    Layer.provide(layerProviderSessionManagerProvided),
   ),
   layerScratchThreadPromotionProvided,
   layerSecretRequestsProvided,

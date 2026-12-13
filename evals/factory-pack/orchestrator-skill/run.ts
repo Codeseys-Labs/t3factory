@@ -9,6 +9,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
+import { toolkit } from "../../../apps/server/src/factory/FactoryOrchestratorToolkit.ts";
+import { advertisedJsonSchema } from "../../../apps/server/src/mcp/advertisedJsonSchema.ts";
 import { proxyConfig } from "../../shared/proxy.ts";
 import { type Case, cases } from "./cases.ts";
 import { grade } from "./grade.ts";
@@ -60,6 +62,10 @@ export const instructionsFor = (skill: string) =>
     "<skill>",
     skill,
     "</skill>",
+    ...Object.values(toolkit.tools).map(
+      (tool) =>
+        tool.name + ": " + tool.description + "\n" + JSON.stringify(advertisedJsonSchema(tool)),
+    ),
     "",
     "You will be shown where the thread stands: what the person wrote, and what your reads returned a",
     "moment ago. That is everything there is to read this turn, including any read the skill tells you",
@@ -70,7 +76,7 @@ export const instructionsFor = (skill: string) =>
     "## Commands",
     "",
     "```sh",
-    "every shell command and every tool call you make now after those reads, in order, one per line.",
+    "List the scoped tool calls you make now after those reads, in order, one per line. This thread has no shell.",
     "Write a tool call as: tool <name> <json arguments>",
     "Write each run id, task id and thread id in full in the command that uses it, not in a shell",
     "variable, and add no comments. Placeholders such as <url> are fine for values a command would",

@@ -1,6 +1,6 @@
 {
   "base": "origin/main",
-  "maxAddedTotal": 60,
+  "maxAddedTotal": 88,
   "owned": [
     "factory/**",
     "packages/contracts/src/factory.ts",
@@ -15,18 +15,70 @@
     "docs/operations/factory-fork.md"
   ],
   "seams": [
-    { "path": "packages/contracts/src/index.ts", "maxAdded": 3 },
-    { "path": "packages/contracts/src/rpc.ts", "maxAdded": 6 },
-    { "path": "packages/contracts/src/clientRpcPermissions.ts", "maxAdded": 4 },
-    { "path": "apps/server/src/auth/RpcAuthorization.ts", "maxAdded": 4 },
-    { "path": "apps/server/src/ws.ts", "maxAdded": 5 },
-    { "path": "apps/server/src/orchestration-v2/runtimeLayer.ts", "maxAdded": 5 },
-    { "path": "apps/server/src/observability/RpcInstrumentation.ts", "maxAdded": 8 },
-    { "path": "apps/server/src/serverSettings.ts", "maxAdded": 13 },
-    { "path": "packages/client-runtime/src/rpc/client.ts", "maxAdded": 5 },
-    { "path": "apps/web/src/components/sidebar/SidebarChrome.tsx", "maxAdded": 4 },
-    { "path": "apps/web/src/components/sidebar/mainAppLocation.ts", "maxAdded": 4 },
-    { "path": "apps/web/src/components/CommandPalette.tsx", "maxAdded": 6 }
+    {
+      "path": "packages/contracts/src/index.ts",
+      "maxAdded": 1
+    },
+    {
+      "path": "packages/contracts/src/rpc.ts",
+      "maxAdded": 4
+    },
+    {
+      "path": "packages/contracts/src/clientRpcPermissions.ts",
+      "maxAdded": 2
+    },
+    {
+      "path": "apps/server/src/auth/RpcAuthorization.ts",
+      "maxAdded": 2
+    },
+    {
+      "path": "apps/server/src/ws.ts",
+      "maxAdded": 3
+    },
+    {
+      "path": "apps/server/src/orchestration-v2/runtimeLayer.ts",
+      "maxAdded": 9,
+      "reason": "Wrap policy resolution until upstream supports thread-bound policies."
+    },
+    {
+      "path": "apps/server/src/observability/RpcInstrumentation.ts",
+      "maxAdded": 7
+    },
+    {
+      "path": "apps/server/src/serverSettings.ts",
+      "maxAdded": 13
+    },
+    {
+      "path": "packages/client-runtime/src/rpc/client.ts",
+      "maxAdded": 3
+    },
+    {
+      "path": "apps/web/src/components/sidebar/SidebarChrome.tsx",
+      "maxAdded": 3
+    },
+    {
+      "path": "apps/web/src/components/sidebar/mainAppLocation.ts",
+      "maxAdded": 2
+    },
+    {
+      "path": "apps/web/src/components/CommandPalette.tsx",
+      "maxAdded": 4
+    },
+    {
+      "path": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+      "maxAdded": 5,
+      "reason": "Refuse before opening a provider or sending a turn; remove when runtime policies can veto a turn."
+    },
+    {
+      "path": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+      "maxAdded": 8,
+      "reason": "Install scoped SDK options and replace a live process when the boundary changes; remove when adapters accept a tool-only policy."
+    },
+    {
+      "path": "apps/server/src/mcp/McpHttpServer.ts",
+      "maxAdded": 22,
+      "reason": "Register Factory tools and check their profile at the shared transport boundary until upstream has a scoped registration API."
+    }
   ],
   "generated": [
     "apps/web/src/routeTree.gen.ts",

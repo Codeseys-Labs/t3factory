@@ -13101,6 +13101,7 @@
   "33544dea21c9d7c9": "Head flyttad",
   "339dae6f825c6866": "Gör den här tråden till projektets orkestrerare",
   "34fabd5b00324ca9": "Typ",
+  "3a761e2a32fd4a6a": "Koppla från orkestreraren",
   "3acc2e4803ca995a": "Titel",
   "3ace5eff11c0f9f9": "Ta reda på vilken process som lyssnar på den här porten på den valda maskinen innan du avslutar något. Välj Starta när porten är ledig.",
   "3bd8b55944df1bf4": "Öppna T-{number}",
@@ -13500,6 +13501,7 @@
   "cf75789d434680ab": "Planen kunde inte läsas in. Öppna körningen för att se den.",
   "d35730dea8ec42d4": "Titel",
   "d3d1343241c287e7": "Nästa objekt som behöver mig",
+  "d52d0606e9daa098": "Välj först en modell för projektet.",
   "d7839dbea6b6cb69": [
     "Installerad: CLIProxyAPI",
     " ",
@@ -13580,6 +13582,7 @@
     "."
   ],
   "e0639f900bf775e6": "Visa fynd för del {n}",
+  "e2555840cd6b2d65": "Orkestrerare",
   "e273272382783e2c": "Accepterad",
   "e2da3a03a94ff953": "Ärendet har stängts",
   "e349d13d69961e52": "adressen innehåller ett användarnamn eller lösenord",

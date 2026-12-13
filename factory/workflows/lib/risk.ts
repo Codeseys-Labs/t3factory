@@ -28,13 +28,13 @@ export const FORK_SEAM_PATHS: ReadonlyArray<string> = [
   "apps/server/src/serverSettings.ts",
   "packages/client-runtime/src/rpc/client.ts",
   "apps/web/src/components/sidebar/SidebarChrome.tsx",
-  "apps/web/src/components/sidebar/mainAppLocation.ts",
   "apps/web/src/components/CommandPalette.tsx",
   "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
   "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
   "apps/server/src/mcp/McpHttpServer.ts",
   "apps/web/vite.config.ts",
   "apps/mobile/metro.config.js",
+  "apps/web/src/routes/_chat.index.tsx",
 ];
 
 export const DEFAULT_PROTECTED_PATHS: ReadonlyArray<string> = [

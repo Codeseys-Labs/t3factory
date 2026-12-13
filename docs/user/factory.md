@@ -4,6 +4,8 @@ The Work page is a board of tasks for a project. A task is something you want do
 
 ## Open it
 
+On web and desktop, the app opens on Work when you have a project and a connected server has workflows turned on. When a server is started from inside a project folder, the app first opens that folder's thread; going home after that opens Work. To start with a new thread on this device, turn off **Start on the Work board** on Work or choose **Start on a new thread** in the command palette.
+
 Pick **Work** in the sidebar footer, or run **Open work** from the command palette. The page shows one server at a time; with several connected, pick the server at the top. Switch between **Board**, **List** and **Graph**, filter by project, or filter by title or `T-` number. **New task** adds a task.
 
 ## Tasks and lanes

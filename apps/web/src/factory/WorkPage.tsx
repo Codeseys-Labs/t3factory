@@ -69,6 +69,7 @@ import {
   workTriage,
 } from "./state";
 import { TaskPanel } from "./TaskPanel";
+import { useHomePreference } from "./useHomePreference";
 import { focusAttention, WorkBoard, WorkNeedsYou } from "./WorkBoard";
 import {
   type AttentionItem,
@@ -186,6 +187,7 @@ export function WorkPage() {
   );
   const [text, setText] = useState("");
   const [rollUp, setRollUp] = useState(false);
+  const [home, setHome] = useHomePreference();
   // The Needs you item the open panel came from, here or in the palette, to bring focus back to.
   const triage = useAtomValue(workTriage);
   const setTriage = useAtomSet(workTriage);
@@ -647,6 +649,14 @@ export function WorkPage() {
                 <T context="view setting: show a parent task in the column its subtasks add up to">
                   Roll up parents
                 </T>
+              </Label>
+              <Label>
+                <Switch
+                  size="sm"
+                  checked={home === "work"}
+                  onCheckedChange={(checked) => setHome(checked ? "work" : "thread")}
+                />
+                {gt("Start on the Work board")}
               </Label>
               {listedProject === null ? null : (
                 <Button

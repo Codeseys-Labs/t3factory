@@ -57,10 +57,6 @@
       "maxAdded": 3
     },
     {
-      "path": "apps/web/src/components/sidebar/mainAppLocation.ts",
-      "maxAdded": 2
-    },
-    {
       "path": "apps/web/src/components/CommandPalette.tsx",
       "maxAdded": 4
     },
@@ -88,6 +84,11 @@
       "path": "apps/mobile/metro.config.js",
       "maxAdded": 1,
       "why": "Wraps Metro's transform worker with the build-time brand step. Remove when upstream reads the product name from build configuration, when a Factory mobile build brings its own Metro config, or the fork stops renaming mobile screens."
+    },
+    {
+      "path": "apps/web/src/routes/_chat.index.tsx",
+      "maxAdded": 2,
+      "why": "Let Factory choose the home page before the index starts a draft until upstream offers a configurable start page."
     }
   ],
   "generated": [

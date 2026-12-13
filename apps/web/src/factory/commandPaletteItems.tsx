@@ -1,7 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { KanbanIcon } from "lucide-react";
+import { HouseIcon, KanbanIcon } from "lucide-react";
 
 import {
   ADDON_ICON_CLASS,
@@ -11,6 +11,7 @@ import {
 } from "../components/CommandPalette.logic";
 import { useWorkAttentionAtom } from "./FactoryWorkSidebarItem";
 import { useMakeThreadOrchestrator, workTriage } from "./state";
+import { useHomePreference } from "./useHomePreference";
 
 /**
  * Factory palette rows: open the work board, and make the open thread its project's Orchestrator.
@@ -22,6 +23,7 @@ export function useFactoryCommandPaletteItems(
 ): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> {
   const gt = useGT();
   const navigate = useNavigate();
+  const [home, setHome] = useHomePreference();
   const makeThreadOrchestrator = useMakeThreadOrchestrator(activeThread);
   const attentionAtom = useWorkAttentionAtom();
   const attention = useAtomValue(attentionAtom);
@@ -35,6 +37,16 @@ export function useFactoryCommandPaletteItems(
       icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/work" });
+      },
+    },
+    {
+      kind: "action",
+      value: "action:factory-home",
+      searchTerms: ["home", "start", "work", "board", "thread", "factory"],
+      title: home === "work" ? gt("Start on a new thread") : gt("Start on the Work board"),
+      icon: <HouseIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        setHome(home === "work" ? "thread" : "work");
       },
     },
   ];

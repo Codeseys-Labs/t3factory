@@ -16,7 +16,14 @@ export const SeamConfig = Schema.Struct({
   base: Schema.String,
   owned: Schema.Array(Schema.String),
   seams: Schema.Array(
-    Schema.Union([Schema.String, Schema.Struct({ path: Schema.String, maxAdded: Schema.Number })]),
+    Schema.Union([
+      Schema.String,
+      Schema.Struct({
+        path: Schema.String,
+        maxAdded: Schema.Number,
+        why: Schema.optionalKey(Schema.String),
+      }),
+    ]),
   ),
   maxAddedTotal: Schema.optionalKey(Schema.Number),
   generated: Schema.Array(Schema.String),
@@ -207,7 +214,7 @@ export const classifySeamChanges = (
     }
   }
 
-  if (config.seams.length > 15) {
+  if (config.seams.length > 17) {
     offences.push({ path: "factory/seams.json", reason: "too-many-seams" });
   }
 

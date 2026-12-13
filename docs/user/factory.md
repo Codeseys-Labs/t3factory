@@ -327,12 +327,14 @@ T3 Factory v2 is a desktop app of its own, for Windows x64 only. It is not signe
 - **The `t3` command.** The app does not add `t3` to your `PATH` by itself. To use it from a terminal, choose **Install** next to **t3 command** in **Settings → About**, as for [T3 Code](install.md#the-t3-command).
 - **Workflows.** Workflows are on unless you turn them off, and the app installs the Factory workflows into `~/.t3factory-v2\workflows` each time it starts. It adds missing files, updates its own and removes the ones it no longer ships. It never replaces or removes a file you wrote or changed: if a file there differs from the pack and is not what the app last installed, nothing is installed and the server log names the file. Move it away and restart the app. If `T3CODE_WORKFLOWS` points the server at another folder, nothing is installed.
 - **Model proxy.** The app cannot install the [model proxy](#model-proxy): a packaged build has no pinned manifest, so **Install** refuses. Use a server run from a Factory checkout for it.
-- **Usage data.** The app sends no usage data. Its server reports usage only if `T3CODE_TELEMETRY_ENABLED` is `true` in its environment, and those reports go to T3 Code's collector.
-- **What it calls itself.** The window title, the taskbar and the startup failure messages say T3 Factory; those messages are in English whatever language the app is set to. Text inside the window still says T3 Code, including the welcome screen's note that it collects usage data.
+- **Usage data.** The app sends no usage data. Its server reports usage only if `T3CODE_TELEMETRY_ENABLED` is `true` in its environment, and those reports go to T3 Tools unless `T3CODE_POSTHOG_HOST` and `T3CODE_POSTHOG_KEY` name another collector. An enabled `DO_NOT_TRACK`, such as `1`, or a managed policy keeps them off.
+- **What it calls itself.** The window title and the taskbar say T3 Factory v2, and text and icons in the app are T3 Factory's. The icons are a stand-in until the project settles on its artwork. A few sentences still say T3 Code because they mean T3 Code itself, such as getting its phone app and starring its repository. T3 Factory is an unofficial fork of T3 Code, not affiliated with T3 Tools.
 
 ### If it will not start
 
 A window titled **T3 Factory could not start** means the app's server did not come up. It shows the error, and its footer names the build (`Version 0.1.12-factory.g…`) and the folder that holds the logs. **Copy details** copies the build, the error and the server's output for a report; the log folder is not in it. The app keeps trying in the background.
+
+A page inside the window that says **T3 Factory failed to start** means the interface did not load. Choose **Reload**; if it keeps failing, copy the error details into a bug report or get a different build.
 
 **Open the guide** leads here, because there is nowhere to download a T3 Factory build yet. Choose **Quit** in that window before you start another build: a second one will not open while it is up. Then:
 
@@ -340,11 +342,12 @@ A window titled **T3 Factory could not start** means the app's server did not co
 - **The error says the migration history "would skip required schema migrations".** This home's data was written by a different build, and this one will not open it. Start the build that wrote it, as the error says. If you no longer have that build, report the error; **Copy details** has what a report needs.
 - **Get a different build.** It comes the way this one did: as a zip from whoever gave you this one.
 
-A different message, **This T3 home is unavailable**, comes up when another server holds the home the app would use. The app then quits. The home is `~/.t3factory-v2` unless `T3CODE_HOME` points elsewhere, which can be T3 Code's own home. Stop that server, whose process ID and port the message gives when it knows them, or clear the variable; then start the app again. The message's text is T3 Code's: its advice to run `t3 update` or `npx t3@latest` does not help here, since there is no T3 Factory update to fetch and `npx t3@latest` is T3 Code.
+A different message, **This T3 home is unavailable**, comes up when another server holds the home the app would use. The app then quits. The home is `~/.t3factory-v2` unless `T3CODE_HOME` points elsewhere, which can be T3 Code's own home. Stop that server, whose process ID and port the message gives when it knows them, or clear the variable; then start the app again. Stopping a process is not enough when a background service is set up for that home, because the service starts it again: also disable the service in Task Scheduler.
 
 ## Limits
 
 - There is no Work screen on mobile yet. Questions and runs on mobile are the ones workflows already show.
+- There is no T3 Factory mobile app to install. A mobile app built from this repository says T3 Factory on its screens, but its home-screen name, icon and app identifiers are still T3 Code's.
 - Saving a task is refused if someone else changed it first. The task reloads and shows what changed; apply your edit again.
 - The board shows the newest 2,000 tasks, and hides finished tasks untouched for 30 days.
 - Tasks belong to the server that holds them.

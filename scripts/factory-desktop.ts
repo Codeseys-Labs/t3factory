@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { applyBrand } from "./factory-brand.ts";
 import { matchesSeamGlob, SeamConfig } from "./factory-seams.ts";
 import { getDefaultBuildArch } from "./lib/build-target-arch.ts";
 import { windowsSystemTar } from "./lib/windows-tar.ts";
@@ -416,6 +417,11 @@ export const stageDesktop = Effect.fn("factoryDesktop.stage")(function* (sha: st
   }
   const { changes, applied, overlaySha256 } = yield* readOverlay(stage, tracked, false);
   for (const [file, text] of changes) yield* fs.writeFileString(NodePath.join(stage, file), text);
+  // After the overlay, whose `find` text is upstream's.
+  yield* Effect.try({
+    try: () => applyBrand(stage),
+    catch: (error) => problem(`brand: ${error instanceof Error ? error.message : String(error)}`),
+  });
   const { module, files } = yield* bundlePack(stage, tracked);
   yield* fs.writeFileString(NodePath.join(stage, packModule), module);
   const desktop = yield* Version(

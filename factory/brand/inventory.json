@@ -1,0 +1,1362 @@
+{
+  "apps/desktop/gnome-extension/captureFeedback.js": {
+    "mention": {
+      "throw new Error(\"T3 Code's window is not availab": 1
+    }
+  },
+  "apps/desktop/gnome-extension/captureService.js": {
+    "mention": {
+      ") throw new Error(\"Only T3 Code may request a snapshot.": 1
+    }
+  },
+  "apps/desktop/gnome-extension/metadata.json": {
+    "mention": {
+      "\"description\": \"Allows T3 Code to capture the focused": 1,
+      "\"name\": \"T3 Code SnapShots\",": 1,
+      "xt, and animate it into T3 Code. Disable this extension": 1
+    }
+  },
+  "apps/desktop/package.json": {
+    "brand": {
+      "\"productName\": \"T3 Code (Beta)\"": 1
+    }
+  },
+  "apps/desktop/resources/installer.nsh": {
+    "preserve": {
+      "${If} $1 == \"T3 Code (Alpha)\"": 1,
+      "${OrIf} $1 == \"T3 Code (Beta)\"": 1,
+      "${OrIf} $1 == \"T3 Code (Nightly)\"": 1,
+      "-in 'T3 Code (Alpha)', 'T3 Code (Beta)', 'T3 Code (Nigh": 1,
+      "Where-Object { $$_ -in 'T3 Code (Alpha)', 'T3 Code (Bet": 1,
+      "a)', 'T3 Code (Beta)', 'T3 Code (Nightly)' } | Select-O": 1
+    }
+  },
+  "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml": {
+    "brand": {
+      "<name>T3 Code</name>": 1,
+      "T3 Code is an open-source deskt": 1
+    }
+  },
+  "apps/desktop/scripts/electron-launcher.mjs": {
+    "preserve": {
+      "\"T3 Code captures the active win": 1,
+      "NAME = isDevelopment ? \"T3 Code (Dev)\" : \"T3 Code (Beta": 1,
+      "nt ? \"T3 Code (Dev)\" : \"T3 Code (Beta)\";": 1,
+      "olderUsageDescription: \"T3 Code reads project files you": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopAppActivation.ts": {
+    "brand": {
+      "T3 Code could not process the d": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopAppActivationBroker.ts": {
+    "brand": {
+      "T3 Code is shutting down.": 2,
+      "The T3 Code window closed before it": 1,
+      "e command closed before T3 Code was ready.": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopCliCommand.ts": {
+    "brand": {
+      "T3 Code cannot add t3 to this s": 1,
+      "T3 Code cannot put": 1,
+      "runs first; T3 Code leaves it in place.": 1
+    },
+    "mention": {
+      "left another T3 Code app's t3 command in pla": 1
+    },
+    "preserve": {
+      "# Added by T3 Code": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopCliShim.ts": {
+    "brand": {
+      "T3 Code has moved or been remov": 1
+    },
+    "preserve": {
+      "Written by T3 Code: runs the desktop app's": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopEnvironment.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopLegacyLocalStorage.ts": {
+    "preserve": {
+      "T3 Code (Alpha)": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopStartupRecovery.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/desktop/src/app/DesktopUserData.ts": {
+    "preserve": {
+      "T3 Code (Alpha)": 1,
+      "T3 Code (Dev)": 1
+    }
+  },
+  "apps/desktop/src/backend/DesktopLocalEnvironmentAuth.ts": {
+    "brand": {
+      "T3 Code Desktop": 1
+    }
+  },
+  "apps/desktop/src/electron/WindowsForeground.ts": {
+    "brand": {
+      "refused to activate the T3 Code window.": 1
+    }
+  },
+  "apps/desktop/src/permissions/MacPermissionHelper.ts": {
+    "brand": {
+      "The packaged T3 Code icon is missing.": 1,
+      "lt=\"\" draggable=\"false\">T3 Code</button> </main></body>": 1
+    }
+  },
+  "apps/desktop/src/snapShot/DesktopSnapShot.ts": {
+    "brand": {
+      "Settings, then restart T3 Code.": 3,
+      "itor could not activate T3 Code after the snapshot": 1,
+      "our Niri config, not in T3 Code.": 1,
+      "pture endpoint. Another T3 Code instance may be using i": 1,
+      "t disconnected. Restart T3 Code.": 1
+    }
+  },
+  "apps/desktop/src/snapShot/GnomeCaptureSetup.ts": {
+    "brand": {
+      "app, then check again. T3 Code will not enable your ot": 1,
+      "e extension. Restarting T3 Code alone is not enough.": 1,
+      "on is installed. Update T3 Code instead of replacing it": 1
+    },
+    "mention": {
+      "Enable the T3 Code extension to allow acti": 1,
+      "The T3 Code extension is running. A": 1
+    }
+  },
+  "apps/desktop/src/snapShot/HyprlandSnapShot.ts": {
+    "brand": {
+      "ld. Update or reinstall T3 Code.": 1
+    }
+  },
+  "apps/desktop/src/snapShot/KdeSnapShot.ts": {
+    "brand": {
+      "Name=T3 Code SnapShots": 1,
+      "ld. Update or reinstall T3 Code.": 2
+    }
+  },
+  "apps/desktop/src/snapShot/LinuxSnapShot.ts": {
+    "brand": {
+      "Another T3 Code instance is capturing a": 1
+    }
+  },
+  "apps/desktop/src/snapShot/NiriCaptureShortcut.ts": {
+    "brand": {
+      "Another T3 Code instance already owns t": 1
+    }
+  },
+  "apps/desktop/src/snapShot/NiriSnapShot.ts": {
+    "brand": {
+      "More than one T3 Code window matches the capt": 1
+    }
+  },
+  "apps/desktop/src/snapShot/PortalCaptureShortcut.ts": {
+    "brand": {
+      "n wasn't granted. Allow T3 Code in your desktop's short": 1,
+      "s running, then restart T3 Code.": 2,
+      "tcut settings and allow T3 Code's capture shortcut.": 1
+    }
+  },
+  "apps/desktop/src/snapShot/SnapShotTransition.ts": {
+    "brand": {
+      "T3 Code Snapshot Animation": 1
+    }
+  },
+  "apps/desktop/src/ssh/DesktopSshEnvironment.ts": {
+    "brand": {
+      "T3 Code window is not available": 1
+    }
+  },
+  "apps/desktop/src/ssh/DesktopSshPasswordPrompts.ts": {
+    "brand": {
+      "T3 Code window is unavailable d": 1
+    }
+  },
+  "apps/desktop/src/updates/DesktopUpdatePolicy.ts": {
+    "brand": {
+      "Updates are off because T3 Code cannot use the managed": 1
+    }
+  },
+  "apps/desktop/src/updates/DesktopUpdates.ts": {
+    "brand": {
+      "r administrator manages T3 Code updates.": 1
+    }
+  },
+  "apps/desktop/src/wsl/DesktopWslBackend.ts": {
+    "brand": {
+      "Another T3 Code server is using this di": 1
+    }
+  },
+  "apps/desktop/src/wsl/DesktopWslEnvironment.ts": {
+    "brand": {
+      "rt is missing from this T3 Code build: the packaged Lin": 1
+    }
+  },
+  "apps/mobile/src/components/BrandMark.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/agent-awareness/remoteRegistration.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/diagnostics/crash-log-model.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/layout/workspace/ListSearchToolbar.android.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/layout/workspace/WorkspaceListHeader.android.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/settings/OutdatedServerUpdateSection.tsx": {
+    "brand": {
+      "T3 Code": 3
+    }
+  },
+  "apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx": {
+    "brand": {
+      "T3 Code": 4
+    }
+  },
+  "apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx": {
+    "brand": {
+      "T3 Code": 2
+    }
+  },
+  "apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/settings/VoiceModelSection.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/showcase/showcaseAgentActivity.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/threads/McpAppWebView.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/threads/ThreadComposer.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/lib/authClientMetadata.ts": {
+    "brand": {
+      "T3 Code Mobile": 1
+    }
+  },
+  "apps/mobile/src/lib/mobileTheme.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/state/use-thread-composer-state.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/widgets/AgentActivityWidget.tsx": {
+    "brand": {
+      "Open T3 Code to load agent activity": 1,
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/widgets/agentActivityWidgetTimeline.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/server/src/auth/EnvironmentAuth.ts": {
+    "brand": {
+      "T3 Code client": 1
+    }
+  },
+  "apps/server/src/auth/McpOAuth.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "apps/server/src/background/KeepAwake.ts": {
+    "preserve": {
+      "--who=T3 Code": 1
+    }
+  },
+  "apps/server/src/binCli.ts": {
+    "brand": {
+      "Run T3 Code in this terminal and op": 1
+    }
+  },
+  "apps/server/src/cli/acpMcpBridge.ts": {
+    "preserve": {
+      "Bridge T3 Code's MCP endpoint to stdio": 1,
+      "Call one T3 Code MCP tool from an ACP ag": 1
+    }
+  },
+  "apps/server/src/cli/app.ts": {
+    "brand": {
+      "3 app` again. A running T3 Code server is not enough.": 1,
+      "Could not reach the T3 Code desktop app. Start or u": 1,
+      "T3 Code could not open": 1,
+      "in T3 Code.": 1,
+      "project in the running T3 Code desktop app.": 1
+    }
+  },
+  "apps/server/src/cli/automaticPort.ts": {
+    "brand": {
+      "lready using every port T3 Code tried. Pass --port or s": 1
+    }
+  },
+  "apps/server/src/cli/config.ts": {
+    "brand": {
+      "A T3 Code server is already runni": 1,
+      "Explicit T3 Code data directory; runtime": 1
+    }
+  },
+  "apps/server/src/cli/connect.ts": {
+    "brand": {
+      "A T3 Code server is already runni": 1
+    }
+  },
+  "apps/server/src/cli/doctor.ts": {
+    "brand": {
+      "Inspect this T3 Code data directory and repa": 1,
+      "Warning: after this, a T3 Code version before 0.1.0 st": 1
+    }
+  },
+  "apps/server/src/cli/environment.ts": {
+    "brand": {
+      "Link another T3 Code environment, so agents": 1,
+      "Link other T3 Code environments, so agents": 1
+    }
+  },
+  "apps/server/src/cli/feedback.ts": {
+    "mention": {
+      "Send feedback about T3 Code to the T3 team. Needs A": 1
+    }
+  },
+  "apps/server/src/cli/managedChatGptToken.ts": {
+    "brand": {
+      "onnection. Reconnect in T3 Code.": 1
+    }
+  },
+  "apps/server/src/cli/pair.ts": {
+    "brand": {
+      "No running T3 Code server found.": 1,
+      "The running T3 Code server (": 1,
+      "eady fronts a different T3 Code server. Pass --tailscal": 1,
+      "ing token for a running T3 Code server and print it as": 1,
+      "something that is not a T3 Code server. Pass --tailscal": 1
+    }
+  },
+  "apps/server/src/cli/policy.ts": {
+    "brand": {
+      ". Restart T3 Code to apply the installed": 1,
+      "No T3 Code server is running from": 1
+    }
+  },
+  "apps/server/src/cli/runningServer.ts": {
+    "brand": {
+      "The T3 Code server at": 2
+    }
+  },
+  "apps/server/src/cli/server.ts": {
+    "brand": {
+      "Run T3 Code in this terminal withou": 1,
+      "Run T3 Code in this terminal, with": 1
+    }
+  },
+  "apps/server/src/cli/service.ts": {
+    "brand": {
+      "Install T3 Code as a background service": 1,
+      "Keeps T3 Code running when agents fil": 1,
+      "Manage the T3 Code background service.": 1,
+      "Protect the T3 Code server from agents unde": 1,
+      "Protected T3 Code's OOM score; the server": 1,
+      "Protected T3 Code. Memory protection appl": 1,
+      "Queued a restart of the T3 Code service": 1,
+      "Remove T3 Code service protection?": 1,
+      "Removed T3 Code service protection. The": 1,
+      "Removed the T3 Code service.": 1,
+      "Restarted the T3 Code service": 1,
+      "Show whether the T3 Code background service is i": 1,
+      "Stop and remove the T3 Code background service.": 1,
+      "T3 Code service": 3,
+      "T3 Code service Status: not i": 1,
+      "T3 Code service Status: unava": 1,
+      "T3 Code service is already inst": 1,
+      "T3 Code service is already usin": 1,
+      "T3 Code service is not installe": 2,
+      "T3 Code service protection is n": 1,
+      "The T3 Code service serves": 2,
+      "` as the user that runs T3 Code, without sudo. It asks": 1,
+      "reserves memory for the T3 Code server, so the kernel t": 1
+    }
+  },
+  "apps/server/src/cli/theme.ts": {
+    "mention": {
+      "e a theme exported from T3 Code, or a seeded file with": 1
+    }
+  },
+  "apps/server/src/cli/thread.ts": {
+    "brand": {
+      ". Start T3 Code, then retry.": 1,
+      "Could not reach the T3 Code server at": 1,
+      "No T3 Code project matches '": 1,
+      "No running T3 Code server uses": 1,
+      "This T3 Code server has no": 1,
+      "r an answer. Open it in T3 Code to respond.": 1,
+      "tool. Update T3 Code, then retry.": 1
+    }
+  },
+  "apps/server/src/cli/triage.ts": {
+    "mention": {
+      "Investigate a T3 Code problem on this machine": 1
+    }
+  },
+  "apps/server/src/cli/uninstall.ts": {
+    "brand": {
+      "The T3 Code service serves": 1,
+      "lled. Thanks for trying T3 Code.": 1
+    }
+  },
+  "apps/server/src/cli/up.ts": {
+    "brand": {
+      "Remote access is off. T3 Code still runs here in the": 1,
+      "Restarting T3 Code. Running agent turns wi": 1,
+      "Update and restart T3 Code? Running agent turns wi": 1,
+      "Updating T3 Code. Running agent turns wi": 1,
+      "` to use T3 Code here.": 1,
+      "p remote access and the T3 Code background service.": 1,
+      "p remote access and the T3 Code background service. Acc": 1
+    }
+  },
+  "apps/server/src/cli/update.ts": {
+    "brand": {
+      "Installed T3 Code": 1,
+      "Switching T3 Code": 1,
+      "Updating T3 Code": 1
+    }
+  },
+  "apps/server/src/cli/updateProgress.ts": {
+    "brand": {
+      "Extracting T3 Code...": 1
+    }
+  },
+  "apps/server/src/cloud/ConnectReachability.ts": {
+    "brand": {
+      "Restart T3 Code so the tunnel uses the": 1,
+      "Restart T3 Code. If it stays down, chec": 1,
+      "Restart T3 Code. If it stays, run `t3 c": 1,
+      "connect`, then restart T3 Code so it applies the link.": 1,
+      "link` and then restart T3 Code.": 1
+    }
+  },
+  "apps/server/src/cloud/RelayClientLedger.ts": {
+    "preserve": {
+      "ient left by a previous T3 Code server": 1
+    }
+  },
+  "apps/server/src/cloud/bootService.ts": {
+    "brand": {
+      "<Description>T3 Code server</Description>": 1,
+      "Could not set up the T3 Code background service.": 1,
+      "Description=T3 Code server": 1,
+      "Lingering is disabled. T3 Code will stop when your las": 1,
+      "The T3 Code service on this machine": 1,
+      "systemd cannot run T3 Code from": 1
+    }
+  },
+  "apps/server/src/cloud/cliAuthHtml.ts": {
+    "brand": {
+      "T3 Code": 1,
+      "T3 Code (Dev)": 1,
+      "T3 Code (Nightly)": 1
+    }
+  },
+  "apps/server/src/cloud/relayResponse.ts": {
+    "brand": {
+      "3 Connect, then restart T3 Code on this machine.": 2,
+      "connect` again. Restart T3 Code after signing in.": 1,
+      "s date and time, update T3 Code, then restart it.": 2,
+      "trictions, then restart T3 Code.": 1
+    }
+  },
+  "apps/server/src/cloud/selfUpdate.ts": {
+    "brand": {
+      "erver is managed by the T3 Code desktop app on its mach": 1,
+      "ote updates require the T3 Code background service. Run": 1
+    }
+  },
+  "apps/server/src/desktopUpdate/DesktopAppUpdate.ts": {
+    "brand": {
+      "Could not reach the T3 Code desktop app on this mac": 1,
+      "Could not reach the T3 Code desktop app.": 1,
+      "The T3 Code desktop app on this mac": 1,
+      "was not started by the T3 Code desktop app, so it cann": 1
+    }
+  },
+  "apps/server/src/device/AgentDeviceShim.ts": {
+    "preserve": {
+      "This shell cannot reach T3 Code's device connection at": 1,
+      "e) { console.error(\"T3 Code's device connection at": 1,
+      "is out of date because T3 Code moved or updated its ru": 1,
+      "me)) { console.error(\"T3 Code manages this command's": 1
+    }
+  },
+  "apps/server/src/device/DeviceToolchain.ts": {
+    "brand": {
+      "om nodejs.org), restart T3 Code, then retry.": 1
+    }
+  },
+  "apps/server/src/device/EasDeviceHost.ts": {
+    "preserve": {
+      "T3 Code ·": 1
+    }
+  },
+  "apps/server/src/device/SshDeviceHost.ts": {
+    "brand": {
+      "he machine running this T3 Code server": 1,
+      "machine's devices, run T3 Code on it and connect to th": 1
+    }
+  },
+  "apps/server/src/feedback/FeedbackReport.ts": {
+    "preserve": {
+      "k is off. Turn it on in T3 Code under Settings > Labs,": 1
+    }
+  },
+  "apps/server/src/httpResponseErrorGuard.ts": {
+    "brand": {
+      "Starting T3 Code…": 1,
+      "ent=\"1\"><title>Starting T3 Code</title><style>:root{col": 1
+    }
+  },
+  "apps/server/src/issue/IssueService.ts": {
+    "brand": {
+      "No project in T3 Code is on": 1
+    }
+  },
+  "apps/server/src/mcp/AcpMcpStdioBridge.ts": {
+    "preserve": {
+      "T3 Code MCP": 1,
+      "T3 Code MCP bridge request fail": 1,
+      "T3 Code MCP endpoint responded": 2
+    }
+  },
+  "apps/server/src/mcp/McpHttpServer.ts": {
+    "preserve": {
+      "A valid T3 Code MCP credential is requi": 1,
+      "T3 Code": 1
+    }
+  },
+  "apps/server/src/mcp/McpInvocationContext.ts": {
+    "preserve": {
+      "an agent running inside T3 Code. This MCP client signed": 1
+    }
+  },
+  "apps/server/src/mcp/WorktreeMcpService.ts": {
+    "preserve": {
+      "an agent running inside T3 Code.": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/device/handlers.ts": {
+    "preserve": {
+      "Simlock pool (alpha in T3 Code). The lease returns it": 1,
+      "en the device closes or T3 Code restarts. If it is miss": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/feedback/tools.ts": {
+    "preserve": {
+      "lity, or anything about T3 Code the user asks you to se": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/issues/tools.ts": {
+    "preserve": {
+      "an issue to a thread so T3 Code shows it beside the thr": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/pullRequests/handlers.ts": {
+    "preserve": {
+      "T3 Code has no approval from th": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/theme/tools.ts": {
+    "preserve": {
+      "Read T3 Code's own themes and the gu": 1,
+      "Restyle T3 Code itself, only when the u": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/toolSearch/tools.ts": {
+    "preserve": {
+      "Load T3 Code tools you do not have y": 1
+    }
+  },
+  "apps/server/src/mcpApps/McpSignIn.ts": {
+    "brand": {
+      "ign MCP servers in from T3 Code.": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts": {
+    "brand": {
+      "d for sessions run from T3 Code, or run the task in the": 1,
+      "ts terminal pane, which T3 Code cannot show. Disable th": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts": {
+    "brand": {
+      "that T3 Code can't open.": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/ContextHandoffService.ts": {
+    "preserve": {
+      "story from the previous T3 Code orchestrator. Use it as": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/Orchestrator.ts": {
+    "brand": {
+      "T3 Code could not confirm that": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/ProviderTurnStartService.ts": {
+    "brand": {
+      "T3 Code could not start this tu": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/PullRequestWatchReactor.ts": {
+    "preserve": {
+      ") because the T3 Code server cannot use the h": 1,
+      "T3 Code stopped watching pull r": 2
+    }
+  },
+  "apps/server/src/orchestration-v2/RestartContinuation.ts": {
+    "brand": {
+      "T3 Code restarted and resumed t": 1,
+      "T3 Code restarted and stopped b": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/UserFacingErrors.ts": {
+    "brand": {
+      "The T3 Code server could not comple": 1,
+      "The T3 Code server could not open a": 1,
+      "The T3 Code server could not read i": 1,
+      "The T3 Code server could not read o": 1,
+      "The T3 Code server could not save t": 1,
+      "The T3 Code server database appears": 1,
+      "The T3 Code server database is busy": 1,
+      "The T3 Code server database is lock": 1,
+      "The T3 Code server database is read": 1,
+      "ning, check for another T3 Code process using the same": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/pullRequestWatch.ts": {
+    "preserve": {
+      "), which T3 Code is watching for you:": 1,
+      ", so T3 Code stopped watching it.": 1,
+      "T3 Code stopped watching after": 1,
+      "task requires. Each PR T3 Code still watches stays lin": 1,
+      "when you are done, and T3 Code wakes you on the next c": 2
+    }
+  },
+  "apps/server/src/peer/PeerClientPairing.ts": {
+    "preserve": {
+      "T3 Code client": 1
+    }
+  },
+  "apps/server/src/peer/PeerLinks.ts": {
+    "brand": {
+      "answered, but not as a T3 Code environment this versio": 1,
+      "runs a T3 Code version that cannot kee": 2
+    },
+    "preserve": {
+      "T3 Code ·": 1
+    }
+  },
+  "apps/server/src/peer/PeerThreadRelay.ts": {
+    "brand": {
+      "runs a T3 Code version that does not s": 1
+    }
+  },
+  "apps/server/src/persistence/DatabaseMaintenance.ts": {
+    "brand": {
+      "No existing T3 Code database was found in t": 1,
+      "Stop T3 Code server process": 1,
+      "Stop the T3 Code server and desktop app,": 1,
+      "abase open. Close other T3 Code apps and t3 commands on": 1
+    }
+  },
+  "apps/server/src/persistence/DatabaseStorage.ts": {
+    "brand": {
+      "Stop T3 Code on this machine, then r": 1
+    }
+  },
+  "apps/server/src/persistence/Sqlite.ts": {
+    "brand": {
+      "Another T3 Code process, usually a runn": 1,
+      "The T3 Code database at": 1,
+      "ace them with a backup. T3 Code creates a new database": 1,
+      "start. To recover, quit T3 Code, then move that file an": 1,
+      "t a SQLite database, so T3 Code cannot start. To recove": 1
+    }
+  },
+  "apps/server/src/policy/policyTemplates.ts": {
+    "brand": {
+      "\"settings\" object of a T3 Code policy. Each key is a s": 1,
+      ".instances\" object of a T3 Code policy: environment var": 1,
+      "Configures T3 Code for every user on this": 1,
+      "Disabled stops T3 Code from running the worktr": 1,
+      "Disabled stops T3 Code from sending product us": 1,
+      "Off stops T3 Code from checking for updat": 1,
+      "T3 Code": 1,
+      "T3 Code policy": 1,
+      "T3 Code policy for": 1,
+      "T3 Code policy is set: T3 Code will not start with pol": 1,
+      "T3 Code with managed policy sup": 1,
+      "What may connect to T3 Code on this machine. Witho": 1,
+      "chine. Without Remote, T3 Code only listens on this ma": 1,
+      "escription>Policies for T3 Code</description> <resour": 1,
+      "ired whenever any other T3 Code policy is set: T3 Code": 1,
+      "itions\"> <displayName>T3 Code</displayName> <descri": 1,
+      "om another browser into T3 Code's browser.": 1,
+      "r machines that receive T3 Code through device manageme": 1,
+      "s local servers through T3 Code: no in-app browser tabs": 1
+    }
+  },
+  "apps/server/src/preview/PreviewBrowserHost.ts": {
+    "preserve": {
+      "t3 browser setup`: lets T3 Code's headless browser use": 1
+    }
+  },
+  "apps/server/src/preview/PreviewTunnel.ts": {
+    "brand": {
+      "is this T3 Code server's own port.": 1,
+      "l is turned off on this T3 Code server.": 1
+    }
+  },
+  "apps/server/src/preview/ServerBrowser.ts": {
+    "preserve": {
+      "ze. Show or restore the T3 Code window and try again.": 1
+    }
+  },
+  "apps/server/src/preview/ServerBrowserPage.ts": {
+    "preserve": {
+      "ab, show or restore the T3 Code window and try again.": 1
+    }
+  },
+  "apps/server/src/project/ManagedProjectFolders.ts": {
+    "brand": {
+      "utside it. Then restart T3 Code.": 1
+    }
+  },
+  "apps/server/src/provider/AntigravityInstallation.ts": {
+    "brand": {
+      "longer works with this T3 Code release. Update it in A": 2
+    }
+  },
+  "apps/server/src/provider/AntigravityProvider.ts": {
+    "brand": {
+      "igravity is disabled in T3 Code settings.": 1
+    }
+  },
+  "apps/server/src/provider/ClaudeProvider.ts": {
+    "brand": {
+      "Claude is disabled in T3 Code settings.": 2
+    }
+  },
+  "apps/server/src/provider/CodexAuthCallbackPage.ts": {
+    "brand": {
+      "\">Return to T3 Code</a>": 1,
+      "Return to T3 Code and try signing in agai": 1,
+      "Return to T3 Code to continue. You can cl": 1,
+      "Returning to T3 Code. You're ready to contin": 1,
+      "· T3 Code</title>": 1
+    }
+  },
+  "apps/server/src/provider/CodexChatGptAuth.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "apps/server/src/provider/CodexInstallation.ts": {
+    "brand": {
+      "dex is not installed in T3 Code. Install it to continue": 1
+    }
+  },
+  "apps/server/src/provider/CodexProvider.ts": {
+    "brand": {
+      "Codex is disabled in T3 Code settings.": 2
+    },
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "apps/server/src/provider/ProviderAuthService.ts": {
+    "brand": {
+      "not support sign-in in T3 Code.": 1
+    }
+  },
+  "apps/server/src/provider/acp/AntigravityAcpSupport.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "apps/server/src/provider/providerCompatibility.ts": {
+    "brand": {
+      "compatibility with this T3 Code release.": 1,
+      "incompatible with this T3 Code release.": 1,
+      "upported range for this T3 Code release.": 1
+    }
+  },
+  "apps/server/src/provider/providerInstallation.ts": {
+    "brand": {
+      "manage installation in T3 Code.": 1,
+      "tup to install Codex in T3 Code.": 1
+    }
+  },
+  "apps/server/src/provider/providerMaintenanceRunner.ts": {
+    "brand": {
+      "command completed, but T3 Code could not verify the pr": 1,
+      "command completed, but T3 Code still detects an outdat": 1,
+      "incompatible with this T3 Code release. Review provide": 1
+    }
+  },
+  "apps/server/src/serverOwnership.ts": {
+    "brand": {
+      "A T3 Code background service set": 1,
+      "A T3 Code server already owns": 1
+    }
+  },
+  "apps/server/src/serverRuntimeStartup.ts": {
+    "brand": {
+      "tication required. Open T3 Code using the pairing URL.": 1
+    }
+  },
+  "apps/server/src/serviceLauncher.ts": {
+    "brand": {
+      "Another T3 Code service launcher still": 1,
+      "HOME is required by the T3 Code service launcher.": 1,
+      "T3 Code needs at least": 1,
+      "rvice-launcher] Another T3 Code server owns this T3 hom": 1
+    }
+  },
+  "apps/server/src/startupAccess.ts": {
+    "brand": {
+      "T3 Code server is ready.": 1
+    }
+  },
+  "apps/server/src/textGeneration/textGeneratorDrivers.ts": {
+    "brand": {
+      "returned a reply T3 Code couldn't read.": 1
+    }
+  },
+  "apps/server/src/triage/triagePrompt.ts": {
+    "preserve": {
+      "# T3 Code triage context Generat": 1,
+      "# T3 Code triage playbook You ar": 1,
+      "A T3 Code user is having a proble": 1,
+      "a support engineer for T3 Code (https://github.com/pin": 1,
+      "are a thread inside the T3 Code server described above.": 1,
+      "ending on it: - How is T3 Code running on this machine": 1,
+      "from the T3 Code app": 1,
+      "his session runs inside T3 Code You are a thread insid": 1,
+      "ixes. Do not patch the T3 Code source as a fix. A good": 1,
+      "ons exactly: it is your T3 Code triage playbook, and it": 1,
+      "the T3 Code app": 1
+    }
+  },
+  "apps/server/src/vcs/GitVcsDriver.ts": {
+    "preserve": {
+      "T3 Code": 4
+    }
+  },
+  "apps/web/index.html": {
+    "brand": {
+      "<title>T3 Code</title>": 1,
+      "le-touch-icon.png\" alt=\"T3 Code\" />": 1,
+      "shell-card\" aria-label=\"T3 Code splash screen\">": 1
+    }
+  },
+  "apps/web/public/manifest.webmanifest": {
+    "brand": {
+      "\"name\": \"T3 Code\",": 1,
+      "\"short_name\": \"T3 Code\",": 1
+    }
+  },
+  "apps/web/src/branding.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/chat/TimelineAssistantRows.tsx": {
+    "brand": {
+      "T3 Code": 2
+    }
+  },
+  "apps/web/src/components/chat/turnDetailAnnouncement.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/chat/useSystemComposerBanners.tsx": {
+    "preserve": {
+      "noun, the T3 Code server": 1
+    }
+  },
+  "apps/web/src/components/mcp/UseInAnotherAppDialog.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/settings/IntegrationsSettings.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/settings/ProviderSettingsForm.tsx": {
+    "brand": {
+      "Leave blank to let T3 Code spawn the server when n": 1
+    }
+  },
+  "apps/web/src/components/settings/ThemePreviewCircles.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/sidebar/UpdateEverythingDialog.tsx": {
+    "brand": {
+      "T3 Code": 2
+    }
+  },
+  "apps/web/src/components/ui/standalone-page.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/workflows/WorkflowsPage.tsx": {
+    "preserve": {
+      "a T3 Code server to pick": 1
+    }
+  },
+  "apps/web/src/connection/clientMetadata.ts": {
+    "brand": {
+      "T3 Code Desktop": 1,
+      "T3 Code Web": 1
+    }
+  },
+  "apps/web/src/desktopAppActivation.ts": {
+    "brand": {
+      "T3 Code could not add the proje": 1,
+      "T3 Code could not open a new th": 2
+    }
+  },
+  "apps/web/src/factory/WorkPage.tsx": {
+    "preserve": {
+      "a T3 Code server to pick": 1
+    }
+  },
+  "apps/web/src/index.css": {
+    "preserve": {
+      "/* Keep the original T3 Code artwork palettes as the": 1
+    }
+  },
+  "apps/web/src/lib/bootError.ts": {
+    "brand": {
+      "Could not update T3 Code.": 1,
+      "T3 Code failed to start": 2,
+      "T3 Code failed to start.": 1
+    }
+  },
+  "apps/web/vite.config.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "packages/client-runtime/src/connection/diagnosis.ts": {
+    "brand": {
+      "T3 Code connection to": 1
+    }
+  },
+  "packages/client-runtime/src/state/peerPairingCode.ts": {
+    "brand": {
+      "T3 Code link": 1
+    }
+  },
+  "packages/contracts/src/browserImport.ts": {
+    "brand": {
+      "Give T3 Code Full Disk Access in Sys": 1
+    }
+  },
+  "packages/contracts/src/device.ts": {
+    "brand": {
+      "om nodejs.org), restart T3 Code, then retry.": 1
+    }
+  },
+  "packages/contracts/src/managedPolicy.ts": {
+    "brand": {
+      "manages T3 Code updates.": 1
+    }
+  },
+  "packages/contracts/src/orchestrationV2.ts": {
+    "preserve": {
+      "[T3 Code: scheduled task": 1,
+      "[T3 Code: the agent in T3 thread": 2,
+      "[T3 Code: this message came thro": 1,
+      "is message came through T3 Code's tools, not from the u": 1
+    }
+  },
+  "packages/contracts/src/preview.ts": {
+    "brand": {
+      "es a process group with T3 Code, an agent, or a termina": 1
+    }
+  },
+  "packages/contracts/src/pullRequest.ts": {
+    "brand": {
+      "No project in T3 Code is on": 1,
+      "is not a project in T3 Code. Add it as a project to": 1
+    }
+  },
+  "packages/contracts/src/relay.ts": {
+    "preserve": {
+      "T3 Code Relay API": 1
+    }
+  },
+  "packages/contracts/src/t3ProjectFile.ts": {
+    "brand": {
+      "environment setting in T3 Code overrides this.": 1,
+      "he script, shown in the T3 Code scripts menu.": 1,
+      "l command executed in a T3 Code terminal at the project": 1,
+      "members can import into T3 Code.": 1,
+      "o.svg\"). Checked before T3 Code's built-in icon locatio": 1,
+      "oject configuration for T3 Code (t3.json at the reposit": 1,
+      "pens this repository in T3 Code.": 1,
+      "per-project setting in T3 Code overrides this; when ne": 1,
+      "positories, in place of T3 Code's own worktrees and lin": 1,
+      "the project folder that T3 Code should leave out of the": 1,
+      "what create generated. T3 Code removes the checkouts i": 1
+    }
+  },
+  "packages/provider-acp-registry/src/server/driver.ts": {
+    "brand": {
+      "Registry is disabled in T3 Code settings.": 1,
+      "s in provider settings. T3 Code will detect it on the n": 1
+    }
+  },
+  "packages/provider-acp/src/server/adapter.ts": {
+    "brand": {
+      ", so T3 Code stopped the turn and re": 1
+    }
+  },
+  "packages/provider-acp/src/server/mcpOverAcpBridge.ts": {
+    "preserve": {
+      "T3 Code MCP endpoint did not an": 1,
+      "T3 Code MCP endpoint rejected d": 1,
+      "T3 Code MCP endpoint responded": 1
+    }
+  },
+  "packages/provider-core/src/server/compatibility.ts": {
+    "brand": {
+      "does not work with this T3 Code release.": 1
+    }
+  },
+  "packages/provider-core/src/server/failure.ts": {
+    "brand": {
+      "EPERM). On macOS, allow T3 Code under System Settings >": 1
+    }
+  },
+  "packages/provider-core/src/server/maintenanceResolver.ts": {
+    "brand": {
+      "is out. T3 Code runs": 1
+    }
+  },
+  "packages/provider-core/src/server/orchestrationInstructions.ts": {
+    "preserve": {
+      "## T3 Code browser When browser w": 1,
+      "## T3 Code devices When a task ne": 1,
+      "## T3 Code interaction mode: Defau": 1,
+      "## T3 Code interaction mode: Plan": 1,
+      "## T3 Code orchestration Ordinary": 1,
+      "is mode as active until T3 Code supplies a different in": 2
+    }
+  },
+  "packages/provider-core/src/server/runtimeInstructions.ts": {
+    "preserve": {
+      "e user asks. Only about T3 Code, never the user's code": 1,
+      "er corrects how you use T3 Code, or a T3 capability you": 1,
+      "ked: you are running in T3 Code through the": 1,
+      "the user can open it in T3 Code's files viewer.</runtim": 1
+    }
+  },
+  "packages/provider-core/src/server/textGenerationPrompts.ts": {
+    "preserve": {
+      "e title for an existing T3 Code thread so the user can": 1,
+      "the user recognize this T3 Code thread weeks later. Ret": 1
+    }
+  },
+  "packages/provider-cursor/src/server/adapter.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "packages/provider-cursor/src/server/auth.ts": {
+    "preserve": {
+      "T3 Code -": 1
+    }
+  },
+  "packages/provider-cursor/src/server/status.ts": {
+    "brand": {
+      "Cursor is disabled in T3 Code settings.": 2,
+      "s a paid plan to run in T3 Code. Upgrade the account th": 1,
+      "s a paid plan to run in T3 Code. Upgrade this account o": 1
+    }
+  },
+  "packages/provider-cursor/src/server/textGeneration.ts": {
+    "brand": {
+      "Cursor is disabled in T3 Code settings.": 1
+    }
+  },
+  "packages/provider-fx/src/server/status.ts": {
+    "brand": {
+      "fx is disabled in T3 Code settings.": 2
+    }
+  },
+  "packages/provider-grok/src/server/status.ts": {
+    "brand": {
+      "Grok is disabled in T3 Code settings.": 2
+    }
+  },
+  "packages/provider-kiro/src/server/status.ts": {
+    "brand": {
+      "Kiro is disabled in T3 Code settings.": 2
+    }
+  },
+  "packages/provider-muse/src/server/adapter.ts": {
+    "brand": {
+      "onversation rollback in T3 Code.": 1,
+      "support native forks in T3 Code.": 1
+    }
+  },
+  "packages/provider-muse/src/server/sdk.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "packages/provider-muse/src/server/status.ts": {
+    "brand": {
+      "use Code is disabled in T3 Code settings.": 1
+    }
+  },
+  "packages/provider-muse/src/server/textGeneration.ts": {
+    "brand": {
+      "T3 Code text generation cannot": 2
+    }
+  },
+  "packages/provider-opencode/src/server/OpenCodeServerLedger.ts": {
+    "brand": {
+      "rver left by a previous T3 Code server": 1
+    }
+  },
+  "packages/provider-opencode/src/server/status.ts": {
+    "brand": {
+      "OpenCode is disabled in T3 Code settings.": 2,
+      "OpenCode is disabled in T3 Code settings. A server URL": 2
+    }
+  },
+  "packages/provider-opencode/src/server/textGeneration.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "packages/provider-opencode/src/server/v2/adapter.ts": {
+    "brand": {
+      ", which T3 Code can't show. The questio": 1,
+      "Could not add T3 Code's MCP server to OpenCod": 1,
+      "T3 Code lost its connection to": 1,
+      "clined an OpenCode form T3 Code cannot show.": 1,
+      "is waiting on a request T3 Code couldn't answer.": 1,
+      "s turns from an earlier T3 Code version, so it can't be": 1,
+      "urn with an error while T3 Code was reconnecting.": 1
+    }
+  },
+  "packages/provider-opencode/src/server/v2/textGeneration.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "packages/provider-opencode/src/settings.ts": {
+    "brand": {
+      "Leave blank to let T3 Code spawn the server when n": 1
+    }
+  },
+  "packages/provider-pi/src/server/adapter.ts": {
+    "brand": {
+      "T3 Code's Pi extension did not": 1
+    }
+  },
+  "packages/provider-pi/src/server/mcpExtensionSource.ts": {
+    "preserve": {
+      ": \"Set the service tier T3 Code sends with provider req": 1,
+      "i's launch arguments in T3 Code settings; to keep them": 1,
+      "olName} was declined in T3 Code.` }; } }); con": 1
+    }
+  },
+  "packages/provider-pi/src/server/mcpInjection.ts": {
+    "brand": {
+      "' is controlled by T3 Code and cannot be overridde": 1,
+      "' is not supported by T3 Code.": 1
+    }
+  },
+  "packages/provider-pi/src/server/status.ts": {
+    "brand": {
+      "Pi is available, but T3 Code could not refresh its m": 1,
+      "Pi is disabled in T3 Code settings.": 2,
+      "T3 Code could not determine the": 1
+    }
+  },
+  "packages/provider-pi/src/server/textGeneration.ts": {
+    "brand": {
+      "T3 Code could not determine the": 1
+    }
+  },
+  "packages/shared/src/codexAuthCallback.ts": {
+    "brand": {
+      "ent=\"light dark\"><title>T3 Code</title><style>body{font": 1,
+      "ody><main><h1>Return to T3 Code</h1><p>Your sign-in res": 1,
+      "onse has been received. T3 Code is finishing the connec": 1,
+      "ste the redirect URL in T3 Code.": 1
+    }
+  },
+  "packages/shared/src/codexAuthHandoff.ts": {
+    "brand": {
+      "Invalid T3 Code return address.": 1
+    }
+  },
+  "packages/shared/src/managedPolicyFile.ts": {
+    "brand": {
+      "T3 Code cannot use the managed": 1,
+      "is not a T3 Code policy key": 2,
+      "is not a T3 Code policy value": 1,
+      "istry reader; reinstall T3 Code": 1,
+      "policy whenever another T3 Code policy is set": 1,
+      "this T3 Code install cannot load its": 1
+    }
+  },
+  "packages/shared/src/otelEnvironment.ts": {
+    "brand": {
+      ", which T3 Code does not export to, so": 1
+    }
+  },
+  "packages/shared/src/promptLinks.ts": {
+    "brand": {
+      "characters, so T3 Code did not open it.": 1,
+      "link names a repository T3 Code cannot read.": 1,
+      "nk names a pull request T3 Code cannot read.": 1,
+      "so it may be malicious. T3 Code did not open it.": 1
+    }
+  },
+  "packages/shared/src/relayClient.ts": {
+    "brand": {
+      "T3 Code does not provide a mana": 1
+    }
+  },
+  "packages/shared/src/themeCss.ts": {
+    "preserve": {
+      "Themes restyle T3 Code on web and desktop. Mob": 1,
+      "et `t3-code`, the stock T3 Code theme, or another built": 1
+    }
+  },
+  "packages/shared/src/usageLimits.ts": {
+    "mention": {
+      "sing my ChatGPT plan in T3 Code. Could you increase our": 1
+    }
+  },
+  "packages/source-control-forgejo/src/server/ForgejoPullRequestProvider.ts": {
+    "brand": {
+      "auth add-token` on the T3 Code server. If fj is missin": 1
+    }
+  },
+  "packages/source-control-gitcafe/src/server/GitCafePullRequestProvider.ts": {
+    "brand": {
+      "from T3 Code.": 1
+    }
+  },
+  "packages/source-control-github/src/server/githubStackRebase.ts": {
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "packages/source-control-github/src/shared/definition.ts": {
+    "mention": {
+      "T3 Code for GitHub": 1
+    }
+  },
+  "packages/source-control-tanstack-source/src/server/TanStackSourcePullRequestProvider.ts": {
+    "brand": {
+      "from T3 Code.": 1
+    }
+  },
+  "packages/ssh/src/auth.ts": {
+    "brand": {
+      "ET\" exit 0 fi printf 'T3 Code ssh-askpass invoked wit": 1,
+      "} process.stderr.write(\"T3 Code ssh-askpass invoked wit": 1
+    },
+    "preserve": {
+      "sh via SSH_ASKPASS when T3 Code re-runs ssh with a cach": 2
+    }
+  },
+  "scripts/build-desktop-artifact.ts": {
+    "brand": {
+      "Commands you run in T3 Code may need access to your": 1,
+      "Commands you run in T3 Code may need to add events": 1,
+      "Commands you run in T3 Code may need to read and wr": 1,
+      "T3 Code": 3,
+      "T3 Code (Nightly)": 1,
+      "T3 Code captures the active win": 1,
+      "T3 Code connects to devices on": 1,
+      "T3 Code is an open-source deskt": 1,
+      "T3 Code lets commands run by te": 3,
+      "T3 Code transcribes your dictat": 1,
+      "a desktop artifact for T3 Code.": 1
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "keep": [
+    {
+      "hash": "5765f408ae142259",
+      "english": "Get T3 Code",
+      "why": "The phone app on offer is upstream's."
+    },
+    {
+      "hash": "0070a15f6b693068",
+      "english": "Use T3 Code on your phone",
+      "why": "The phone app on offer is upstream's."
+    },
+    {
+      "hash": "0f7c08d8284fee68",
+      "english": "T3 Code app for iPhone and Android",
+      "why": "The phone app on offer is upstream's."
+    },
+    {
+      "hash": "3260726e13a6882b",
+      "english": "Install T3 Code on your phone and sign in to T3 Connect to get push notifications and Live Activities.",
+      "why": "The phone app on offer is upstream's."
+    },
+    {
+      "hash": "a76da92cec318964",
+      "english": "Enjoying T3 Code?",
+      "why": "The prompt asks for a star on upstream's repository."
+    },
+    {
+      "hash": "eaaab38a83bf32cf",
+      "english": "It really helps T3 Code grow.",
+      "why": "The prompt asks for a star on upstream's repository."
+    },
+    {
+      "hash": "09b4af0d2181cbbb",
+      "english": "Drop T3 Code or VS Code .json files",
+      "why": "T3 Code theme files are upstream's format, which the fork reads."
+    },
+    {
+      "hash": "54576be78e68ef2e",
+      "english": "The T3 Code GNOME extension lets you capture other windows and bring them into your draft. Sign out once after installing.",
+      "why": "The GNOME extension keeps upstream's name and UUID."
+    },
+    {
+      "hash": "badde72b8abcf6f1",
+      "english": "Enable T3 Code SnapShots to start capturing windows.",
+      "why": "The GNOME extension keeps upstream's name and UUID."
+    },
+    {
+      "hash": "ccf65aac5ca40975",
+      "english": "Check T3 Code SnapShots in GNOME Extensions, then try again.",
+      "why": "The GNOME extension keeps upstream's name and UUID."
+    }
+  ],
+  "replace": [
+    {
+      "file": "apps/web/src/components/sidebar/SidebarChrome.tsx",
+      "find": "<T3Wordmark aria-label=\"T3\" className=",
+      "replace": "<T3Wordmark aria-hidden className=",
+      "why": "The mark beside the name is decoration."
+    },
+    {
+      "file": "apps/web/src/components/sidebar/SidebarChrome.tsx",
+      "find": "{\"Code\"}",
+      "replace": "{\"T3 Factory\"}",
+      "why": "The sidebar wordmark spells the product name."
+    },
+    {
+      "file": "apps/web/src/components/ui/standalone-page.tsx",
+      "find": "<span className=\"text-lg font-medium tracking-tight\">Code</span>",
+      "replace": "<span className=\"text-lg font-medium tracking-tight\">T3 Factory</span>",
+      "why": "Standalone pages spell the product name beside the mark."
+    },
+    {
+      "file": "apps/mobile/src/components/CompactBrandTitle.tsx",
+      "find": "const WORDMARK_SUFFIX = \"Code\";",
+      "replace": "const WORDMARK_SUFFIX = \"T3 Factory\";",
+      "why": "The compact title spells the product name beside the mark."
+    },
+    {
+      "file": "apps/web/src/components/onboarding/WelcomePage.tsx",
+      "find": "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {\n  const messages = useMessages();",
+      "replace": "function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {\n  const gt = useGT();\n  const messages = useMessages();",
+      "why": "The usage-data footer below needs the string function."
+    },
+    {
+      "file": "apps/web/src/components/onboarding/WelcomePage.tsx",
+      "find": "      {telemetryOff === undefined ? (\n        <T>\n          T3 Code collects anonymous usage data to improve the app. To opt out, see the{\" \"}\n          <a\n            className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n            href={PRIVACY_POLICY_URL}\n            target=\"_blank\"\n            rel=\"noreferrer noopener\"\n          >\n            privacy policy\n          </a>\n          .\n        </T>\n      ) : (\n        <>\n          {telemetryOff}{\" \"}\n          <T>\n            See the{\" \"}\n            <a\n              className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n              href={PRIVACY_POLICY_URL}\n              target=\"_blank\"\n              rel=\"noreferrer noopener\"\n            >\n              privacy policy\n            </a>\n            .\n          </T>\n        </>\n      )}\n",
+      "replace": "      {telemetryOff ?? gt(__msg:usage-data-short__)}{\" \"}\n      <a\n        className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n        href={PRIVACY_POLICY_URL}\n        target=\"_blank\"\n        rel=\"noreferrer noopener\"\n      >\n        {gt(__msg:view-upstream-policy__)}\n      </a>\n",
+      "why": "The packaged app sends no usage data and has no privacy policy of its own."
+    },
+    {
+      "file": "apps/web/src/components/settings/SettingsPanels.tsx",
+      "find": "          description={\n            telemetryOff === undefined\n              ? gt(\"How we handle your data, including the anonymous usage data T3 Code collects.\")\n              : gt(\"How we handle your data. {telemetryOff}\", { telemetryOff })\n          }\n",
+      "replace": "          description={`${gt(__msg:privacy-policy__)} ${telemetryOff ?? gt(__msg:usage-data__)}`}\n",
+      "why": "The linked policy is T3 Tools' and the packaged app sends no usage data."
+    },
+    {
+      "file": "apps/web/src/components/settings/SettingsPanels.tsx",
+      "find": "<T>View policy</T>",
+      "replace": "{gt(__msg:view-upstream-policy__)}",
+      "why": "The button names whose policy it opens."
+    },
+    {
+      "file": "apps/web/src/components/settings/SettingsPanels.tsx",
+      "find": "        <MobileAppSettingsRow />\n",
+      "replace": "        <SettingsRow id=\"factory-unofficial\" title=\"T3 Factory\" description={gt(__msg:unofficial__)} />\n        <MobileAppSettingsRow />\n",
+      "why": "About says this is an unofficial fork."
+    },
+    {
+      "file": "apps/mobile/src/features/settings/SettingsAboutRouteScreen.tsx",
+      "find": "        <AppSettingsSection />\n",
+      "replace": "        <AppSettingsSection />\n        <Text className=\"px-2 text-sm leading-normal text-foreground-muted\">\n          {gt(__msg:unofficial__)}\n        </Text>\n",
+      "why": "About says this is an unofficial fork."
+    },
+    {
+      "file": "apps/web/src/components/clerk/MobileClientsUserProfilePage.logic.ts",
+      "find": "· T3 Code ${device.appVersion}",
+      "replace": "· v${device.appVersion}",
+      "why": "A registered phone may run either app, and its record does not say which."
+    },
+    {
+      "file": "apps/mobile/src/components/brandAssets.ts",
+      "find": "../../../../assets/",
+      "replace": "../../../../factory/brand/art/assets/",
+      "why": "The in-app mark is Factory's."
+    },
+    {
+      "file": "apps/desktop/src/backend/DesktopHomeOwner.ts",
+      "find": "\"Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.\"",
+      "replace": "__msg:home-owned__",
+      "why": "Stopping a process and disabling a configured service are different steps."
+    },
+    {
+      "file": "apps/desktop/src/wsl/DesktopWslBackend.ts",
+      "find": "Stop that server or pair with it, or try `t3 update` in the distro. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI in the distro. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command.",
+      "replace": "Stop that process or pair with it. If a background service is configured for this T3 home, also disable it in the distro with systemd, or it starts again.",
+      "why": "Upstream's CLI commands would install and manage upstream's service."
+    },
+    {
+      "file": "apps/web/src/lib/bootError.ts",
+      "find": "const DOWNLOAD_URL = \"https://t3.codes/download\";",
+      "replace": "const DOWNLOAD_URL = \"https://github.com/Codeseys-Labs/t3factory/blob/factory/docs/user/factory.md#if-it-will-not-start\";",
+      "why": "Nothing publishes a Factory build, so recovery opens the guide, as the desktop recovery screen does (#204)."
+    },
+    {
+      "file": "apps/web/src/lib/bootError.ts",
+      "find": "const ISSUE_URL = \"https://github.com/pingdotgg/t3code/issues/new\";",
+      "replace": "const ISSUE_URL = \"https://github.com/Codeseys-Labs/t3factory/issues/new\";",
+      "why": "Factory's bugs go to Factory's tracker."
+    },
+    {
+      "file": "apps/web/src/lib/bootError.ts",
+      "find": "          link(\n            nightly ? `${DOWNLOAD_URL}?channel=nightly` : DOWNLOAD_URL,\n            nightly\n              ? \"Download and reinstall the latest nightly build\"\n              : \"Download and reinstall T3 Code\",\n          ),\n",
+      "replace": "          link(DOWNLOAD_URL, \"What to try if it will not start\"),\n",
+      "why": "There is no download to reinstall from."
+    },
+    {
+      "file": "apps/web/src/lib/bootError.ts",
+      "find": "    element(\"div\", {}, [\n      element(\"p\", {\n        textContent:\n          \"Run this on the computer that runs T3 Code. Your agent can check the local logs and help you file a bug report.\",\n      }),\n      element(\"div\", { id: \"boot-error-command\" }, [command, copyCommand]),\n    ]),\n",
+      "replace": "    // No triage command: `t3 triage` files its report with upstream.\n",
+      "why": "`t3 triage` files with upstream's repository, and Factory has no triage tool of its own."
+    },
+    {
+      "file": "apps/server/src/project/ManagedProjectFolders.ts",
+      "find": "\"Created in [T3 Code](https://t3.codes).\",",
+      "replace": "\"Created in T3 Factory.\",",
+      "why": "Factory writes this README, and the link was upstream's site."
+    },
+    {
+      "file": "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.tsx",
+      "find": "        <T>\n          When the app crashes or hits an error, it sends the error message, the stack trace, the\n          app version, and the device model and OS version to the T3 Code team. Each launch also\n          sends startup timings. Reports carry a random ID for this install.\n        </T>\n",
+      "replace": "        {gt(__msg:diagnostics-crash__)}\n",
+      "why": "A configured relay or trace token does not say who runs the service it reaches."
+    },
+    {
+      "file": "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.tsx",
+      "find": "        {gt(\n          \"When the app connects to a computer through {product}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.\",\n          { product: \"T3 Connect\" },\n        )}\n",
+      "replace": "        {gt(__msg:diagnostics-connect__)}\n",
+      "why": "A configured relay or trace token does not say who runs the service it reaches."
+    },
+    {
+      "file": "apps/mobile/src/features/cloud/ConnectOnboardingRouteScreen.tsx",
+      "find": "\"Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.\"",
+      "replace": "__msg:diagnostics-onboarding__",
+      "why": "A configured relay or trace token does not say who runs the service it reaches."
+    }
+  ]
+}

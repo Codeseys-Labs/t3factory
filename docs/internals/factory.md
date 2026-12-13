@@ -121,7 +121,7 @@ The pack parses feeds itself because a workflow file can import only Node built-
 
 ## Keeping up with upstream
 
-Every edit to an upstream file is a possible conflict on every merge, so each is counted and capped. [`factory/seams.json`](../../factory/seams.json) lists the files Factory owns, the upstream files it may edit by hand (the seams, at most fifteen, each with a `maxAdded` line budget), and the generated files. [`scripts/factory-seams.ts`](../../scripts/factory-seams.ts) compares `HEAD` with its merge base and fails on any other change, on a deleted or renamed upstream file, on a seam exceeding `maxAdded`, and on a seam that no longer differs. Most seams register a service or a UI entry. The turn-start, adapter and MCP seams also enforce decisions at the point where upstream starts a provider process or admits a tool call. Factory-owned code defines those policies. The service is read in `ws.ts` through `FactoryTasks.orDisabled`, which needs no context, so upstream's own tests of that file stay untouched.
+Every edit to an upstream file is a possible conflict on every merge, so each is counted and capped. [`factory/seams.json`](../../factory/seams.json) lists the files Factory owns, the upstream files it may edit by hand (the seams, at most seventeen, each with a `maxAdded` line budget), and the generated files. [`scripts/factory-seams.ts`](../../scripts/factory-seams.ts) compares `HEAD` with its merge base and fails on any other change, on a deleted or renamed upstream file, on a seam exceeding `maxAdded`, and on a seam that no longer differs. Most seams register a service or a UI entry. The turn-start, adapter and MCP seams also enforce decisions at the point where upstream starts a provider process or admits a tool call. Factory-owned code defines those policies. The service is read in `ws.ts` through `FactoryTasks.orDisabled`, which needs no context, so upstream's own tests of that file stay untouched.
 
 The seams together also have one budget, `maxAddedTotal` in `seams.json`. An additional seam, or a larger cap, is admitted only when a zero-seam design fails on a named missing upstream API, the patch delegates policy to Factory-owned code, and the manifest explains the boundary and when the seam can be removed.
 
@@ -133,7 +133,7 @@ The fork adds no dependencies, so the lockfile stays upstream's, and CI checks i
 
 The Factory app has to run on the same Windows machine as T3 Code and T3 Factory v1. An identifier it shares with either, such as the app id, the link scheme, the profile folder, the home or the `t3` command, can take over that install's links, profile, command or data. So every one of them differs, and the build neither updates itself nor puts `t3` on the `PATH` by itself.
 
-Branding at run time would edit nine or more upstream files, and the seam budget is reserved for integration with the running app. So the tracked tree stays upstream's, and [`factory-desktop.ts`](../../scripts/factory-desktop.ts) applies the identity to a staged export of one exact commit, just before that copy's own `scripts/build-desktop-artifact.ts` runs. Each entry in [`overlay.json`](../../factory/desktop/overlay.json) replaces one literal with another and says why in one sentence. The script caps how many there may be, because each is upkeep at every upstream sync.
+The tracked tree stays upstream's, and [`factory-desktop.ts`](../../scripts/factory-desktop.ts) applies the identity to a staged export of one exact commit, just before that copy's own `scripts/build-desktop-artifact.ts` runs. Each entry in [`overlay.json`](../../factory/desktop/overlay.json) replaces one literal with another and says why in one sentence. The script caps how many there may be, because each is upkeep at every upstream sync.
 
 The link scheme is the entry with the widest reach. Upstream uses one constant for the scheme Windows is told about and for the address the window loads from, and the bundled Clerk library registers that scheme with Windows at every start. Keeping `t3code` would hand stock T3 Code's links to Factory the first time Factory ran. Changing it moves the window to `t3code-factory://app`, so the server's trusted origins and the provider sign-in return check each need an entry too, or the app is refused by its own server.
 
@@ -146,6 +146,30 @@ A packaged build has no checkout, so the server cannot read `factory/workflows`,
 The Work page prepares a short first message. The Orchestrator retrieves the installed skill through its scoped workflow tool, so even a resumed turn can read the current instructions without filesystem access.
 
 The install has to finish before the workflow runtime first reads the folder: a reload loads top-level files again, but Node keeps the `lib/` helpers they import for the life of the process. The `FactoryTasks` layer is built after the runtime, so `FactoryTasks.withFactoryRuntime` provides the install layer to the workflow runtime before exposing its store commands. A provided layer is built first, so no restart follows a first start or a new build. That is the fifth Factory line in that seam.
+
+## Name and artwork
+
+Upstream's sources keep saying T3 Code. [`factory/brand`](../../factory/brand/rules.json) renames the product as it builds: web and mobile JavaScript through a Vite plugin and a Metro transform worker, and the server, desktop main process, packaging text and artwork when `factory-desktop.ts` stages a build. A server or desktop main process run straight from a checkout therefore still says T3 Code.
+
+Mobile is renamed only in part: the text of its JavaScript screens and the mark drawn inside the app. The launcher name, icons and splash art, native Swift and Kotlin strings, the permission text in `app.config.ts`, URL schemes and bundle and package IDs stay upstream's until Factory ships a mobile build of its own. New IDs only make sense with a separate distribution.
+
+The build renames `gt()`, `msg()` and `<T>` messages (a translator is recognised only when its binding or declared type traces back to a GT import, and only a template's own words change), the translation catalogs, and the mentions [`inventory.json`](../../factory/brand/inventory.json) lists under `brand`. It never rewrites a message at run time, so a path or provider output that contains "T3 Code" arrives as written.
+
+The inventory accounts for every other mention too, as `mention` (it means T3 Code itself) or `preserve` (not renamed: text a model reads, identifiers, protocol and file markers, logs). A string a person also sees stays `preserve` while an agent receives it, as pull request watch updates and tool errors are: renaming it changes model input, which needs [evals](../../evals/README.md). Each is named by the words around it, with a count, so `node scripts/factory-brand.ts check`, which Factory CI runs, fails when upstream adds, moves or rewords one. Classify that mention; do not add a rule that covers a whole file.
+
+The check reads decoded text, and joins what a source file spells out in pieces: `+` between literals, literal template substitutions, and JSX text beside `{"…"}`. The build renames none of those joins, so such a mention needs a `replace` rule or a class. The check runs no code, so it cannot see a name that is:
+
+- assembled from a variable, a constant, a function call or `join()`;
+- split across elements, such as `<b>T3</b> Code`;
+- split across lines of a file that is not TypeScript (JavaScript, JSON, HTML and so on are read line by line);
+- written without a space or in another case, such as `T3Code`, `T3-Code` or `t3 code`;
+- in a comment, an image, a test, or a file outside the folders [`transform.cjs`](../../factory/brand/transform.cjs) scans, which leaves out mobile's native sources and app config.
+
+A renamed message keeps upstream's catalog key, passed as `$_hash` or `_hash`, so translations still resolve. One kind cannot: `msg()` with placeholders and no options, whose variables arrive at `m()` later. Passing it a hash would drop them, so each catalog also carries it under the renamed English's own key.
+
+**Restart the bundler after changing anything in `factory/brand`.** The Vite plugin and Metro read the rules, messages and inventory once, when they start, and neither watches them.
+
+Factory's own sentences that replace upstream's live with their translations in `messages.json`, not in the catalogs, so upstream's i18n tooling never sees them. Tests are built without the rename and assert upstream's text.
 
 ## Pinned third-party assets
 

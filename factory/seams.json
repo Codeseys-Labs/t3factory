@@ -1,6 +1,6 @@
 {
   "base": "origin/main",
-  "maxAddedTotal": 88,
+  "maxAddedTotal": 91,
   "owned": [
     "factory/**",
     "packages/contracts/src/factory.ts",
@@ -38,7 +38,7 @@
     {
       "path": "apps/server/src/orchestration-v2/runtimeLayer.ts",
       "maxAdded": 9,
-      "reason": "Wrap policy resolution until upstream supports thread-bound policies."
+      "why": "Wrap policy resolution until upstream supports thread-bound policies."
     },
     {
       "path": "apps/server/src/observability/RpcInstrumentation.ts",
@@ -67,17 +67,27 @@
     {
       "path": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
       "maxAdded": 5,
-      "reason": "Refuse before opening a provider or sending a turn; remove when runtime policies can veto a turn."
+      "why": "Refuse before opening a provider or sending a turn; remove when runtime policies can veto a turn."
     },
     {
       "path": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
       "maxAdded": 8,
-      "reason": "Install scoped SDK options and replace a live process when the boundary changes; remove when adapters accept a tool-only policy."
+      "why": "Install scoped SDK options and replace a live process when the boundary changes; remove when adapters accept a tool-only policy."
     },
     {
       "path": "apps/server/src/mcp/McpHttpServer.ts",
       "maxAdded": 22,
-      "reason": "Register Factory tools and check their profile at the shared transport boundary until upstream has a scoped registration API."
+      "why": "Register Factory tools and check their profile at the shared transport boundary until upstream has a scoped registration API."
+    },
+    {
+      "path": "apps/web/vite.config.ts",
+      "maxAdded": 2,
+      "why": "Registers the build-time brand plugin, which only the bundler config can do. Remove when upstream reads the product name from build configuration, or the fork stops renaming the web client."
+    },
+    {
+      "path": "apps/mobile/metro.config.js",
+      "maxAdded": 1,
+      "why": "Wraps Metro's transform worker with the build-time brand step. Remove when upstream reads the product name from build configuration, when a Factory mobile build brings its own Metro config, or the fork stops renaming mobile screens."
     }
   ],
   "generated": [

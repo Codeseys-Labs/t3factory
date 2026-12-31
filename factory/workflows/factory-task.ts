@@ -898,11 +898,13 @@ const factoryTaskPart = workflow(
           ? `${prUrl} was not open on this part's own branch when this attempt began, so Factory has no head to check the update against`
           : continued.problem !== null
             ? `could not verify ${prUrl} as this part's own pull request before updating it: ${continued.problem}`
-            : delivered === null
-              ? `the host could not verify the update to ${prUrl}`
-              : delivered.branch !== continued.branch || delivered.target !== continued.target
-                ? `${prUrl} moved from ${continued.branch} into ${continued.target} to ${delivered.branch} into ${delivered.target}`
-                : null;
+            : continued.replanned !== null
+              ? `${prUrl} may be another part's pull request, as ${continued.replanned}`
+              : delivered === null
+                ? `the host could not verify the update to ${prUrl}`
+                : delivered.branch !== continued.branch || delivered.target !== continued.target
+                  ? `${prUrl} moved from ${continued.branch} into ${continued.target} to ${delivered.branch} into ${delivered.target}`
+                  : null;
       const oldHead = continued?.head ?? null;
       const newHead = delivered?.expectedHead ?? null;
       const ancestry =
@@ -1084,9 +1086,14 @@ const factoryTaskPart = workflow(
                   // The host cannot close at an expected head, so look again: the close dropped
                   // the cached copy, and a push that raced it gets the pull request reopened.
                   const after = yield* Effect.option(pullRequests.read(address));
-                  // A replayed close may be refused because the first one went through.
-                  if (refused !== null && Option.isSome(after) && after.value.state !== "closed") {
-                    return kept(`the host refused to close it: ${refused}`);
+                  // A replayed close may be refused because the first one went through, and a close
+                  // that went through may have been undone before this read.
+                  if (Option.isSome(after) && after.value.state !== "closed") {
+                    return kept(
+                      refused === null
+                        ? `it is ${after.value.state} after Factory tried to close it`
+                        : `the host refused to close it: ${refused}`,
+                    );
                   }
                   const afterHead = Option.isSome(after) ? (after.value.headSha ?? null) : null;
                   const afterTarget = Option.isSome(after) ? after.value.baseBranch : null;

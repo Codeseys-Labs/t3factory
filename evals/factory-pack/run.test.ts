@@ -4414,6 +4414,17 @@ it.each([
             Effect.fn("factoryPack.test.recoverLocalDelivery")(function* (workflows) {
               acts = world.acts;
               prComments = world.prComments;
+              // The earlier attempt's plan, so the part can be told apart from a replanned one.
+              yield* workflows.storeSet(`factory/v1/outcome/${TASK_ID}/a1`, {
+                v: 1,
+                taskId: TASK_ID,
+                attempt: 1,
+                runId: "previous-run",
+                projectId: PROJECT,
+                taskCreatedAt: AT,
+                endedAt: AT,
+                parts: [{ title: PART.title, outcome: "stopped", prUrl: null, stats: null }],
+              });
               yield* seedTarget(workflows, PROJECT, {
                 projectId: PROJECT,
                 workspace: "worktree",
@@ -4608,6 +4619,7 @@ it.each([
   "rewritten",
   "rewritten by a fix",
   "rewritten behind a stale cache",
+  "continued after a replan",
   "unknown ancestry",
   "replaced",
   "replaced after a push",
@@ -4623,6 +4635,7 @@ it.each([
   "replaced with unknown ancestry",
   "replaced while unreadable",
   "replaced from a fork",
+  "replaced and reopened by someone after the close",
 ] as const)(
   "a second attempt that is %s keeps, holds or closes the part's earlier pull request by ancestry",
   async (delivery) => {
@@ -4693,6 +4706,7 @@ it.each([
         delivery === "rewritten" ||
         delivery === "rewritten by a fix" ||
         delivery === "rewritten behind a stale cache" ||
+        delivery === "continued after a replan" ||
         delivery === "unknown ancestry";
       let retargeted = false;
       let moved = "";
@@ -4702,7 +4716,8 @@ it.each([
         delivery === "replaced while a push races the close and the reopen fails";
       const restarts =
         delivery === "replaced while a push races the close and the server restarts" ||
-        delivery === "replaced and the server restarts after the close";
+        delivery === "replaced and the server restarts after the close" ||
+        delivery === "replaced and reopened by someone after the close";
       // The first close, or the first read after it, never returns, as if the server stopped there.
       let hung = false;
       let closing = () => {};
@@ -4821,7 +4836,8 @@ it.each([
             )?.[1];
             if (
               old &&
-              delivery === "replaced and the server restarts after the close" &&
+              (delivery === "replaced and the server restarts after the close" ||
+                delivery === "replaced and reopened by someone after the close") &&
               last === "close" &&
               !hung
             ) {
@@ -4831,8 +4847,13 @@ it.each([
             }
             return Effect.succeed({
               ...detail,
+              // Someone reopened it while the server was down, at the same head and target.
               state:
-                last === "close" || (old && hung && last === undefined) ? "closed" : detail.state,
+                old && hung && delivery === "replaced and reopened by someone after the close"
+                  ? "open"
+                  : last === "close" || (old && hung && last === undefined)
+                    ? "closed"
+                    : detail.state,
               headRepositoryNameWithOwner:
                 old && delivery === "replaced from a fork" ? "someone/pack" : "factory/pack",
               headBranch: old ? oldBranch : newBranch,
@@ -4856,6 +4877,7 @@ it.each([
               delivery === "rewritten" ||
               delivery === "rewritten by a fix" ||
               delivery === "rewritten behind a stale cache" ||
+              delivery === "continued after a replan" ||
               delivery === "unknown ancestry"
             ) {
               const ended = yield* world.ended(workflows, runId, true);
@@ -4866,7 +4888,9 @@ it.each([
                     ? `${newHead} does not descend from ${oldHead}`
                     : delivery === "rewritten behind a stale cache"
                       ? `${newHead} does not descend from ${rewrite}`
-                      : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
+                      : delivery === "continued after a replan"
+                        ? `${oldUrl} may be another part's pull request, as part 1 of attempt 1 was "Another part", not "${PART.title}"`
+                        : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
               expect(ended).toMatchObject({
                 status: "stopped",
                 detail: expect.stringContaining(held),
@@ -4921,33 +4945,36 @@ it.each([
               const reason =
                 delivery === "replaced after a push"
                   ? `its head moved from ${oldHead} to ${moved} since this attempt began`
-                  : delivery === "replaced after a retarget"
-                    ? "its target changed from main to release since this attempt began"
-                    : delivery === "replaced after a replan"
-                      ? `part 1 of attempt 1 was "Another part", not "${PART.title}"`
-                      : delivery === "replaced but the close is refused"
-                        ? "the host refused to close it: Could not close the pull request"
-                        : delivery === "replaced while a push races the close" ||
-                            delivery ===
-                              "replaced while a push races the close and the server restarts"
-                          ? `a push moved its head to ${moved} as Factory closed it, so Factory reopened it`
-                          : delivery ===
-                              "replaced while a push races the close and the reopen fails"
-                            ? `a push moved its head to ${moved} as Factory closed it, and Factory could not reopen it (Could not reopen the pull request); reopen it by hand`
-                            : delivery === "replaced while its branch is gone from the remote"
-                              ? `Factory could not read the head of ${oldBranch} from the remote`
-                              : delivery === "replaced while the target changes during the close"
-                                ? "its target changed to release as Factory closed it, so Factory reopened it"
-                                : delivery === "replaced with unknown ancestry"
-                                  ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
-                                  : delivery === "replaced while unreadable"
-                                    ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
-                                    : "its branch is in someone/pack, not factory/pack";
+                  : delivery === "replaced and reopened by someone after the close"
+                    ? "it is open after Factory tried to close it"
+                    : delivery === "replaced after a retarget"
+                      ? "its target changed from main to release since this attempt began"
+                      : delivery === "replaced after a replan"
+                        ? `part 1 of attempt 1 was "Another part", not "${PART.title}"`
+                        : delivery === "replaced but the close is refused"
+                          ? "the host refused to close it: Could not close the pull request"
+                          : delivery === "replaced while a push races the close" ||
+                              delivery ===
+                                "replaced while a push races the close and the server restarts"
+                            ? `a push moved its head to ${moved} as Factory closed it, so Factory reopened it`
+                            : delivery ===
+                                "replaced while a push races the close and the reopen fails"
+                              ? `a push moved its head to ${moved} as Factory closed it, and Factory could not reopen it (Could not reopen the pull request); reopen it by hand`
+                              : delivery === "replaced while its branch is gone from the remote"
+                                ? `Factory could not read the head of ${oldBranch} from the remote`
+                                : delivery === "replaced while the target changes during the close"
+                                  ? "its target changed to release as Factory closed it, so Factory reopened it"
+                                  : delivery === "replaced with unknown ancestry"
+                                    ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                                    : delivery === "replaced while unreadable"
+                                      ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
+                                      : "its branch is in someone/pack, not factory/pack";
               expect(world.acts.map(([, action]) => action)).toEqual(
                 delivery === "replaced while a push races the close" ||
                   delivery === "replaced while the target changes during the close"
                   ? ["close", "reopen"]
-                  : delivery === "replaced while a push races the close and the reopen fails"
+                  : delivery === "replaced while a push races the close and the reopen fails" ||
+                      delivery === "replaced and reopened by someone after the close"
                     ? ["close"]
                     : // Neither close returned: the first hung, the replayed one was refused.
                       delivery === "replaced while a push races the close and the server restarts"
@@ -4996,7 +5023,11 @@ it.each([
                 endedAt: AT,
                 parts: [
                   {
-                    title: delivery === "replaced after a replan" ? "Another part" : PART.title,
+                    title:
+                      delivery === "replaced after a replan" ||
+                      delivery === "continued after a replan"
+                        ? "Another part"
+                        : PART.title,
                     outcome: "stopped",
                     prUrl: null,
                     stats: null,

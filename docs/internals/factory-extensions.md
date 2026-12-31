@@ -1,6 +1,6 @@
 # Factory extensions and connectivity
 
-How T3 Factory grows without growing its diff against upstream: one registry behind the existing seams, sidecars that run outside the server, and connections that need no hosted service. This page records the decisions and the order they land in. It is a design. A linked file exists today; a name without a link is proposed. For the fork's present shape read [T3 Factory](./factory.md), and for merge procedure [the fork runbook](../operations/factory-fork.md).
+How T3 Factory grows without growing its diff against upstream: one registry behind the existing seams, sidecars that run outside the server, and connections that need no hosted service. This page records the decisions and the order they land in. It is a design, and these parts are proposed, not built: the registry and its three descriptors, the sidecar SDK, vendor manifest version 2 and the bundled manifests, `VerifiedRoute` and the remote ingress, and the libp2p sidecar. Other files and symbols named here exist today, in Factory or upstream. For the fork's present shape read [T3 Factory](./factory.md), and for merge procedure [the fork runbook](../operations/factory-fork.md).
 
 ## Three layers
 
@@ -119,13 +119,14 @@ A pinned Go sidecar carries byte streams between two linked machines that cannot
 
 ## Order of work
 
-Each step ships alone and leaves the fork working if the next never lands.
+Phase A self-hosting ([#254](https://github.com/Codeseys-Labs/t3factory/issues/254)) is its own track. It waits for none of the steps below and can ship at any time.
+
+The rest is ordered. Each step ships alone and leaves the fork working if the next never lands.
 
 1. **Remaining sync targets**, one merge each, promoted on tree parity. No feature work in the same pull request.
 2. **Layer 1**, contracts first, then server, MCP and web. Move existing features behind the registry before adding any. Done when the caps are lowered and a second, stub extension registers with no upstream edit.
 3. **Layer 3 SDK and vendor manifest version 2.** Move the model proxy onto them without changing its behavior. Done when a packaged app installs it.
 4. **First extensions.** The issues own their scope and priority; what matters here is what each waits for:
-   - the phase A self-hosting kit ([#254](https://github.com/Codeseys-Labs/t3factory/issues/254)) waits for none of the steps above and can ship at any time;
    - the CLIProxyAPI and XERJ work ([#220](https://github.com/Codeseys-Labs/t3factory/issues/220)) and remote sandboxes ([#218](https://github.com/Codeseys-Labs/t3factory/issues/218)) wait for steps 2 and 3, and not for each other;
    - phase B libp2p ([#254](https://github.com/Codeseys-Labs/t3factory/issues/254)) also waits for a layer 2 decision.
 

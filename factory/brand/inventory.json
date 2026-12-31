@@ -410,6 +410,7 @@
   },
   "apps/server/src/cli/service.ts": {
     "brand": {
+      "A T3 Code service definition was": 1,
       "Install T3 Code as a background service": 1,
       "Keeps T3 Code running when agents fil": 1,
       "Manage the T3 Code background service.": 1,
@@ -458,6 +459,7 @@
   },
   "apps/server/src/cli/uninstall.ts": {
     "brand": {
+      "A T3 Code service definition was": 1,
       "The T3 Code service serves": 1,
       "lled. Thanks for trying T3 Code.": 1
     }
@@ -588,6 +590,7 @@
   "apps/server/src/mcp/McpHttpServer.ts": {
     "preserve": {
       "A valid T3 Code MCP credential is requi": 1,
+      "Invoke any T3 Code MCP tool by exact name": 1,
       "T3 Code": 1
     }
   },
@@ -603,6 +606,7 @@
   },
   "apps/server/src/mcp/toolkits/device/handlers.ts": {
     "preserve": {
+      "Simlock pool (alpha in T3 Code). It is not wiped when": 1,
       "Simlock pool (alpha in T3 Code). The lease returns it": 1,
       "en the device closes or T3 Code restarts. If it is miss": 1
     }
@@ -630,7 +634,7 @@
   },
   "apps/server/src/mcp/toolkits/toolSearch/tools.ts": {
     "preserve": {
-      "Load T3 Code tools you do not have y": 1
+      "Find T3 Code tools you do not have y": 1
     }
   },
   "apps/server/src/mcpApps/McpSignIn.ts": {
@@ -831,6 +835,11 @@
       "T3 Code": 1
     }
   },
+  "apps/server/src/provider/Drivers/AntigravityDriver.ts": {
+    "brand": {
+      "llowlisted editors, not T3 Code.": 1
+    }
+  },
   "apps/server/src/provider/ProviderAuthService.ts": {
     "brand": {
       "not support sign-in in T3 Code.": 1
@@ -882,7 +891,7 @@
   },
   "apps/server/src/startupAccess.ts": {
     "brand": {
-      "T3 Code server is ready.": 1
+      "T3 Code server is ready.": 2
     }
   },
   "apps/server/src/textGeneration/textGeneratorDrivers.ts": {
@@ -1022,6 +1031,11 @@
       "T3 Code link": 1
     }
   },
+  "packages/contracts/src/agentTools.ts": {
+    "preserve": {
+      "\" is reserved for T3 Code.": 1
+    }
+  },
   "packages/contracts/src/browserImport.ts": {
     "brand": {
       "Give T3 Code Full Disk Access in Sys": 1
@@ -1116,7 +1130,8 @@
       "## T3 Code interaction mode: Defau": 1,
       "## T3 Code interaction mode: Plan": 1,
       "## T3 Code orchestration Ordinary": 1,
-      "is mode as active until T3 Code supplies a different in": 2
+      "is mode as active until T3 Code supplies a different in": 2,
+      "nging an MCP server for T3 Code's agents: `t3_mcp_serve": 1
     }
   },
   "packages/provider-core/src/server/runtimeInstructions.ts": {
@@ -1134,6 +1149,10 @@
     }
   },
   "packages/provider-cursor/src/server/adapter.ts": {
+    "brand": {
+      "eam's MCP policy blocks T3 Code's MCP server, so Cursor": 1,
+      "in this thread without T3 Code tools such as delegatio": 1
+    },
     "preserve": {
       "T3 Code": 1
     }
@@ -1211,10 +1230,10 @@
     "brand": {
       ", which T3 Code can't show. The questio": 1,
       "Could not add T3 Code's MCP server to OpenCod": 1,
+      "T3 Code could not locate the ex": 1,
       "T3 Code lost its connection to": 1,
       "clined an OpenCode form T3 Code cannot show.": 1,
       "is waiting on a request T3 Code couldn't answer.": 1,
-      "s turns from an earlier T3 Code version, so it can't be": 1,
       "urn with an error while T3 Code was reconnecting.": 1
     }
   },
@@ -1308,6 +1327,11 @@
   "packages/shared/src/usageLimits.ts": {
     "mention": {
       "sing my ChatGPT plan in T3 Code. Could you increase our": 1
+    }
+  },
+  "packages/source-control-forgejo/src/server/ForgejoCli.ts": {
+    "brand": {
+      "` failed. Run it on the T3 Code server to see what gt r": 1
     }
   },
   "packages/source-control-forgejo/src/server/ForgejoPullRequestProvider.ts": {

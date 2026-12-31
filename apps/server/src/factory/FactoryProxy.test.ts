@@ -281,6 +281,7 @@ describe("P11-2 the unavailable stand-ins", () => {
             Net.NetService,
             Net.NetService.of({
               canListenOnHost: () => Effect.succeed(true),
+              probeListenOnHost: () => Effect.succeed(true),
               isPortAvailableOnLoopback: () => Effect.succeed(true),
               hasListenerOnHost: () => Effect.succeed(false),
               reserveLoopbackPort: () => Effect.succeed(0),

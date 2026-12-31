@@ -22,7 +22,7 @@ class FactoryBrandError extends Schema.TaggedError<FactoryBrandError>()("Factory
   message: Schema.String,
 }) {}
 
-const LOCALES = ["en", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "sv", "zh"];
+const LOCALES = ["en", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"];
 
 type App = "web" | "mobile" | "desktop";
 const appOf = (file: string): App | null =>

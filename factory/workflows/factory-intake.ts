@@ -284,6 +284,27 @@ const ClosureResult = Schema.Struct({
   outcome: Schema.Literals(["done", "dropped", "resolved", "reopened", "withdrawn"]),
 });
 
+const isTaskResolved = Effect.fn("factoryIntake.isTaskResolved")(function* (task: FactoryTask) {
+  if (task.lane === "done" || task.lane === "dropped") return true;
+  const attempts = yield* listAttempts(task.id);
+  const latest = attempts.reduce<(typeof attempts)[number] | undefined>(
+    (last, attempt) => (last === undefined || attempt.n > last.n ? attempt : last),
+    undefined,
+  );
+  if (latest === undefined) return false;
+  const listed = yield* runs({ workflow: latest.workflow, keyPrefix: latest.key });
+  const run =
+    latest.runId !== null
+      ? listed.find((entry) => entry.id === latest.runId)
+      : listed.find((entry) => entry.key === latest.key);
+  return (
+    run !== undefined &&
+    run.endedAt !== null &&
+    run.status === "completed" &&
+    task.laneSetAt <= run.endedAt
+  );
+});
+
 const hasRunningAttempt = Effect.fn("factoryIntake.hasRunningAttempt")(function* (taskId: string) {
   const attempts = yield* listAttempts(taskId);
   if (attempts.length === 0) return false;
@@ -314,10 +335,11 @@ const factoryIntakeClosure = workflow(
     const ready = yield* step(
       "check",
       { returns: ClosureDecision },
-      Effect.map(readTask(input.taskId), (found) => {
+      Effect.gen(function* () {
+        const found = yield* readTask(input.taskId);
         if (Option.isNone(found)) return "resolved" as const;
         const task = found.value;
-        if (task.lane === "done" || task.lane === "dropped") return "resolved" as const;
+        if (yield* isTaskResolved(task)) return "resolved" as const;
         if (task.issueClosedAt !== input.observedAt) return "reopened" as const;
         return "ask" as const;
       }),
@@ -363,7 +385,7 @@ const factoryIntakeClosure = workflow(
               const found = yield* readTask(input.taskId);
               if (Option.isNone(found)) return "resolved" as const;
               const current = found.value;
-              if (current.lane === "done" || current.lane === "dropped") {
+              if (yield* isTaskResolved(current)) {
                 return "resolved" as const;
               }
               if (current.issueClosedAt !== input.observedAt) return "reopened" as const;
@@ -460,9 +482,12 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
     queued.add(task.id);
     candidates.push({ key, taskId: task.id });
   }
-  const waitingClosures = yield* runs({ workflow: factoryIntakeClosure, status: "waiting" });
-  const hasWaitingClosure = (taskId: string) =>
-    waitingClosures.some((entry) => entry.key.startsWith(`intake-closure/${taskId}/`));
+  const openClosures = [
+    ...(yield* runs({ workflow: factoryIntakeClosure, status: "waiting" })),
+    ...(yield* runs({ workflow: factoryIntakeClosure, status: "running" })),
+  ];
+  const hasOpenClosure = (taskId: string) =>
+    openClosures.some((entry) => entry.key.startsWith(`intake-closure/${taskId}/`));
   const cursor = store.entry(`factory/v1/intake-closure-cursor/${projectId}`, Schema.String);
   const previous = Option.getOrUndefined(yield* cursor.get);
   const startOffset = candidates.findIndex(({ key }) => key === previous) + 1;
@@ -474,11 +499,11 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
     const { key, taskId } = candidates[(startOffset + index) % candidates.length]!;
     const task = tasksById.get(taskId);
     if (task === undefined || task.projectId !== projectId || task.source._tag !== "issue") {
-      if (hasWaitingClosure(taskId)) yield* closePendingAsks(taskId, "Task no longer open.");
+      if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Task no longer open.");
       continue;
     }
-    if (task.lane === "done" || task.lane === "dropped") {
-      if (hasWaitingClosure(taskId)) yield* closePendingAsks(taskId, "Task already resolved.");
+    if (yield* isTaskResolved(task)) {
+      if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Task already resolved.");
       continue;
     }
     const { url, displayKey } = task.source;
@@ -519,7 +544,7 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
       continue;
     }
     if (!closed && task.issueClosedAt === undefined) {
-      if (hasWaitingClosure(taskId)) yield* closePendingAsks(taskId, "Tracker issue is open.");
+      if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Tracker issue is open.");
       continue;
     }
     if (closed) {
@@ -529,8 +554,7 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
           if (
             Option.isNone(latest) ||
             latest.value.rev !== task.rev ||
-            latest.value.lane === "done" ||
-            latest.value.lane === "dropped" ||
+            (yield* isTaskResolved(latest.value)) ||
             latest.value.issueClosedAt !== undefined
           ) {
             return undefined;

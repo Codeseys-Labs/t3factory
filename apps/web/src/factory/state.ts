@@ -324,7 +324,7 @@ export const workTriage = Atom.make<WorkTriage | null>(null).pipe(
   Atom.withLabel("factory:work:triage"),
 );
 
-const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime, {
+export const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:factory:orchestrator:set",
   tag: FACTORY_WS_METHODS.factoryOrchestratorSet,
 });
@@ -360,7 +360,7 @@ export function useMakeThreadOrchestrator(
       }
     | null
     | undefined,
-): (() => Promise<void>) | null {
+): ((unbind?: boolean) => Promise<void>) | null {
   const gt = useGT();
   const m = useMessages();
   const registry = useContext(RegistryContext);
@@ -377,7 +377,21 @@ export function useMakeThreadOrchestrator(
   if (thread == null || project === null || project.isScratch === true || !allowed) return null;
   const { environmentId, id: threadId, projectId } = thread;
   const projectTitle = project.title;
-  return async () => {
+  return async (unbind = false) => {
+    if (unbind) {
+      const result = await set({
+        environmentId,
+        input: { projectId, threadId: null, expectedThreadId: threadId },
+      });
+      if (result._tag !== "Success" && !isAtomCommandInterrupted(result))
+        toastManager.add({
+          type: "error",
+          title: gt("Unbind Orchestrator"),
+          description:
+            errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+        });
+      return;
+    }
     // Before the binding changes: a thread that is the Orchestrator already was given its message.
     const before = await readTaskSnapshot(registry, environmentId);
     const wasOrchestrator = before?.orchestrators.some(
@@ -398,7 +412,7 @@ export function useMakeThreadOrchestrator(
       if (wasOrchestrator === true || includesOrchestratorPrompt(sent)) return;
       const { getComposerDraft, setPrompt } = useComposerDraftStore.getState();
       if (!composerDraftHasUserContent(getComposerDraft(target))) {
-        setPrompt(target, orchestratorPrompt(before?.orchestratorSkillPath));
+        setPrompt(target, orchestratorPrompt());
       }
       return;
     }

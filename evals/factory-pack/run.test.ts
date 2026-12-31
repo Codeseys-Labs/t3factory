@@ -40,8 +40,11 @@ const DEFAULT_CONFIG = {
   concurrency: 2,
   askPlan: true,
   askMerge: true,
+  verifyAfterMerge: false,
   mergeNeedsPerson: false,
   planModel: null,
+  planCritiqueModel: null,
+  reproduceFirst: false,
   workerModel: null,
   reviewModel: null,
   baseRef: null,
@@ -623,10 +626,11 @@ it("failing checks continue the do thread in fix/0 before review and merge", () 
         expectTurns(world, runId, ["plan"]);
         expectTurns(world, child.runId, ["do", "fix/0", "scope/1", "review/1"]);
         expect(world.turns).toHaveLength(5);
-        // checks/0, the two fix reads, checks/1, risk-pr/1, head/1 (r9 L4.6), head-sha, merge.
+        // checks/0, two fix reads, checks/1, risk-pr/1, head/1, head-sha, evidence, merge.
         // AMBIGUOUS: a round whose checks failed is read as having no head/0 step (no review).
         expect(world.reads.map(({ standing }) => standing.checks)).toEqual([
           "failing",
+          "passing",
           "passing",
           "passing",
           "passing",
@@ -646,6 +650,10 @@ it("failing checks continue the do thread in fix/0 before review and merge", () 
           "fix-after/0",
         ]);
         expect(names.indexOf("checks/1")).toBeGreaterThan(names.indexOf("fix-after/0"));
+        expect(names.indexOf("merge-check-comparison")).toBeLessThan(
+          names.indexOf("approve-merge"),
+        );
+        expect(names.indexOf("merge")).toBeGreaterThan(names.indexOf("approve-merge"));
         expectQuestions(world, [
           [runId, "approve-plan", "plan"],
           [child.runId, "approve-merge", "merge"],
@@ -1015,7 +1023,7 @@ it("intake captures two open issues once and skips the next tick", () => {
           autoStart: false,
         });
         const definition = world.definitions.find((entry) => entry.name === "factory-intake");
-        expect(definition?.version).toBe(3);
+        expect(definition?.version).toBe(4);
         expect(
           definition?.triggers.map((trigger) =>
             trigger.kind === "schedule" ? trigger.schedule : trigger.kind,
@@ -1906,6 +1914,69 @@ effectIt.effect.each([
   ),
 );
 
+it("P4 holds a dependent whose blocker was moved to Done without delivery", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fn("factoryPack.test.blockedStart")(function* (workflows) {
+        yield* workflows.storeSet(`factory/v1/task/${BAD_TASK_ID}`, {
+          ...TASK,
+          id: BAD_TASK_ID,
+          number: 8,
+          lane: "done",
+        });
+        yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, {
+          ...TASK,
+          blockedBy: [BAD_TASK_ID],
+        });
+        const { runId } = yield* workflows.start(
+          "factory-start",
+          { taskId: TASK_ID },
+          { idempotencyKey: "held" },
+        );
+        expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+          status: "stopped",
+          detail: expect.stringContaining("T-8"),
+        });
+        expect(yield* workflows.stored(`factory/v1/attempt/${TASK_ID}/`)).toEqual([]);
+        expect(world.turns).toEqual([]);
+      }),
+    ),
+  ));
+
+it("holds direct software, knowledge and research worker commands before their first agent", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fn("factoryPack.test.directBlocker")(function* (workflows) {
+        yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, {
+          ...TASK,
+          blockedBy: [BAD_TASK_ID],
+        });
+        for (const workflow of ["factory-task", "factory-brief", "factory-experiment"]) {
+          const { runId } = yield* workflows.start(
+            workflow,
+            {
+              taskId: TASK_ID,
+              number: TASK.number,
+              attempt: 1,
+              title: TASK.title,
+              description: TASK.description,
+              projectId: PROJECT,
+              model: MODEL,
+              issueUrl: null,
+            },
+            { idempotencyKey: `direct/${workflow}` },
+          );
+          const result = yield* world.ended(workflows, runId, true);
+          expect(result).toMatchObject({
+            status: "stopped",
+            detail: expect.stringContaining(BAD_TASK_ID),
+          });
+        }
+        expect(world.turns).toEqual([]);
+      }),
+    ),
+  ));
+
 it("P4 does not start a dropped task", () =>
   withWorld(script(), (world) =>
     world.server(
@@ -2750,8 +2821,9 @@ it("P10 merge reads the PR again and does not act when it is already merged", ()
             prUrl: PR_URL,
             stats: partStats({ asks: 1 }),
           });
-          // checks/0, risk-pr/0, head/0 (r9 L4.6), head-sha, then merge.
+          // checks/0, risk-pr/0, head/0, head-sha, evidence, then merge after the answer.
           expect(world.reads.map((read) => read.standing.state)).toEqual([
+            "open",
             "open",
             "open",
             "open",
@@ -2869,6 +2941,7 @@ effectIt.effect.each([false, true])(
                 v: 1,
                 askPlan: false,
                 askMerge: false,
+                roleInstructions: { worker: "Keep the public exports stable." },
               });
               const { runId } = yield* startTask(workflows);
               const child = yield* world.child(workflows, runId, 0);
@@ -2905,6 +2978,7 @@ effectIt.effect.each([false, true])(
               const continuation = world.turns.find(
                 (turn) => turn.origin.runId === child.runId && turn.origin.step === "do/continue",
               );
+              expect(continuation?.prompt).toContain("Keep the public exports stable.");
               expect(continuation?.thread).toBe(failed?.threadId);
               expect(continuation?.prompt).toContain(failed?.detail);
               expect(continuation?.prompt).toMatch(
@@ -2933,6 +3007,7 @@ effectIt.effect.each([false, true])(
                 const fix = world.turns.find(
                   (turn) => turn.origin.runId === child.runId && turn.origin.step === "fix/0",
                 );
+                expect(fix?.prompt).toContain("Keep the public exports stable.");
                 expect(fix?.thread).toBe(continued?.threadId);
               }
             }),
@@ -3037,6 +3112,7 @@ it("P12 a do that never started retries as do/again with the original launch opt
             askPlan: false,
             askMerge: false,
             workerModel,
+            roleInstructions: { worker: "Keep the public exports stable." },
             baseRef: "origin/factory-base",
           });
           const { runId } = yield* startTask(workflows);
@@ -3070,6 +3146,7 @@ it("P12 a do that never started retries as do/again with the original launch opt
             runtimeMode: "full-access",
           });
           expect(again.launch).toEqual(original.launch);
+          expect(again.prompt).toContain("Keep the public exports stable.");
           expect(again.prompt).toBe(original.prompt);
           expect(again.outputSchema).toEqual(original.outputSchema);
           expect(again.environment).toBe(original.environment);
@@ -3910,6 +3987,95 @@ effectIt.effect.each(issueLinkCases)("issue-link $label", (entry) =>
     );
   }),
 );
+
+it("shows effective role instructions at plan approval and gives each agent only its own", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        const roles = {
+          plan: "Map the public methods.",
+          worker: "Keep the module exports stable.",
+          review: "Check the public exports.",
+        };
+        yield* workflows.storeSet("factory/v1/config", {
+          v: 1,
+          roleInstructions: { ...roles, worker: "Global worker." },
+        });
+        yield* workflows.storeSet(`factory/v1/config/${PROJECT}`, {
+          v: 1,
+          roleInstructions: { worker: roles.worker },
+        });
+        const { runId } = yield* startTask(workflows);
+        const question = yield* ask(world, workflows, runId, "approve-plan", "plan", [
+          "Start",
+          "Drop",
+        ]);
+        for (const instruction of Object.values(roles))
+          expect(question.request).toMatchObject({
+            data: { body: expect.stringContaining(instruction) },
+          });
+        yield* workflows.answer(runId, "approve-plan", { choice: "Start" });
+        const child = yield* world.child(workflows, runId, 0);
+        yield* merge(world, workflows, child.runId);
+        yield* world.ended(workflows, runId);
+        for (const [step, role] of [
+          ["plan", "plan"],
+          ["do", "worker"],
+          ["scope/0", "review"],
+          ["review/0", "review"],
+        ] as const) {
+          const prompt = world.turns.find((turn) => turn.origin.step === step)?.prompt;
+          expect(prompt).toContain(roles[role]);
+          for (const [other, instruction] of Object.entries(roles))
+            if (other !== role) expect(prompt).not.toContain(instruction);
+        }
+      }),
+    ),
+  ));
+
+it("rejects oversized role instructions at config write time without replacing the old value", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        for (const key of ["factory/v1/config", `factory/v1/config/${PROJECT}`]) {
+          for (const role of ["plan", "worker", "review"]) {
+            const accepted = { roleInstructions: { [role]: "x".repeat(2000) } };
+            yield* workflows.storeSet(key, accepted);
+            const refused = yield* Effect.result(
+              workflows.storeSet(key, { roleInstructions: { [role]: "x".repeat(2001) } }),
+            );
+            expect(refused._tag).toBe("Failure");
+            expect(yield* workflows.stored(key)).toContainEqual({ key, value: accepted });
+          }
+        }
+      }),
+    ),
+  ));
+
+it("refuses unknown role names in the stored config and when writing it", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        const { PackConfig } = yield* Effect.promise(
+          () => import("../../factory/workflows/lib/records.ts"),
+        );
+        const schema = PackConfig.fields.roleInstructions;
+        for (const roleInstructions of [
+          { reviewer: "Check the diff." },
+          { worker: "Keep the tests.", workers: "" },
+        ]) {
+          const result = yield* Effect.result(
+            workflows.storeSet("factory/v1/config", { roleInstructions }),
+          );
+          expect(result).toMatchObject({
+            _tag: "Failure",
+            failure: { problem: expect.stringMatching(/plan.*worker.*review/) },
+          });
+          expect(Schema.decodeOption(schema)(roleInstructions)._tag).toBe("None");
+        }
+      }),
+    ),
+  ));
 
 it("the do brief routes follow-ups to factory-capture and the review brief asks to disprove", () =>
   withWorld(script(), (world) =>

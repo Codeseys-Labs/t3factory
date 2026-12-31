@@ -1,4 +1,6 @@
 {
+  "4813fa01c85fb92c": "Iniciar en el tablero de Trabajo",
+  "59602880445c2c23": "Iniciar en un hilo nuevo",
   "274678b3367dacf0": "Ocultar hallazgos de la parte {n}",
   "8dc8dc83d37855f0": "Trabajo, algunos entornos no se pudieron contar",
   "e0639f900bf775e6": "Mostrar hallazgos de la parte {n}",
@@ -699,5 +701,11 @@
   "e86c76292ee9d1e5": "Lo que guardes en la consola se conserva. El servidor vuelve a establecer la dirección, el puerto, la clave de gestión y la carpeta de inicio de sesión cada vez que se inicia el proxy, y los plugins y el descubrimiento de red no están disponibles para él.",
   "f14490ae9c6e24b8": "Quitar los inicios de sesión conservados",
   "f3e544786f4c9b6b": "Los archivos instalados del proxy o su clave faltan, no se pueden leer o han cambiado. Desinstala conservando los inicios de sesión y vuelve a instalar.",
-  "f7546ed96b48ea66": "Ningún puerto del 8317 al 8327 está libre en esta máquina."
+  "f7546ed96b48ea66": "Ningún puerto del 8317 al 8327 está libre en esta máquina.",
+  "a3a41a1844d22f6c": "Incidencia cerrada en el gestor",
+  "e2da3a03a94ff953": "Incidencia cerrada en el gestor",
+  "c9279c7c59fe6067": "Descartar",
+  "d52d0606e9daa098": "Primero elige un modelo para este proyecto.",
+  "e2555840cd6b2d65": "Orquestador",
+  "3a761e2a32fd4a6a": "Desvincular el Orquestador"
 }

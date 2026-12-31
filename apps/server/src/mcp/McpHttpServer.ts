@@ -1,3 +1,5 @@
+import * as FactoryTools from "../factory/FactoryOrchestratorToolkit.ts";
+import * as FactoryAccess from "../factory/FactoryOrchestratorAccess.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -441,9 +443,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   }) satisfies McpAuthMiddleware;
 }).pipe(Effect.withSpan("McpHttpServer.makeAuthMiddleware"));
 
-const layerMcpAuthMiddleware = HttpRouter.middleware<{
+const authMiddleware = HttpRouter.middleware<{
   provides: McpInvocationContext.McpInvocationContext;
-}>()(makeMcpAuthMiddleware).layer;
+}>();
 
 /** Claude Code spills oversized results to files, losing locators; bound both text and its preferred structuredContent. */
 export const MAX_SNAPSHOT_TEXT_BYTES = 20_000;
@@ -1367,7 +1369,7 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, 
                 "mcp.tool.name": name,
               },
             },
-            () => options.handle(payload),
+            () => FactoryAccess.guard(name, payload, () => options.handle(payload)),
           ),
       });
     }),
@@ -1593,7 +1595,7 @@ export const layerInProcessMcpServer = McpServer.middleware<{
   { global: true },
 ).pipe(Layer.provideMerge(McpServer.McpServer.layer));
 
-export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
+const mcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
   McpServer.layerHttp({
     name: "T3 Code",
     version: packageJson.version,
@@ -1601,7 +1603,10 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
     protocols: mcpProtocols,
     allowSessionTermination: true,
     registrations,
-  }).pipe(Layer.provide(layerMcpAuthMiddleware));
+  });
+
+export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
+  mcpTransport(registrations).pipe(Layer.provide(authMiddleware(makeMcpAuthMiddleware).layer));
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
@@ -1649,7 +1654,7 @@ const layerToolExposure = Layer.effect(
     const server = yield* McpServer.McpServer;
     return McpToolExposure.make(
       () =>
-        server.tools.map(({ tool, annotations }) => ({
+        server.tools.filter(FactoryAccess.searchable).map(({ tool, annotations }) => ({
           name: tool.name,
           description: tool.description ?? "",
           inputSchema: tool.inputSchema,
@@ -1802,6 +1807,8 @@ const layerDeferredListing = McpServer.visibility(
     return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
       if (method !== "tools/list") return true;
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
+      const listed = FactoryAccess.listing(target, Option.getOrUndefined(scope));
+      if (listed !== undefined) return listed;
       const providerSessionId = Option.getOrUndefined(scope)?.thread?.providerSessionId;
       const mode = parseMcpToolExposureMode(headers[MCP_TOOL_EXPOSURE_HEADER]);
       if (mode === undefined || providerSessionId === undefined) {
@@ -1881,6 +1888,13 @@ export const layerMilestoneEvents = Layer.effectDiscard(
   Layer.provide(layerWebhookTransport),
 );
 
-export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents),
+const registrations = Layer.mergeAll(
+  layerTools,
+  layerToolSearch,
+  layerMilestoneEvents,
+  toolkitRegistration(FactoryTools.toolkit, FactoryTools.handlers),
 );
+const authenticated = authMiddleware(
+  FactoryAccess.afterAuthentication(makeMcpAuthMiddleware),
+).layer;
+export const layer = Layer.provide(mcpTransport(registrations), authenticated);

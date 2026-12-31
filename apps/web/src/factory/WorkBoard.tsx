@@ -49,6 +49,7 @@ export const TASK_KIND_LABELS: Record<FactoryTaskKind, string> = {
 };
 
 const ATTENTION_LABELS: Record<AttentionKind, string> = {
+  "issue-closed": msg("Tracker issue closed"),
   "approve-plan": msg("Approve plan", {
     $context: "a task's plan waits on the user to approve it",
   }),
@@ -256,9 +257,17 @@ export function WorkNeedsYou({
                   </span>
                 )}
               </button>
-              <Button size="xs" variant="ghost" onClick={() => onOpenRun(item.runId)}>
-                <T context="verb, opens the workflow run that waits on the user">Open run</T>
-              </Button>
+              {item.runId !== null && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    if (item.runId !== null) onOpenRun(item.runId);
+                  }}
+                >
+                  <T context="verb, opens the workflow run that waits on the user">Open run</T>
+                </Button>
+              )}
             </li>
           ))}
         </ul>

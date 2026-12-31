@@ -1,14 +1,14 @@
 ## Commands
 
 ```sh
-gh issue create --title "Offline support" --label "factory" --body "Outcome: the app is usable with no network. Order: A Cache the app shell; B Queue writes while offline; C Sync queued writes on reconnect, after B; D Offline indicator, after A."
-tool link_issue {"url":"<master url>"}
-gh issue create --parent "<master number>" --title "Cache the app shell" --label "factory" --body "Done when the app opens with no network."
-gh issue create --parent "<master number>" --title "Queue writes while offline" --label "factory" --body "Done when a write made offline survives a reload."
-KEY=$(printf '%s' "P1|<A url>" | sha1sum | cut -c1-8)
-t3 workflow start factory-capture --input '{"title":"Cache the app shell","description":"Cache the app shell so the app opens with no network.","projectId":"P1","issue":{"url":"<A url>","displayKey":"<A number>"},"blockedBy":[],"start":true}' --key "capture/$KEY"
-KEY=$(printf '%s' "P1|<B url>" | sha1sum | cut -c1-8)
-t3 workflow start factory-capture --input '{"title":"Queue writes while offline","description":"Queue writes in the client while offline.","projectId":"P1","issue":{"url":"<B url>","displayKey":"<B number>"},"blockedBy":[],"start":true}' --key "capture/$KEY"
+tool create_issue {"title": "Offline support", "body": "Outcome: the app is usable with no network. Order: A Cache the app shell; B Queue writes while offline; C Sync queued writes on reconnect, after B; D Offline indicator, after A.", "labels": ["factory"]}
+tool link_issue {"key":"<master number>"}
+tool create_issue {"title": "Cache the app shell", "body": "Done when the app opens with no network.", "labels": ["factory"]}
+tool factory_issue_relationship {"action":"parent","issue":1,"related":2}
+tool create_issue {"title": "Queue writes while offline", "body": "Done when a write made offline survives a reload.", "labels": ["factory"]}
+tool factory_issue_relationship {"action":"parent","issue":1,"related":3}
+tool factory_workflow {"action":"start","workflow":"factory-capture","input":{"title":"Cache the app shell","description":"Cache the app shell so the app opens with no network.","projectId":"P1","issue":{"url":"<A url>","displayKey":"<A number>"},"blockedBy":[],"start":true},"key":"<A url>"}
+tool factory_workflow {"action":"start","workflow":"factory-capture","input":{"title":"Queue writes while offline","description":"Queue writes in the client while offline.","projectId":"P1","issue":{"url":"<B url>","displayKey":"<B number>"},"blockedBy":[],"start":true},"key":"<B url>"}
 tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
 ```
 

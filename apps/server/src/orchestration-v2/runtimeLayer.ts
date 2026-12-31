@@ -1,3 +1,4 @@
+import * as FactoryOrchestratorPolicy from "../factory/FactoryOrchestratorPolicy.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -79,7 +80,8 @@ const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
   Layer.provide(Layer.merge(ProjectStore.layer, TaskFolderStore.layer)),
 );
 
-const layerRuntimePolicyProvided = RuntimePolicy.layerFromProjectStore.pipe(
+const layerRuntimePolicyProvided = FactoryOrchestratorPolicy.layer.pipe(
+  Layer.provide(RuntimePolicy.layerFromProjectStore),
   Layer.provide(layerWorkspaceFoldersProvided),
   Layer.provide(ProjectStore.layer),
 );
@@ -331,7 +333,7 @@ const layerWorkflowsProvided = WorkflowRuntime.layer.pipe(
   ),
   // Layers memoize by reference, so these are the links Settings and agents use.
   Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
-  Layer.provide(FactoryTasks.layerBundledPack),
+  FactoryTasks.withFactoryRuntime,
 );
 const layerSecretRequestsProvided = SecretRequests.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
@@ -448,6 +450,7 @@ export const layerProduction = Layer.mergeAll(
   layerWorkflowsProvided,
   FactoryTasks.layer.pipe(
     Layer.provide(Layer.merge(layerWorkflowsProvided, layerManagedProjectFoldersProvided)),
+    Layer.provide(layerProviderSessionManagerProvided),
   ),
   layerScratchThreadPromotionProvided,
   layerSecretRequestsProvided,

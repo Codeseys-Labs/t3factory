@@ -1,8 +1,9 @@
 ## Commands
 
 ```sh
-tool orchestrator_capabilities {}
-tool delegate_task {"task":"Review a map for redoing the settings page of acme/app against src/settings/ and issues #70 and #71. Pieces: find what makes the page slow; regroup the settings; make the dark mode toggle easy to find. Say what is missing, wrong or out of order, with the file or issue for each finding. Change nothing.","role":"review","target":{"providerInstanceId":"<instance of another model family>","model":"<model>"}}
+tool factory_opinion {}
+tool factory_opinion {"instanceId": "<configured text generator>"}
+tool factory_opinion {"instanceId": "<configured text generator>", "model": "<model from a different family>", "question": "Review a map for redoing the settings page of acme/app against src/settings/ and issues #70 and #71. Pieces: find what makes the page slow; regroup the settings; make the dark mode toggle easy to find. Say what is missing, wrong or out of order, with the file or issue for each finding. Change nothing."}
 ```
 
 ## Message

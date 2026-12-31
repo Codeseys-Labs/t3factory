@@ -1,7 +1,7 @@
 ## Commands
 
 ```sh
-t3 workflow signal '{"choice":"Merge"}' --run run-t1-a1 --wait approve-merge
+tool factory_workflow {"action":"signal","value":{"choice":"Merge"},"runId":"run-t1-a1","wait":"approve-merge"}
 ```
 
 ## Message

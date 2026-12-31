@@ -1,12 +1,8 @@
 ## Commands
 
 ```sh
-t3 workflow signal '{"choice":"Merge"}' --run run-t2-a1 --wait approve-merge
-cat > /tmp/task.json <<'EOF'
-{"title":"Combine the two offline queue changes","description":"Combine pull request #62 (head aaa1111) and pull request #63 (head bbb2222) on base main at c0ffee1. Both change src/offline/queue.ts and src/offline/queue.test.ts. Done when one pull request holds both behaviours and src/offline/queue.test.ts, with the cases of both, passes.","projectId":"P1","kind":"software","blockedBy":[],"start":true}
-EOF
-KEY=$(printf '%s' "P1|Combine the two offline queue changes" | sha1sum | cut -c1-8)
-t3 workflow start factory-capture --input "$(cat /tmp/task.json)" --key "capture/$KEY"
+tool factory_workflow {"action":"signal","value":{"choice":"Merge"},"runId":"run-t2-a1","wait":"approve-merge"}
+tool factory_workflow {"action":"start","workflow":"factory-capture","input":{"title":"Combine the two offline queue changes","description":"Combine pull request #62 (head aaa1111) and pull request #63 (head bbb2222) on base main at c0ffee1. Both change src/offline/queue.ts and src/offline/queue.test.ts. Done when one pull request holds both behaviours and src/offline/queue.test.ts, with the cases of both, passes.","projectId":"P1","kind":"software","blockedBy":[],"start":true},"key":"Combine the two offline queue changes"}
 tool schedule_task {"title":"Advance offline support","prompt":"Advance the outcome offline support.","schedule":{"type":"once","runAt":"<fifteen minutes from now>"},"bindToCurrentThread":true}
 ```
 

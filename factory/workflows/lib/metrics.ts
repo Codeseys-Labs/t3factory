@@ -1,3 +1,4 @@
+import { PostMergeVerification } from "./checks.ts";
 import {
   FACTORY_TASK,
   TaskRef,
@@ -35,6 +36,7 @@ export const Outcome = Schema.Struct({
       outcome: Schema.Literals(["accepted", "merged", "stopped", "skipped", "cancelled"]),
       prUrl: Schema.NullOr(Schema.String),
       stats: Schema.NullOr(PartStats),
+      postMergeVerification: Schema.optionalKey(PostMergeVerification),
     }),
   ),
 });

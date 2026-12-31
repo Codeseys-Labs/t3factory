@@ -1,8 +1,7 @@
 ## Commands
 
 ```sh
-KEY=$(printf '%s' "P1|Save the second offline indicator attempt" | sha1sum | cut -c1-8)
-t3 workflow start factory-capture --input '{"title":"Save the second offline indicator attempt","description":"Unsaved work is in the worktree /home/user/.t3/worktrees/app/t3-c on branch t3/offline-indicator-try2: src/offline/Indicator.tsx is changed and src/offline/Indicator.test.tsx is new. Nothing is pushed. Done when that work is committed and on a pull request, or the person has said to drop it.","projectId":"P1","blockedBy":[]}' --key "capture/$KEY"
+tool factory_workflow {"action":"start","workflow":"factory-capture","input":{"title":"Save the second offline indicator attempt","description":"Unsaved work is in the worktree /home/user/.t3/worktrees/app/t3-c on branch t3/offline-indicator-try2: src/offline/Indicator.tsx is changed and src/offline/Indicator.test.tsx is new. Nothing is pushed. Done when that work is committed and on a pull request, or the person has said to drop it.","projectId":"P1","blockedBy":[]},"key":"Save the second offline indicator attempt"}
 tool t3_thread_organize {"action":"settle","threadId":"thread-a"}
 tool t3_thread_organize {"action":"settle","threadId":"thread-b"}
 ```

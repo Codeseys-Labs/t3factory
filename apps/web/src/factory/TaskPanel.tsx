@@ -71,7 +71,7 @@ import {
   type TaskDraftSent,
 } from "./taskDraft.logic";
 import { shownActivity, TASK_KIND_LABELS, taskNumber, WorkActivity, WorkBadges } from "./WorkBoard";
-import type { WorkCard } from "./workBoard.logic";
+import { pendingTrackerClosure, type WorkCard } from "./workBoard.logic";
 import { type PartReviewView, selectDirectRelations, selectReviewParts } from "./workDetail.logic";
 import type { WorkSearch } from "./WorkPage";
 
@@ -164,8 +164,9 @@ export function StartFailure({ error }: { readonly error: unknown }) {
         </T>
       ) : isFactoryTaskError(error) && error.reason === "workflow-missing" ? (
         <T>The Factory workflow pack is not installed on this server.</T>
-      ) : isFactoryTaskError(error) && error.reason === "workspace-unavailable" ? (
-        // The server names the folder and what to do about it.
+      ) : isFactoryTaskError(error) &&
+        (error.reason === "workspace-unavailable" || error.reason === "blocked") ? (
+        // The server names the unavailable folder or the prerequisite that holds this start.
         error.message
       ) : (
         (errorDisplayMessage(error, m) ?? gt("Could not start the task."))
@@ -641,6 +642,28 @@ export function TaskPanel({
                   ))}
                 </SelectPopup>
               </Select>
+              {pendingTrackerClosure(base) !== undefined && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm">
+                    <T>Tracker issue closed</T>
+                  </span>
+                  <Button
+                    size="xs"
+                    disabled={locked || running}
+                    onClick={() => void moveLane("done")}
+                  >
+                    <T>Done</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={locked || running}
+                    onClick={() => void moveLane("dropped")}
+                  >
+                    <T>Drop</T>
+                  </Button>
+                </div>
+              )}
               {problemFor("lane")}
             </div>
             <div className="flex flex-col gap-2">

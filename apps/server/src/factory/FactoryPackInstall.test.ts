@@ -7,6 +7,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as References from "effect/References";
 
+import * as ServerConfig from "../config.ts";
 import * as FactoryPackInstall from "./FactoryPackInstall.ts";
 
 const PACK = { "lib/helper.ts": "helper", "run.ts": "workflow" };
@@ -63,6 +64,31 @@ const denied = (file: string) =>
   );
 
 it.layer(NodeServices.layer)("FactoryPackInstall", (it) => {
+  it.effect.each([
+    { bundled: "# Skill", installed: true },
+    { bundled: "# Skill", installed: false },
+    { bundled: null, installed: false },
+  ])(
+    "resolves the server skill file (bundled $bundled, installed $installed)",
+    ({ bundled, installed }) =>
+      Effect.gen(function* () {
+        const { home, root, path, skillFile } = yield* setup;
+        yield* Effect.gen(function* () {
+          if (installed) yield* FactoryPackInstall.installBundled;
+          assert.strictEqual(
+            yield* FactoryPackInstall.orchestratorSkillPath,
+            installed ? skillFile : null,
+          );
+        }).pipe(
+          Effect.provideService(FactoryPackInstall.OrchestratorSkill, {
+            bundled,
+            checkout: path.join(root, "no-checkout"),
+          }),
+          Effect.provide(ServerConfig.layerTest(home, home)),
+        );
+      }),
+  );
+
   it.effect.each([
     { label: "there is no pack", elsewhere: false, pack: null, warned: 0 },
     { label: "the workflows folder is elsewhere", elsewhere: true, pack: PACK, warned: 1 },

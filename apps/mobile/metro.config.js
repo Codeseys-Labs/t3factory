@@ -118,3 +118,4 @@ module.exports = Promise.all([generateMobileThirdPartyLicenses(), prepareStreamS
       polyfills: { rem: 14 },
     }),
 );
+module.exports = module.exports.then(require("../../factory/brand/metro.cjs"));

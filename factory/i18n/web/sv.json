@@ -1,4 +1,6 @@
 {
+  "4813fa01c85fb92c": "Starta på tavlan Arbete",
+  "59602880445c2c23": "Starta i en ny tråd",
   "274678b3367dacf0": "Dölj fynd för del {n}",
   "8dc8dc83d37855f0": "Arbete, vissa miljöer kunde inte räknas",
   "e0639f900bf775e6": "Visa fynd för del {n}",
@@ -698,5 +700,11 @@
   "e86c76292ee9d1e5": "Det du sparar i konsolen finns kvar. Servern ställer in adressen, porten, hanteringsnyckeln och inloggningsmappen igen varje gång proxyn startar, och plugins och nätverksupptäckt är inte tillgängliga för den.",
   "f14490ae9c6e24b8": "Ta bort bevarade inloggningar",
   "f3e544786f4c9b6b": "Proxyns installerade filer eller dess nyckel saknas, kan inte läsas eller har ändrats. Avinstallera, behåll inloggningarna, och installera igen.",
-  "f7546ed96b48ea66": "Ingen port från 8317 till 8327 är ledig på den här maskinen."
+  "f7546ed96b48ea66": "Ingen port från 8317 till 8327 är ledig på den här maskinen.",
+  "a3a41a1844d22f6c": "Ärendet har stängts",
+  "e2da3a03a94ff953": "Ärendet har stängts",
+  "c9279c7c59fe6067": "Slopa",
+  "d52d0606e9daa098": "Välj först en modell för projektet.",
+  "e2555840cd6b2d65": "Orkestrerare",
+  "3a761e2a32fd4a6a": "Koppla från orkestreraren"
 }

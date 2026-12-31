@@ -32,6 +32,8 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import { makeBindingCheck } from "./FactoryOrchestratorBinding.ts";
+import { layerConfigWrites } from "./FactoryConfig.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -44,6 +46,12 @@ import * as Semaphore from "effect/Semaphore";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
+import {
+  blockerMessage,
+  deliveryReceipt,
+  latestDeliveryAttempt,
+  mergedParts,
+} from "../../../../factory/workflows/lib/delivery.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -166,10 +174,10 @@ const FEED_URL_REFUSALS = {
 
 const make = Effect.gen(function* () {
   const store = yield* FactoryTaskStore.make;
+  const binding = yield* makeBindingCheck;
   const signals = yield* FactorySignals.make;
   const proxy = yield* FactoryProxy.makeOrUnavailable;
   // Read once: the workflow runtime this service needs is built after `layerBundledPack`.
-  const orchestratorSkillPath = yield* FactoryPackInstall.orchestratorSkillPath;
   const workflows = yield* Workflows.Workflows;
   const random = yield* SecureRandom.SecureRandom;
   const projects = Option.getOrUndefined(
@@ -390,6 +398,48 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
   );
 
+  const withStartLock = <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    input: { readonly taskId: string },
+  ) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const entry = startLocks.get(input.taskId) ?? {
+          semaphore: Semaphore.makeUnsafe(1),
+          users: 0,
+        };
+        entry.users++;
+        startLocks.set(input.taskId, entry);
+        return entry;
+      }),
+      (entry) => entry.semaphore.withPermits(1)(effect),
+      (entry) =>
+        Effect.sync(() => {
+          entry.users--;
+          if (entry.users === 0) startLocks.delete(input.taskId);
+        }),
+    );
+
+  const checkRun = Effect.fn("FactoryTasks.checkRun")(function* (runId: string | null) {
+    if (runId === null) return;
+    const running = yield* workflows.get(runId).pipe(
+      Effect.map(({ run }) => run.endedAt === null),
+      Effect.catchTags({
+        WorkflowInputError: (error) =>
+          error.problem === Workflows.OFF
+            ? Effect.fail(new FactoryTaskError({ reason: "workflows-off", message: error.message }))
+            : Effect.succeed(false),
+        WorkflowRunNotFoundError: () => Effect.succeed(false),
+      }),
+    );
+    if (running) {
+      return yield* new FactoryTaskError({
+        reason: "already-running",
+        message: "Task is already running.",
+      });
+    }
+  });
+
   const update = Effect.fn("FactoryTasks.update")(
     function* (input: FactoryTaskUpdateInput) {
       const current = yield* requireTask(input.taskId);
@@ -401,6 +451,27 @@ const make = Effect.gen(function* () {
         });
       }
       const now = DateTime.formatIso(yield* DateTime.now);
+      const resolvingClosure =
+        current.issueClosedAt !== undefined &&
+        (input.patch.lane === "done" || input.patch.lane === "dropped");
+      if (resolvingClosure) {
+        const attempts = yield* store.attempts.list(`${current.id}/`);
+        for (const { value: attempt } of attempts.items) {
+          if (attempt.runId !== null) {
+            yield* checkRun(attempt.runId);
+          } else if ((yield* store.pendingRun(attempt.workflow, attempt.key))?.ended_at === null) {
+            return yield* new FactoryTaskError({
+              reason: "already-running",
+              message: "Task is already running.",
+            });
+          }
+        }
+        if (attempts.damaged)
+          return yield* new FactoryTaskError({
+            reason: "invalid",
+            message: "The task's attempt history could not be verified.",
+          });
+      }
       const task = yield* validateTask({
         ...current,
         ...input.patch,
@@ -449,6 +520,12 @@ const make = Effect.gen(function* () {
     store.transaction,
     Effect.tap(() => notify),
     Effect.uninterruptible,
+    (effect, input) =>
+      input.patch.lane === "done" || input.patch.lane === "dropped"
+        ? Effect.flatMap(requireTask(input.taskId), (task) =>
+            task.issueClosedAt !== undefined ? withStartLock(effect, input) : effect,
+          )
+        : effect,
   );
 
   const get = Effect.fn("FactoryTasks.get")(function* (taskId: string) {
@@ -494,23 +571,36 @@ const make = Effect.gen(function* () {
     return { task, last, runId: ran?.runId ?? null };
   });
 
-  const checkRun = Effect.fn("FactoryTasks.checkRun")(function* (runId: string | null) {
-    if (runId === null) return;
-    const running = yield* workflows.get(runId).pipe(
-      Effect.map(({ run }) => run.endedAt === null),
-      Effect.catchTags({
-        WorkflowInputError: (error) =>
-          error.problem === Workflows.OFF
-            ? Effect.fail(new FactoryTaskError({ reason: "workflows-off", message: error.message }))
-            : Effect.succeed(false),
-        WorkflowRunNotFoundError: () => Effect.succeed(false),
-      }),
+  const blockerProblem = Effect.fn("FactoryTasks.blockerProblem")(function* (id: string) {
+    const task = yield* store.tasks.get(id);
+    if (task?.id !== id) return blockerMessage(id);
+    const held = blockerMessage(id, task);
+    if (task.lane === "dropped") return held;
+    const workflow = FACTORY_KIND_WORKFLOWS[task.kind ?? "software"];
+    const latest = latestDeliveryAttempt(id, workflow, yield* store.deliveryAttempts(id));
+    if (!latest?.runId) return held;
+    const completed = yield* workflows.get(latest.runId).pipe(
+      Effect.map(
+        ({ run }) =>
+          run.workflow === workflow && run.status === "completed" && run.endedAt !== null,
+      ),
+      Effect.orElseSucceed(() => false),
     );
-    if (running) {
-      return yield* new FactoryTaskError({
-        reason: "already-running",
-        message: "Task is already running.",
-      });
+    if (!completed) return held;
+    if (workflow === FACTORY_TASK_WORKFLOW) {
+      return mergedParts(yield* store.outcome(id, latest.n), latest) ? undefined : held;
+    }
+    const receipts = yield* store.attemptReceipts(id, latest.n);
+    return receipts.damaged === 0 &&
+      receipts.items.some(({ value }) => deliveryReceipt(workflow, latest, value))
+      ? undefined
+      : held;
+  });
+
+  const checkBlockers = Effect.fn("FactoryTasks.checkBlockers")(function* (task: FactoryTask) {
+    for (const id of task.blockedBy) {
+      const message = yield* blockerProblem(id);
+      if (message) return yield* new FactoryTaskError({ reason: "blocked", message });
     }
   });
 
@@ -524,14 +614,27 @@ const make = Effect.gen(function* () {
       // A workflow can write attempts, or the user can change kind, while the folder is resolved.
       const { task, last, runId } = yield* readStartState(input.taskId);
       if (runId !== checkedRunId) yield* checkRun(runId);
+      const pending =
+        last?.runId === null ? yield* store.pendingRun(last.workflow, last.key) : undefined;
+      if (last && pending?.ended_at === null)
+        return { task, attempt: last, resumed: pending.run_id };
       if (task.kind === "research" && !allowsResearch) {
         return yield* new FactoryTaskError({
           reason: "workspace-unavailable",
           message: "An experiment needs a Git project.",
         });
       }
+      yield* checkBlockers(task);
+      if (last && pending)
+        yield* store.attempts.set(`${task.id}/${String(last.n).padStart(4, "0")}`, {
+          ...last,
+          runId: pending.run_id,
+        });
       const workflow = FACTORY_KIND_WORKFLOWS[task.kind ?? "software"];
-      const n = last?.runId === null && last.workflow === workflow ? last.n : (last?.n ?? 0) + 1;
+      const n =
+        last?.runId === null && !pending && last.workflow === workflow
+          ? last.n
+          : (last?.n ?? 0) + 1;
       const attempt: FactoryAttempt = {
         v: 1,
         taskId: task.id,
@@ -543,7 +646,7 @@ const make = Effect.gen(function* () {
         startedAt: DateTime.formatIso(yield* DateTime.now),
       };
       yield* store.attempts.set(`${task.id}/${String(n).padStart(4, "0")}`, attempt);
-      return { task, attempt };
+      return { task, attempt, resumed: null };
     },
     store.transaction,
     Effect.tap(() => notify),
@@ -552,10 +655,13 @@ const make = Effect.gen(function* () {
 
   const finishAttempt = Effect.fn("FactoryTasks.finishAttempt")(
     function* (attempt: FactoryAttempt, runId: string) {
+      const key = `${attempt.taskId}/${String(attempt.n).padStart(4, "0")}`;
+      const saved = yield* store.attempts.get(key);
+      if (saved?.runId === runId) return saved;
       const current = yield* requireTask(attempt.taskId);
       const now = DateTime.formatIso(yield* DateTime.now);
       const started = { ...attempt, runId };
-      yield* store.attempts.set(`${attempt.taskId}/${String(attempt.n).padStart(4, "0")}`, started);
+      yield* store.attempts.set(key, started);
       if (current.lane !== "dropped") {
         yield* store.tasks.set(current.id, {
           ...current,
@@ -576,6 +682,11 @@ const make = Effect.gen(function* () {
     function* (input: FactoryTaskStartInput, requestedBy: string) {
       const initial = yield* readStartState(input.taskId);
       yield* checkRun(initial.runId);
+      if (initial.last?.runId === null) {
+        const pending = yield* store.pendingRun(initial.last.workflow, initial.last.key);
+        if (pending?.ended_at === null) return yield* finishAttempt(initial.last, pending.run_id);
+      }
+      yield* checkBlockers(initial.task);
       const target = yield* refreshTarget({ projectId: initial.task.projectId });
       if (target !== null && target.problem !== null) {
         return yield* new FactoryTaskError({
@@ -583,12 +694,13 @@ const make = Effect.gen(function* () {
           message: target.problem,
         });
       }
-      const { task, attempt } = yield* prepareAttempt(
+      const { task, attempt, resumed } = yield* prepareAttempt(
         input,
         requestedBy,
         initial.runId,
         target === null || target.workspace === "worktree",
       );
+      if (resumed !== null) return yield* finishAttempt(attempt, resumed);
       const runInput: FactoryTaskRunInput = {
         taskId: task.id,
         number: task.number,
@@ -620,35 +732,37 @@ const make = Effect.gen(function* () {
       return yield* finishAttempt(attempt, runId);
     },
     Effect.uninterruptible,
-    (effect, input) =>
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          const entry = startLocks.get(input.taskId) ?? {
-            semaphore: Semaphore.makeUnsafe(1),
-            users: 0,
-          };
-          entry.users++;
-          startLocks.set(input.taskId, entry);
-          return entry;
-        }),
-        (entry) => entry.semaphore.withPermits(1)(effect),
-        (entry) =>
-          Effect.sync(() => {
-            entry.users--;
-            if (entry.users === 0) startLocks.delete(input.taskId);
-          }),
-      ),
+    withStartLock,
   );
 
+  const bindIfIdle = Effect.fn("FactoryTasks.bindIfIdle")(function* (
+    input: FactoryOrchestratorSetInput,
+  ) {
+    if (input.expectedThreadId !== undefined) {
+      const current = yield* store.orchestrators.get(input.projectId);
+      if ((current?.threadId ?? null) !== input.expectedThreadId) {
+        return yield* new FactoryTaskError({
+          reason: "conflict",
+          message: "The project's Orchestrator changed. Open it again from Work.",
+        });
+      }
+    }
+    if (input.threadId === null) {
+      yield* store.orchestrators.delete(input.projectId);
+    } else {
+      const live = yield* binding.check(input.projectId, input.threadId);
+      if (live.length) return live;
+      yield* store.orchestrators.set(input.projectId, { v: 1, threadId: input.threadId });
+    }
+  }, store.transaction);
   const setOrchestrator = Effect.fn("FactoryTasks.setOrchestrator")(
     function* (input: FactoryOrchestratorSetInput) {
-      if (input.threadId === null) {
-        yield* store.orchestrators.delete(input.projectId);
-      } else {
-        yield* store.orchestrators.set(input.projectId, { v: 1, threadId: input.threadId });
-      }
+      const live = yield* bindIfIdle(input);
+      if (!live) return;
+      // Releasing a session persists events. Recheck both the projection and CAS after it closes.
+      yield* binding.close(live);
+      if (yield* bindIfIdle(input)) return yield* binding.stopFirst();
     },
-    store.transaction,
     Effect.tap(() => notify),
     Effect.uninterruptible,
   );
@@ -909,7 +1023,6 @@ const make = Effect.gen(function* () {
       orchestrators: current.records.orchestrators,
       damaged: current.records.damaged,
       truncated: tasks.length > 2_000,
-      orchestratorSkillPath,
     };
     yield* PubSub.publish(changes, snapshot);
     return snapshot;
@@ -1048,7 +1161,10 @@ export const layer: Layer.Layer<
 > = Layer.effect(FactoryTasks, make).pipe(Layer.provide(NodeCrypto.layer));
 
 /** Built ahead of the workflow runtime, so the runtime's first read finds this build's pack. */
-export const layerBundledPack = Layer.effectDiscard(FactoryPackInstall.installBundled);
+const layerBundledPack = Layer.effectDiscard(FactoryPackInstall.installBundled);
+
+export const withFactoryRuntime = <A, E, R>(runtime: Layer.Layer<A, E, R>) =>
+  layerConfigWrites.pipe(Layer.provideMerge(runtime), Layer.provide(layerBundledPack));
 
 export const wsHandlers = (service: FactoryTasks["Service"]) => ({
   [FACTORY_WS_METHODS.factoryTasksSubscribe]: (_input: FactoryTasksSubscribeInput) => service.watch,

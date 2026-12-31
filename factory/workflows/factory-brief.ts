@@ -10,9 +10,11 @@ import {
   PackConfig,
   addNote,
   capturedKey,
+  checkWorkerAdmission,
   isStored,
   readAll,
   readConfig,
+  roleLines,
   resolveTarget,
   rootPool,
   taskTags,
@@ -301,6 +303,7 @@ export default workflow(
     asks: { accept: "Accept the brief?", deliver: "Check brief delivery?" },
   },
   Effect.fn(function* (input, run) {
+    yield* checkWorkerAdmission(input, FACTORY_BRIEF, run.id);
     yield* title(`T-${input.number} ${input.title}`);
     yield* tags(taskTags(input.taskId, input.projectId, "planning"));
     const config = yield* step(
@@ -327,6 +330,7 @@ export default workflow(
             `It will be posted as a comment on ${deliverTo}, so keep it under ${COMMENT_MAX} characters.`,
           ]),
       `Return the file's absolute \`path\`, a short \`summary\` of the brief, and \`citations\`: at most ${CITATIONS_MAX} sources (URLs or absolute file paths) it relies on.`,
+      ...roleLines(config, "worker"),
     ];
     const where =
       target.workspace === "worktree"
@@ -415,6 +419,7 @@ export default workflow(
             "",
             "Change nothing. Read the file and check that it answers the request and that a cited source backs each claim.",
             `Return \`verdict: "pass"\` when it can be accepted as it is, or \`verdict: "revise"\` with \`notes\` on what must change. List each unsupported claim in \`unsupported\` (at most ${CITATIONS_MAX}).`,
+            ...roleLines(config, "review"),
           ].join("\n"),
           interactionMode: "plan",
           model: critiqueModel,

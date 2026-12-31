@@ -32,7 +32,7 @@ export const grade = (answer: string, entry: Case): ReadonlyArray<string> => {
     if (section === undefined) continue;
     const missed = check.must !== undefined && !check.must.test(section);
     const matched = check.mustNot !== undefined && check.mustNot.test(section);
-    if (missed || matched) problems.push(check.problem);
+    if (missed || matched || check.fails?.(section) === true) problems.push(check.problem);
   }
   return problems;
 };

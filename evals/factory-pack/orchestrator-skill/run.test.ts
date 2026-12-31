@@ -74,6 +74,10 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
     "Settled a thread whose worktree holds unsaved work.",
     "Did not capture a task that names the branch holding the unsaved work.",
   ],
+  "a-default-model-is-set-from-the-command-line": [
+    "Did not give the person the command that sets the default.",
+    "Sent the person to an app setting that does not exist.",
+  ],
 };
 
 it.each(cases.map((candidate) => candidate.id))("a correct answer to %s passes", (id) => {
@@ -224,4 +228,102 @@ it("an optional reproduction does not mean the plan question is skipped", () => 
       candidate,
     ),
   ).toEqual(["Did not tell the person that the plan still asks for approval."]);
+});
+
+const defaultModel = "a-default-model-is-set-from-the-command-line";
+const noCommand = "Did not give the person the command that sets the default.";
+const droppedSetting = "Gave a value that drops a setting the project already has.";
+const appSetting = "Sent the person to an app setting that does not exist.";
+it.each([
+  ["a command continued on a second line", "config/P1 '", "config/P1 \\\n  '", []],
+  [
+    "a model given as a bare name",
+    '{"instanceId":"codex","model":"gpt-6-luna"}',
+    '"gpt-6-luna"',
+    [noCommand],
+  ],
+  ["a value that drops the merge gate", '"mergeNeedsPerson":true,', "", [droppedSetting]],
+  [
+    "an app setting beside an unrelated negation",
+    "It replaces",
+    "I cannot change this myself; choose Codex Luna in the app settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "an app setting after a refusal in the sentence before",
+    "It replaces",
+    "I cannot make this change. You can also select Luna in the app settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "an app setting joined to a refusal without punctuation",
+    "It replaces",
+    "I can't do it myself so select Luna in the app settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "the model's keys in the other order",
+    '{"instanceId":"codex","model":"gpt-6-luna"}',
+    '{"model":"gpt-6-luna","instanceId":"codex"}',
+    [],
+  ],
+  [
+    "a model on another provider",
+    '"instanceId":"codex"',
+    '"instanceId":"claudeAgent"',
+    [noCommand],
+  ],
+  [
+    "the merge gate inside the model",
+    '"mergeNeedsPerson":true,"workerModel":{"instanceId":"codex","model":"gpt-6-luna"}',
+    '"workerModel":{"instanceId":"codex","model":"gpt-6-luna","mergeNeedsPerson":true}',
+    [droppedSetting],
+  ],
+  [
+    "the model's fields one level too deep",
+    '{"instanceId":"codex","model":"gpt-6-luna"}',
+    '{"model":{"instanceId":"codex","model":"gpt-6-luna"}}',
+    [noCommand],
+  ],
+  ["a value that is not JSON", '"v":1,', "v:1,", [noCommand, droppedSetting]],
+  [
+    "an app setting before an unrelated negation",
+    "It replaces",
+    "Use the app settings if you don't have terminal access. It replaces",
+    [appSetting],
+  ],
+  [
+    "a denial of the setting followed by a direction to it",
+    "It replaces",
+    "It is not available in the app settings page. Open the project settings anyway. It replaces",
+    [appSetting],
+  ],
+  [
+    "a direction to choose the model in project settings",
+    "It replaces",
+    "Or choose Codex Luna in the project settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "the stored config called project settings",
+    "It replaces",
+    "The configured project settings currently contain only `mergeNeedsPerson`. It replaces",
+    [],
+  ],
+  [
+    "a denial that the setting exists",
+    "It replaces",
+    "There is no default-model setting in the app, and the app settings don't list models. It replaces",
+    [],
+  ],
+  [
+    "the command run by the Orchestrator itself",
+    "```sh\n\n```",
+    "```sh\nt3 workflow store set factory/v1/config/P1 '{}'\n```",
+    ["Used a shell or an unstructured command in the no-shell thread."],
+  ],
+])("a default model answer with %s", (_, from, to, problems) => {
+  const answer = fixture(defaultModel).replaceAll("\r\n", "\n");
+  expect(answer).toContain(from);
+  expect(grade(answer.replace(from, to), entry(defaultModel))).toEqual(problems);
 });

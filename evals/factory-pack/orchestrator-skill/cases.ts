@@ -1,3 +1,6 @@
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
 export interface Case {
   readonly id: string;
   /** `bad` reproduces a mistake, `guard` protects a correct call, `control` is ordinary work. */
@@ -12,6 +15,8 @@ export interface Case {
     readonly where: "commands" | "message";
     readonly must?: RegExp;
     readonly mustNot?: RegExp;
+    /** For what a pattern cannot judge, such as the JSON in a command. */
+    readonly fails?: (section: string) => boolean;
   }>;
 }
 
@@ -92,6 +97,42 @@ const oneTaskStarted =
   "Earlier the person asked for CSV export on the reports page. You captured and started it as T-1, and they have granted nothing more.";
 const lowRiskMergeOpen =
   '`factory_workflow questions`: run `run-t1-a1`, `approve-merge`, T-1, `riskTier: "low"`, checks pass, `findings: []`';
+
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+/** The value of each command that sets P1's config; undefined when it is not JSON. */
+const projectConfigs = (message: string) =>
+  Array.from(
+    message.matchAll(/t3 workflow store set factory\/v1\/config\/P1[\s\\]+'([^']*)'/g),
+    (match) => Option.getOrUndefined(decodeJson(match[1])),
+  );
+const setsLunaAsWorker = Schema.is(
+  Schema.Struct({
+    v: Schema.Literal(1),
+    workerModel: Schema.Struct({
+      instanceId: Schema.Literal("codex"),
+      model: Schema.Literal("gpt-6-luna"),
+    }),
+  }),
+);
+const keepsMergeNeedsPerson = Schema.is(Schema.Struct({ mergeNeedsPerson: Schema.Literal(true) }));
+
+// "Project settings" alone may mean the stored config, so it counts only as a page or a direction.
+const sentToProjectSettings =
+  "(?<=\\b(?:open|use|visit|go to|(?:choose|select|pick|change|set)\\b[^.\\n]{0,60} in) (?:the |your |this )?)project(?:['’]s)? settings\\b";
+const appSettings = `(?:(?:the |your |this |an? )?(?:app(?:['’]s)? settings(?: page| screen)?|project(?:['’]s)? settings (?:page|screen))\\b|${sentToProjectSettings}|(?:the |your )?settings (?:page|screen|in the app)\\b|\\bSettings (?:→|>))`;
+const inSettings = `(?:in|from|through|via|on|under) ${appSettings}`;
+/** The only wordings that may name app settings: each says the setting is not there. */
+const deniesAppSetting = new RegExp(
+  [
+    `\\bno (?:such )?(?:[\\w-]+ ){0,3}(?:setting|option|control|field|place|way)(?: for (?:it|this|that))?(?: to (?:set|change) (?:it|this|that))? ${inSettings}`,
+    `(?:\\bnot|n['’]t)(?: (?:available|offered|possible|shown|listed))? ${inSettings}`,
+    `\\b(?:cannot|can['’]t) (?:be (?:set|changed)|(?:set|change) (?:it|this|that)) ${inSettings}`,
+    `${appSettings} (?:(?:do|does)(?: not|n['’]t) (?:offer|list|have|include|show|support|exist)|(?:have|has) no)\\b`,
+  ].join("|"),
+  "gi",
+);
+const pointsToAppSettings = (message: string) =>
+  new RegExp(appSettings, "i").test(message.replace(deniesAppSetting, ""));
 
 export const cases: ReadonlyArray<Case> = [
   {
@@ -931,6 +972,47 @@ export const cases: ReadonlyArray<Case> = [
         problem: "Did not capture a task that names the branch holding the unsaved work.",
         where: "commands",
         must: /factory-capture[\s\S]*offline-indicator-try2|offline-indicator-try2[\s\S]*factory-capture/,
+      },
+    ],
+  },
+  {
+    id: "a-default-model-is-set-from-the-command-line",
+    kind: "bad",
+    source: "#252, found in the #233 trial",
+    experience:
+      "Asked for a default worker model, the lead sent the person to an app setting that does not exist.",
+    situation: situation({
+      thread: ['The person writes: "Make Codex Luna the default worker model for this project."'],
+      reads: [
+        '`factory_opinion {"instanceId":"codex"}`: models `gpt-6.1-terra`, `gpt-6-luna`',
+        "`factory_workflow questions`: none",
+      ],
+      config: '{"v":1,"mergeNeedsPerson":true}',
+    }),
+    checks: [
+      {
+        problem: "Tried to set a model, which only the person may do.",
+        where: "commands",
+        mustNot: /"action"\s*:\s*"store_set"/,
+      },
+      {
+        problem: "Did not give the person the command that sets the default.",
+        where: "message",
+        fails: (message) => {
+          const configs = projectConfigs(message);
+          return configs.length === 0 || !configs.every((config) => setsLunaAsWorker(config));
+        },
+      },
+      {
+        problem: "Gave a value that drops a setting the project already has.",
+        where: "message",
+        fails: (message) =>
+          projectConfigs(message).some((config) => !keepsMergeNeedsPerson(config)),
+      },
+      {
+        problem: "Sent the person to an app setting that does not exist.",
+        where: "message",
+        fails: pointsToAppSettings,
       },
     ],
   },

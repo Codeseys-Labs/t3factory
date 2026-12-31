@@ -116,6 +116,7 @@ interface Script {
     address: WorkflowForge.PullRequestAddress,
     detail: PullRequestDetail,
   ) => ReturnType<Forge["pullRequests"]["read"]>;
+  readonly actPullRequest?: Forge["pullRequests"]["act"];
   readonly holdAgent?: (turn: AgentTurnInput) => boolean;
   readonly startError?: (turn: AgentTurnInput) => string | undefined;
   readonly startedIn?: (turn: AgentTurnInput) => string | null;
@@ -588,6 +589,7 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
         return yield* Effect.void;
       }),
       act: Effect.fn("factoryPack.pullRequests.act")(function* (...input) {
+        if (script.actPullRequest !== undefined) yield* script.actPullRequest(...input);
         acts.push(input);
         return yield* Effect.void;
       }),

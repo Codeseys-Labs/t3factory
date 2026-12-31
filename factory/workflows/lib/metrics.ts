@@ -75,6 +75,15 @@ export const Metrics = Schema.Struct({
   }),
 });
 
+/** The part titles attempt `n` of `taskId` ended with, in plan order; null with no readable record. */
+export const attemptPartTitles = (taskId: string, n: number) =>
+  T3.store.entry(`factory/v1/outcome/${taskId}/a${n}`, Outcome).get.pipe(
+    Effect.map((found) =>
+      Option.isSome(found) ? found.value.parts.map((part) => part.title) : null,
+    ),
+    Effect.orElseSucceed(() => null),
+  );
+
 export const finishAttempt = Effect.fn("factoryPack.finishAttempt")(function* (
   input: Pick<typeof Outcome.Type, "taskId" | "attempt" | "projectId" | "runId" | "parts"> & {
     readonly note: string;

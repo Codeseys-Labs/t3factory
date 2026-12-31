@@ -52,7 +52,7 @@ import {
   questionEvidence,
   writeReviewRound,
 } from "./lib/ledger.ts";
-import { PartStats, Outcome, finishAttempt } from "./lib/metrics.ts";
+import { PartStats, Outcome, attemptPartTitles, finishAttempt } from "./lib/metrics.ts";
 import {
   FIX_PUSH_LINE,
   PLAN_FOLDER_LINE,
@@ -206,7 +206,8 @@ const checkComparisonBody = (comparison: typeof CheckComparison.Type | null) => 
 const PullRequestUrls = Schema.Array(Schema.String);
 
 // An open pull request an earlier attempt published for this part, as the host showed it before
-// this attempt's worker ran; `problem` says why Factory cannot treat it as its own.
+// this attempt's worker ran; `problem` says why Factory cannot treat it as its own, and `replanned`
+// why it may belong to a different part since the plan changed.
 const PriorPart = Schema.Struct({
   url: Schema.String,
   repository: Schema.String,
@@ -214,6 +215,7 @@ const PriorPart = Schema.Struct({
   target: Schema.String,
   head: Schema.NullOr(Schema.String),
   problem: Schema.NullOr(Schema.String),
+  replanned: Schema.NullOr(Schema.String),
 });
 const Ancestry = Schema.Literals(["descends", "diverged", "unknown"]);
 const Superseded = Schema.Union([
@@ -238,6 +240,7 @@ const PartPayload = Schema.Struct({
   target: Schema.optionalKey(RunTarget),
   issueUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
   priorPrUrls: Schema.optional(PullRequestUrls),
+  partCount: Schema.optionalKey(Schema.Int),
   localHasRemote: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   model: Schema.NullOr(ModelChoice),
   config: PackConfig,
@@ -439,7 +442,8 @@ const factoryTaskPart = workflow(
             { returns: Schema.Array(PriorPart) },
             Effect.map(
               Effect.forEach(priorPrUrls, (url) =>
-                Effect.map(pullRequests.read({ project, url }), (detail) => {
+                Effect.gen(function* () {
+                  const detail = yield* pullRequests.read({ project, url });
                   const branch = detail.headBranch;
                   const earlier = Number(branch.match(/\/a([1-9]\d*)-p/)?.[1]);
                   const own = writerBranch(input.taskId, earlier, input.part);
@@ -466,6 +470,15 @@ const factoryTaskPart = workflow(
                           : !isFullSha(head)
                             ? "the host did not report its full head commit"
                             : null;
+                  const titles = yield* attemptPartTitles(input.taskId, earlier);
+                  const replanned =
+                    titles === null
+                      ? `Factory has no record of the parts attempt ${earlier} was planned in, so it cannot tell that part ${input.part + 1} is still the same part`
+                      : input.partCount !== undefined && titles.length !== input.partCount
+                        ? `attempt ${earlier} was planned in ${titles.length} parts and this one in ${input.partCount}, so part ${input.part + 1} may be a different part`
+                        : titles[input.part] !== input.title
+                          ? `part ${input.part + 1} of attempt ${earlier} was "${titles[input.part] ?? "missing"}", not "${input.title}"`
+                          : null;
                   return [
                     {
                       url,
@@ -474,9 +487,25 @@ const factoryTaskPart = workflow(
                       target: detail.baseBranch,
                       head,
                       problem,
+                      replanned,
                     },
                   ];
-                }).pipe(Effect.orElseSucceed(() => [])),
+                }).pipe(
+                  // An unreadable one is kept as is: a worker that updates it is held, and it is not closed.
+                  Effect.catch((error) =>
+                    Effect.succeed([
+                      {
+                        url,
+                        repository: "",
+                        branch: "",
+                        target: "",
+                        head: null,
+                        problem: `Factory could not read it before this attempt's worker ran: ${error.reason}`,
+                        replanned: null,
+                      },
+                    ]),
+                  ),
+                ),
               ),
               (found) => found.flat(),
             ),
@@ -961,12 +990,13 @@ const factoryTaskPart = workflow(
     for (const [index, prior] of priorParts.entries()) {
       if (prior.url === prUrl || localFolder === null) continue;
       const address = { project, url: prior.url };
+      const kept = (reason: string) => ({ outcome: "kept", reason }) as const;
       const superseded = yield* step(
         `deliver/supersede/${index}`,
         { returns: Superseded },
         Effect.gen(function* () {
-          const kept = (reason: string) => ({ outcome: "kept", reason }) as const;
           if (prior.problem !== null) return kept(prior.problem);
+          if (prior.replanned !== null) return kept(prior.replanned);
           if (delivered === null) return kept(`the host could not verify ${prUrl}`);
           if (
             delivered.repository.toLowerCase() !== prior.repository.toLowerCase() ||
@@ -976,7 +1006,12 @@ const factoryTaskPart = workflow(
               `it is for ${prior.repository} into ${prior.target}, and ${prUrl} is for ${delivered.repository} into ${delivered.target}`,
             );
           }
-          // Read again right before closing: a push since this attempt began may be someone's work.
+          // A comment drops the host's cached copy, so the read after it shows any push since the
+          // attempt began, which may be someone's work.
+          yield* pullRequests.comment(
+            address,
+            `Factory is checking whether ${prUrl} replaces this pull request. It closes this one only if its head is still ${prior.head}.`,
+          );
           const detail = yield* pullRequests.read(address);
           if (detail.state !== "open") return kept(`it is already ${detail.state}`);
           if (
@@ -985,19 +1020,39 @@ const factoryTaskPart = workflow(
           ) {
             return kept("its branch changed since this attempt began");
           }
+          if (detail.baseBranch !== prior.target) {
+            return kept(
+              `its target changed from ${prior.target} to ${detail.baseBranch} since this attempt began`,
+            );
+          }
           if ((detail.headSha ?? null) !== prior.head) {
             return kept(
               `its head moved from ${prior.head} to ${detail.headSha ?? "an unknown commit"} since this attempt began`,
             );
           }
           const ancestry = yield* localAncestry(localFolder, prior.head, delivered.expectedHead);
-          yield* pullRequests.comment(
-            address,
-            `Superseded by ${prUrl}, which replaces this pull request for part ${input.part + 1} of task T-${input.number} (attempt ${attempt}): ${ancestryText(ancestry, delivered.expectedHead, prior.head)}. Closing this one; continue the review on ${prUrl}.`,
-          );
-          yield* pullRequests.act(address, "close");
+          if (ancestry === "unknown") {
+            return kept(ancestryText(ancestry, delivered.expectedHead, prior.head));
+          }
+          const refused = yield* Effect.match(pullRequests.act(address, "close"), {
+            onFailure: (error) => error.reason,
+            onSuccess: () => null,
+          });
+          if (refused !== null) return kept(`the host refused to close it: ${refused}`);
+          yield* pullRequests
+            .comment(
+              address,
+              `Superseded by ${prUrl}, which replaces this pull request for part ${input.part + 1} of task T-${input.number} (attempt ${attempt}): ${ancestryText(ancestry, delivered.expectedHead, prior.head)}. Factory closed this one; continue the review on ${prUrl}.`,
+            )
+            .pipe(Effect.ignore);
           return { outcome: "closed", ancestry } as const;
-        }),
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.succeed(
+              kept(`Factory could not check it again before closing: ${error.reason}`),
+            ),
+          ),
+        ),
       );
       yield* step(
         `deliver/supersede/${index}/note`,
@@ -1545,6 +1600,27 @@ const factoryTaskPart = workflow(
                   ? fixContradicts(name, expected, seen)
                   : headMoved(afterName, seen, expected),
             });
+            if (continued !== undefined) {
+              const ancestry = yield* step(
+                `fix-descends/${at}`,
+                { returns: Ancestry },
+                localAncestry(localFolder, continued.head, expected),
+              );
+              if (ancestry !== "descends") {
+                const text = `${partLabel} was held after fix round ${at}: ${ancestryText(ancestry, expected, continued.head)}, the head ${prUrl} had when this attempt began. Nothing more was reviewed or merged; check the pull request before starting again.`;
+                yield* step(
+                  `fix-descends/${at}/note`,
+                  { returns: Schema.Void },
+                  addNote(
+                    input.taskId,
+                    text,
+                    "factory-task",
+                    capturedKey(run.id, `fix-descends/${at}`),
+                  ),
+                );
+                return yield* stop(text);
+              }
+            }
             localWriter.expectedHead = expected;
             return confirmed;
           }
@@ -1935,6 +2011,7 @@ const factoryTask = workflow(
             model: input.model,
             config,
             localHasRemote,
+            partCount: plan.value.parts.length,
             ...(priorPrUrls.length === 0 ? {} : { priorPrUrls }),
           }),
           (ended) => ({ title: part.title, ended }),

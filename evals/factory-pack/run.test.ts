@@ -4603,9 +4603,15 @@ it.each([
 it.each([
   "continued",
   "rewritten",
+  "rewritten by a fix",
   "unknown ancestry",
   "replaced",
   "replaced after a push",
+  "replaced after a retarget",
+  "replaced after a replan",
+  "replaced but the close is refused",
+  "replaced with unknown ancestry",
+  "replaced while unreadable",
   "replaced from a fork",
 ] as const)(
   "a second attempt that is %s keeps, holds or closes the part's earlier pull request by ancestry",
@@ -4648,9 +4654,19 @@ it.each([
       const oldUrl = "https://github.com/factory/pack/pull/17";
       const newUrl = "https://github.com/factory/pack/pull/18";
       const continues =
-        delivery === "continued" || delivery === "rewritten" || delivery === "unknown ancestry";
+        delivery === "continued" ||
+        delivery === "rewritten" ||
+        delivery === "rewritten by a fix" ||
+        delivery === "unknown ancestry";
+      let retargeted = false;
       // A head this repository never saw cannot be compared with the new one.
-      const oldHead = delivery === "unknown ancestry" ? "c".repeat(40) : published;
+      const oldHead =
+        delivery === "unknown ancestry" || delivery === "replaced with unknown ancestry"
+          ? "c".repeat(40)
+          : published;
+      let oldReads = 0;
+      let comments: World["prComments"] = [];
+      const atClose: Array<ReadonlyArray<string>> = [];
       const heads = new Map([[oldUrl, oldHead]]);
       let newHead = "";
       const baseline = script({ noPullRequest: true });
@@ -4661,7 +4677,7 @@ it.each([
           agent: (turn) => {
             const step = turn.origin.step;
             if (step === "do") {
-              if (delivery === "continued" || delivery === "unknown ancestry") {
+              if (continues && delivery !== "rewritten") {
                 git("switch", "-q", oldBranch);
               } else {
                 git("switch", "-q", "-C", continues ? oldBranch : newBranch, base);
@@ -4670,17 +4686,42 @@ it.each([
               git("switch", "-q", "main");
               heads.set(continues ? oldUrl : newUrl, newHead);
               if (delivery === "replaced after a push") heads.set(oldUrl, "d".repeat(40));
+              retargeted = delivery === "replaced after a retarget";
               return {
                 output: { summary: "Implemented the part.", prUrl: continues ? oldUrl : newUrl },
               };
             }
+            if (step === "fix/0") {
+              git("switch", "-q", "-C", oldBranch, base);
+              newHead = commit("Fix rebuilt on the base");
+              git("switch", "-q", "main");
+              heads.set(oldUrl, newHead);
+              return { reply: "Rebuilt the change." };
+            }
             if (step.startsWith("review/")) {
-              return { output: { ...reviewReport([]).output, reviewedHead: newHead } };
+              const claims =
+                delivery === "rewritten by a fix" && step === "review/0" ? ["Check it."] : [];
+              return { output: { ...reviewReport(claims).output, reviewedHead: newHead } };
             }
             return baseline.agent(turn);
           },
+          actPullRequest: (address, action) => {
+            atClose.push(comments.map(({ body }) => body.split(" ").slice(0, 3).join(" ")));
+            return delivery === "replaced but the close is refused" && action === "close"
+              ? Effect.fail(
+                  new WorkflowForge.WorkflowForgeError({
+                    reason: "Could not close the pull request",
+                  }),
+                )
+              : Effect.void;
+          },
           readPullRequest: (_address, detail) => {
             const old = detail.url === oldUrl;
+            if (old && ++oldReads === 2 && delivery === "replaced while unreadable") {
+              return Effect.fail(
+                new WorkflowForge.WorkflowForgeError({ reason: "Could not read the pull request" }),
+              );
+            }
             const headSha = heads.get(detail.url);
             return Effect.succeed({
               ...detail,
@@ -4690,7 +4731,7 @@ it.each([
               headRepositoryNameWithOwner:
                 old && delivery === "replaced from a fork" ? "someone/pack" : "factory/pack",
               headBranch: old ? oldBranch : newBranch,
-              baseBranch: "main",
+              baseBranch: old && retargeted ? "release" : "main",
               ...(headSha === undefined ? {} : { headSha }),
             });
           },
@@ -4699,6 +4740,24 @@ it.each([
           world.server(
             Effect.fn("factoryPack.test.continuity")(function* (workflows) {
               acts = world.acts;
+              comments = world.prComments;
+              yield* workflows.storeSet(`factory/v1/outcome/${TASK_ID}/a1`, {
+                v: 1,
+                taskId: TASK_ID,
+                attempt: 1,
+                runId: "previous-run",
+                projectId: PROJECT,
+                taskCreatedAt: AT,
+                endedAt: AT,
+                parts: [
+                  {
+                    title: delivery === "replaced after a replan" ? "Another part" : PART.title,
+                    outcome: "stopped",
+                    prUrl: null,
+                    stats: null,
+                  },
+                ],
+              });
               yield* seedTarget(workflows, PROJECT, {
                 projectId: PROJECT,
                 workspace: "worktree",
@@ -4729,24 +4788,33 @@ it.each([
               );
               const superseded = () =>
                 world.prComments.filter(({ body }) => body.startsWith("Superseded by"));
-              if (delivery === "rewritten" || delivery === "unknown ancestry") {
+              if (
+                delivery === "rewritten" ||
+                delivery === "rewritten by a fix" ||
+                delivery === "unknown ancestry"
+              ) {
+                const ended = yield* world.ended(workflows, runId, true);
                 const held =
-                  delivery === "rewritten"
-                    ? `${newHead} does not descend from ${oldHead}`
-                    : `could not tell from the local repository whether ${newHead} descends from ${oldHead}`;
-                expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+                  delivery === "unknown ancestry"
+                    ? `could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                    : delivery === "rewritten"
+                      ? `${newHead} does not descend from ${oldHead}`
+                      : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
+                expect(ended).toMatchObject({
                   status: "stopped",
                   detail: expect.stringContaining(held),
                 });
                 expect(yield* notes).toContainEqual(expect.stringContaining(held));
-                expect(
-                  world.turns.filter(
+                const reviews = world.turns
+                  .filter(
                     (turn) =>
                       turn.origin.runId === child.runId && turn.origin.step.startsWith("review/"),
-                  ),
-                ).toEqual([]);
+                  )
+                  .map((turn) => turn.origin.step);
+                expect(reviews.every((step) => step.startsWith("review/0"))).toBe(true);
+                expect(reviews.length > 0).toBe(delivery === "rewritten by a fix");
                 expect(world.acts).toEqual([]);
-                expect(world.prComments).toEqual([]);
+                expect(superseded()).toEqual([]);
                 return;
               }
               const gate = yield* ask(world, workflows, child.runId, "approve-merge", "merge", [
@@ -4766,6 +4834,8 @@ it.each([
                 expect(world.acts.map(([address, action]) => [address, action])).toEqual([
                   [{ project: PROJECT, url: oldUrl }, "close"],
                 ]);
+                // The notice that makes the host read fresh comes before the close, the link after.
+                expect(atClose).toEqual([["Factory is checking"]]);
                 expect(superseded()).toEqual([
                   {
                     pullRequest: { project: PROJECT, url: oldUrl },
@@ -4781,7 +4851,17 @@ it.each([
                 const reason =
                   delivery === "replaced after a push"
                     ? `its head moved from ${oldHead} to ${"d".repeat(40)} since this attempt began`
-                    : "its branch is in someone/pack, not factory/pack";
+                    : delivery === "replaced after a retarget"
+                      ? "its target changed from main to release since this attempt began"
+                      : delivery === "replaced after a replan"
+                        ? `part 1 of attempt 1 was "Another part", not "${PART.title}"`
+                        : delivery === "replaced but the close is refused"
+                          ? "the host refused to close it: Could not close the pull request"
+                          : delivery === "replaced with unknown ancestry"
+                            ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                            : delivery === "replaced while unreadable"
+                              ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
+                              : "its branch is in someone/pack, not factory/pack";
                 expect(world.acts).toEqual([]);
                 expect(superseded()).toEqual([]);
                 expect(yield* notes).toContainEqual(

@@ -1,6 +1,6 @@
 # T3 Factory
 
-T3 Factory is a thin fork of T3 Code. It adds a Work page and a pack of workflows on top of upstream's durable workflows, and changes as few upstream files as it can. This page records why it is shaped the way it is. For what a user sees, read [Work](../user/factory.md); for upkeep, [the fork runbook](../operations/factory-fork.md).
+T3 Factory is a thin fork of T3 Code. It adds a Work page and a pack of workflows on top of upstream's durable workflows, and changes as few upstream files as it can. This page records why it is shaped the way it is. For what a user sees, read [Work](../user/factory.md); for upkeep, [the fork runbook](../operations/factory-fork.md). For the planned extension registry, sidecars and self-hosted connections, read [Factory extensions and connectivity](./factory-extensions.md).
 
 ## A task is a record, not a run
 

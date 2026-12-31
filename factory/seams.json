@@ -10,6 +10,7 @@
     "scripts/factory-*.ts",
     "evals/factory-pack/**",
     ".github/workflows/factory.yml",
+    ".github/workflows/pr-agent-review.yml",
     "docs/user/factory.md",
     "docs/internals/factory.md",
     "docs/operations/factory-fork.md"

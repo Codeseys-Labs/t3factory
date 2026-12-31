@@ -4776,10 +4776,15 @@ it.each([
                 heads.set(oldUrl, moved);
               }
               retargeted ||= delivery === "replaced while the target changes during the close";
-              if (
-                delivery === "replaced while a push races the close and the server restarts" &&
-                !hung
-              ) {
+              if (delivery === "replaced while a push races the close and the server restarts") {
+                if (hung) {
+                  // The host kept the first close, so it refuses the one the replay repeats.
+                  return Effect.fail(
+                    new WorkflowForge.WorkflowForgeError({
+                      reason: "The pull request is already closed",
+                    }),
+                  );
+                }
                 hung = true;
                 closing();
                 return Effect.never;
@@ -4940,12 +4945,14 @@ it.each([
                                     : "its branch is in someone/pack, not factory/pack";
               expect(world.acts.map(([, action]) => action)).toEqual(
                 delivery === "replaced while a push races the close" ||
-                  delivery === "replaced while a push races the close and the server restarts" ||
                   delivery === "replaced while the target changes during the close"
                   ? ["close", "reopen"]
                   : delivery === "replaced while a push races the close and the reopen fails"
                     ? ["close"]
-                    : [],
+                    : // Neither close returned: the first hung, the replayed one was refused.
+                      delivery === "replaced while a push races the close and the server restarts"
+                      ? ["reopen"]
+                      : [],
               );
               // The remote already shows the push, or has no branch, so no checking notice is left behind.
               if (

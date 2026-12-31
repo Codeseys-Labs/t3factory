@@ -1158,6 +1158,10 @@ export const readPullRequestBase = Effect.fn("factoryPack.readPullRequestBase")(
   );
 });
 
+/** The live head of `branch` in the repository of `prUrl`, past any host cache; null when unread. */
+export const readPullRequestBranchHead = (folder: string, prUrl: string, branch: string) =>
+  readPullRequestBase(folder, prUrl, branch);
+
 export const writerBase = Effect.fnUntraced(function* (folder: string, target: string) {
   const base = yield* step("writer-base", { returns: HeadSha }, readOriginHead(folder, target));
   if (base === null) return yield* stop(baseUnread(target));

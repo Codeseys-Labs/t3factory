@@ -29,6 +29,7 @@ import {
   roleQuestion,
   readOriginHead,
   readPullRequestBase,
+  readPullRequestBranchHead,
   recordAttemptPullRequest,
   resolvePlacement,
   resolveTarget,
@@ -458,8 +459,7 @@ const factoryTaskPart = workflow(
                     return [];
                   }
                   const base = config.baseRef === null ? null : baseTarget(config.baseRef);
-                  const head = detail.headSha ?? null;
-                  const problem =
+                  const owned =
                     detail.provider !== "github"
                       ? "its host cannot show which repository its commits come from"
                       : detail.headRepositoryNameWithOwner?.toLowerCase() !==
@@ -467,9 +467,17 @@ const factoryTaskPart = workflow(
                         ? `its branch is in ${detail.headRepositoryNameWithOwner ?? "an unknown repository"}, not ${detail.repository}`
                         : base !== null && detail.baseBranch !== base
                           ? `it targets ${detail.baseBranch}, not ${base}`
-                          : !isFullSha(head)
-                            ? "the host did not report its full head commit"
-                            : null;
+                          : null;
+                  // The host's copy can be a minute old; the branch on the remote is the head now.
+                  const head =
+                    owned === null
+                      ? yield* readPullRequestBranchHead(localFolder, url, branch)
+                      : null;
+                  const problem =
+                    owned ??
+                    (head === null || !isFullSha(head)
+                      ? `Factory could not read the head of ${branch} from the remote`
+                      : null);
                   const titles = yield* attemptPartTitles(input.taskId, earlier);
                   const replanned =
                     titles === null
@@ -1006,6 +1014,13 @@ const factoryTaskPart = workflow(
               `it is for ${prior.repository} into ${prior.target}, and ${prUrl} is for ${delivered.repository} into ${delivered.target}`,
             );
           }
+          const live = yield* readPullRequestBranchHead(localFolder, prior.url, prior.branch);
+          if (live === null) {
+            return kept(`Factory could not read the head of ${prior.branch} from the remote`);
+          }
+          if (live !== prior.head) {
+            return kept(`its head moved from ${prior.head} to ${live} since this attempt began`);
+          }
           // A comment drops the host's cached copy, so the read after it shows any push since the
           // attempt began, which may be someone's work.
           yield* pullRequests.comment(
@@ -1043,10 +1058,13 @@ const factoryTaskPart = workflow(
           // copy, and a push that raced it gets the pull request reopened.
           const after = yield* Effect.option(pullRequests.read(address));
           const afterHead = Option.isSome(after) ? (after.value.headSha ?? null) : null;
-          if (afterHead !== prior.head) {
-            const seen = Option.isSome(after)
-              ? `a push moved its head to ${afterHead ?? "an unknown commit"} as Factory closed it`
-              : "Factory could not read it again after closing it";
+          const afterTarget = Option.isSome(after) ? after.value.baseBranch : null;
+          if (afterHead !== prior.head || afterTarget !== prior.target) {
+            const seen = Option.isNone(after)
+              ? "Factory could not read it again after closing it"
+              : afterHead !== prior.head
+                ? `a push moved its head to ${afterHead ?? "an unknown commit"} as Factory closed it`
+                : `its target changed to ${afterTarget} as Factory closed it`;
             const unopened = yield* Effect.match(pullRequests.act(address, "reopen"), {
               onFailure: (error) => error.reason,
               onSuccess: () => null,

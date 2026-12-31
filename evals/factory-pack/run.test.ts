@@ -4330,6 +4330,9 @@ it.each([
         }
       }
       if (isRetry || delivery === "pre-existing branch") git("branch", publishedBranch);
+      if (delivery === "previous PR") {
+        git("-c", `core.hooksPath=${hooks}`, "push", "--quiet", "upstream", publishedBranch);
+      }
       if (delivery === "launcher suffix") git("branch", branch);
       const head = git("rev-parse", "HEAD");
       const url = "https://github.com/factory/pack/pull/17";
@@ -4604,6 +4607,7 @@ it.each([
   "continued",
   "rewritten",
   "rewritten by a fix",
+  "rewritten behind a stale cache",
   "unknown ancestry",
   "replaced",
   "replaced after a push",
@@ -4611,6 +4615,7 @@ it.each([
   "replaced after a replan",
   "replaced but the close is refused",
   "replaced while a push races the close",
+  "replaced while the target changes during the close",
   "replaced with unknown ancestry",
   "replaced while unreadable",
   "replaced from a fork",
@@ -4649,22 +4654,54 @@ it.each([
       git("-c", `core.hooksPath=${hooks}`, "push", "--quiet", "upstream", "HEAD:refs/heads/main");
       const oldBranch = `factory-task/${TASK_ID}/a1-p1`;
       const newBranch = `factory-task/${TASK_ID}/a2-p1`;
+      const publish = (from: string, branch = from) =>
+        git("push", "-q", "-f", "upstream", `${from}:refs/heads/${branch}`);
+      // A commit only the remote has: this repository cannot compare it with its own.
+      const elsewhere = (parent: string, branch: string) => {
+        const sha = git(
+          "--git-dir",
+          upstream,
+          "-c",
+          "user.name=Someone",
+          "-c",
+          "user.email=someone@example.test",
+          "commit-tree",
+          `${parent}^{tree}`,
+          "-p",
+          parent,
+          "-m",
+          "Pushed elsewhere",
+        );
+        git("--git-dir", upstream, "update-ref", `refs/heads/${branch}`, sha);
+        return sha;
+      };
       git("switch", "-q", "-c", oldBranch);
       const published = commit("Attempt 1");
       git("switch", "-q", "main");
+      publish(oldBranch);
       const oldUrl = "https://github.com/factory/pack/pull/17";
       const newUrl = "https://github.com/factory/pack/pull/18";
       const continues =
         delivery === "continued" ||
         delivery === "rewritten" ||
         delivery === "rewritten by a fix" ||
+        delivery === "rewritten behind a stale cache" ||
         delivery === "unknown ancestry";
       let retargeted = false;
-      // A head this repository never saw cannot be compared with the new one.
+      let moved = "";
       const oldHead =
         delivery === "unknown ancestry" || delivery === "replaced with unknown ancestry"
-          ? "c".repeat(40)
+          ? elsewhere(published, oldBranch)
           : published;
+      // Someone rewrote the branch, and the host still shows its old head.
+      let rewrite = "";
+      if (delivery === "rewritten behind a stale cache") {
+        git("switch", "-q", "-c", "someone", base);
+        rewrite = commit("Someone's rewrite");
+        git("switch", "-q", "main");
+        git("branch", "-q", "-D", "someone");
+        publish(rewrite, oldBranch);
+      }
       let oldReads = 0;
       let comments: World["prComments"] = [];
       const atClose: Array<ReadonlyArray<string>> = [];
@@ -4685,8 +4722,12 @@ it.each([
               }
               newHead = commit(continues ? "Attempt 2 on the same branch" : "Attempt 2 rebuilt");
               git("switch", "-q", "main");
+              publish(continues ? oldBranch : newBranch);
               heads.set(continues ? oldUrl : newUrl, newHead);
-              if (delivery === "replaced after a push") heads.set(oldUrl, "d".repeat(40));
+              if (delivery === "replaced after a push") {
+                moved = elsewhere(published, oldBranch);
+                heads.set(oldUrl, moved);
+              }
               retargeted = delivery === "replaced after a retarget";
               return {
                 output: { summary: "Implemented the part.", prUrl: continues ? oldUrl : newUrl },
@@ -4696,6 +4737,7 @@ it.each([
               git("switch", "-q", "-C", oldBranch, base);
               newHead = commit("Fix rebuilt on the base");
               git("switch", "-q", "main");
+              publish(oldBranch);
               heads.set(oldUrl, newHead);
               return { reply: "Rebuilt the change." };
             }
@@ -4710,8 +4752,10 @@ it.each([
             if (action === "close") {
               atClose.push(comments.map(({ body }) => body.split(" ").slice(0, 3).join(" ")));
               if (delivery === "replaced while a push races the close") {
-                heads.set(oldUrl, "e".repeat(40));
+                moved = elsewhere(published, oldBranch);
+                heads.set(oldUrl, moved);
               }
+              retargeted ||= delivery === "replaced while the target changes during the close";
             }
             return delivery === "replaced but the close is refused" && action === "close"
               ? Effect.fail(
@@ -4800,6 +4844,7 @@ it.each([
               if (
                 delivery === "rewritten" ||
                 delivery === "rewritten by a fix" ||
+                delivery === "rewritten behind a stale cache" ||
                 delivery === "unknown ancestry"
               ) {
                 const ended = yield* world.ended(workflows, runId, true);
@@ -4808,7 +4853,9 @@ it.each([
                     ? `could not tell from the local repository whether ${newHead} descends from ${oldHead}`
                     : delivery === "rewritten"
                       ? `${newHead} does not descend from ${oldHead}`
-                      : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
+                      : delivery === "rewritten behind a stale cache"
+                        ? `${newHead} does not descend from ${rewrite}`
+                        : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
                 expect(ended).toMatchObject({
                   status: "stopped",
                   detail: expect.stringContaining(held),
@@ -4859,7 +4906,7 @@ it.each([
               } else {
                 const reason =
                   delivery === "replaced after a push"
-                    ? `its head moved from ${oldHead} to ${"d".repeat(40)} since this attempt began`
+                    ? `its head moved from ${oldHead} to ${moved} since this attempt began`
                     : delivery === "replaced after a retarget"
                       ? "its target changed from main to release since this attempt began"
                       : delivery === "replaced after a replan"
@@ -4867,15 +4914,30 @@ it.each([
                         : delivery === "replaced but the close is refused"
                           ? "the host refused to close it: Could not close the pull request"
                           : delivery === "replaced while a push races the close"
-                            ? `a push moved its head to ${"e".repeat(40)} as Factory closed it, so Factory reopened it`
-                            : delivery === "replaced with unknown ancestry"
-                              ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
-                              : delivery === "replaced while unreadable"
-                                ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
-                                : "its branch is in someone/pack, not factory/pack";
+                            ? `a push moved its head to ${moved} as Factory closed it, so Factory reopened it`
+                            : delivery === "replaced while the target changes during the close"
+                              ? "its target changed to release as Factory closed it, so Factory reopened it"
+                              : delivery === "replaced with unknown ancestry"
+                                ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                                : delivery === "replaced while unreadable"
+                                  ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
+                                  : "its branch is in someone/pack, not factory/pack";
                 expect(world.acts.map(([, action]) => action)).toEqual(
-                  delivery === "replaced while a push races the close" ? ["close", "reopen"] : [],
+                  delivery === "replaced while a push races the close" ||
+                    delivery === "replaced while the target changes during the close"
+                    ? ["close", "reopen"]
+                    : [],
                 );
+                // The remote already shows the push, so no checking notice is left behind.
+                if (delivery === "replaced after a push") {
+                  expect(
+                    world.prComments
+                      .filter(
+                        ({ pullRequest }) => "url" in pullRequest && pullRequest.url === oldUrl,
+                      )
+                      .map(({ body }) => body),
+                  ).toEqual([]);
+                }
                 expect(superseded()).toEqual([]);
                 expect(yield* notes).toContainEqual(
                   `Attempt 2, part 1 opened ${newUrl} and did not close ${oldUrl}: ${reason}. If it is still open and ${newUrl} replaces it, close it by hand.`,

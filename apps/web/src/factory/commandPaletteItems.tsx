@@ -50,7 +50,7 @@ export function useFactoryCommandPaletteItems(
       },
     },
   ];
-  if (attention !== null) {
+  if (attention?.environmentId) {
     const { environmentId } = attention;
     const openTask = async (taskId: string) => {
       await navigate({ to: "/work", search: { env: environmentId, task: taskId } });

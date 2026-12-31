@@ -4883,3 +4883,53 @@ it("capture stores the kind of a task", () =>
       }),
     ),
   ));
+
+it("config write validation agrees with the pack decoding for hardening options", () =>
+  withWorld(script(), (world) =>
+    world.server(
+      Effect.fnUntraced(function* (workflows) {
+        const { PackConfig } = yield* Effect.promise(
+          () => import("../../factory/workflows/lib/records.ts"),
+        );
+        const candidates: ReadonlyArray<Schema.Json> = [
+          null,
+          true,
+          false,
+          "true",
+          1,
+          [],
+          {},
+          { instanceId: "claude", model: "critic" },
+          { instanceId: "", model: "", options: [] },
+          {
+            instanceId: "claude",
+            model: "critic",
+            options: [
+              { id: "effort", value: "high" },
+              { id: "enabled", value: false },
+            ],
+          },
+          { instanceId: "claude", model: "critic", options: [{ id: "effort", value: 1 }] },
+          { instanceId: "claude", model: "critic", options: null },
+          { instanceId: "claude" },
+          { instanceId: "claude", model: 1 },
+        ];
+        for (const key of ["factory/v1/config", `factory/v1/config/${PROJECT}`]) {
+          for (const field of [
+            "verifyAfterMerge",
+            "planCritiqueModel",
+            "reproduceFirst",
+          ] as const) {
+            const decodeCandidate = Schema.decodeUnknownOption(PackConfig.fields[field]);
+            for (const candidate of candidates) {
+              const decoded = decodeCandidate(candidate);
+              const written = yield* Effect.result(workflows.storeSet(key, { [field]: candidate }));
+              expect(written._tag, `${key}: ${field} = ${JSON.stringify(candidate)}`).toBe(
+                decoded._tag === "Some" ? "Success" : "Failure",
+              );
+            }
+          }
+        }
+      }),
+    ),
+  ));

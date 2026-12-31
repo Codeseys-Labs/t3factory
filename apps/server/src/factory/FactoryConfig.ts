@@ -8,6 +8,8 @@ import {
 
 import * as Workflows from "../workflows/Workflows.ts";
 
+const isBoolean = Schema.is(Schema.Boolean);
+
 // Keep the model shape aligned with the workflow pack's ModelChoice in lib/records.ts.
 const isPlanCritiqueModel = Schema.is(
   Schema.NullOr(
@@ -45,7 +47,7 @@ export const layerConfigWrites = Layer.effect(
           for (const [field, candidate] of Object.entries(value)) {
             if (
               (field === "verifyAfterMerge" || field === "reproduceFirst") &&
-              typeof candidate !== "boolean"
+              !isBoolean(candidate)
             ) {
               return yield* new Workflows.WorkflowInputError({
                 problem: `Invalid ${field} at ${key}. Supply a boolean.`,

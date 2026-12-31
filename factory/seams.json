@@ -68,7 +68,7 @@
       "why": "Refuse before opening a provider or sending a turn; remove when runtime policies can veto a turn."
     },
     {
-      "path": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+      "path": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts",
       "maxAdded": 9,
       "why": "Scope SDK options, replace the process on policy changes and skip unscoped background copies. Remove when adapters enforce a tool-only policy across launches."
     },

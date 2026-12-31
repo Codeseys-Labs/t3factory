@@ -711,7 +711,7 @@
       "ign MCP servers in from T3 Code.": 1
     }
   },
-  "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts": {
+  "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts": {
     "brand": {
       "d for sessions run from T3 Code, or run the task in the": 1,
       "ts terminal pane, which T3 Code cannot show. Disable th": 1

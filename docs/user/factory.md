@@ -346,6 +346,50 @@ A page inside the window that says **T3 Factory failed to start** means the inte
 
 A different message, **This T3 home is unavailable**, comes up when another server holds the home the app would use. The app then quits. The home is `~/.t3factory-v2` unless `T3CODE_HOME` points elsewhere, which can be T3 Code's own home. Stop that server, whose process ID and port the message gives when it knows them, or clear the variable; then start the app again. Stopping a process is not enough when a background service is set up for that home, because the service starts it again: also disable the service in Task Scheduler.
 
+## Self-hosting (direct HTTPS)
+
+You can run a T3 Factory environment behind your own HTTPS reverse proxy without Cloudflare Tunnels or Tailscale. `factory/self-host/` ships reference files for Docker Compose and systemd with Caddy.
+
+Give each environment its own hostname and serve it at the root (`https://<host>/`), not under a subpath: discovery, OAuth, pairing, and sockets use root-relative paths. Keep port `3773` private to the reverse proxy, leave `Origin` headers intact, and disable access logging for request paths, queries, and headers.
+
+### Docker Compose or systemd with Caddy
+
+- **Docker Compose.** Copy `factory/self-host/.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Pre-create `./state` and `./projects` owned by `10001:10001` (`chmod 700 state`), then start the stack with `docker compose up -d`. The Compose file mounts `managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
+- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects`, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and point `factory/self-host/Caddyfile` at your hostname with `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
+
+### Managed policy and verification
+
+On Linux, install `factory/self-host/managed-policy.json` at `/etc/t3code/policy.json` (admin-writable, readable by the server; Compose mounts it there automatically). It turns off T3 Connect, remote preview tunneling, and telemetry while keeping remote clients allowed; see [Managed policy](managed-policy.md). Validate the file before starting and confirm the server loaded it:
+
+```sh
+t3 policy check /etc/t3code/policy.json
+t3 policy show
+```
+
+From a client network, verify `https://<host>/.well-known/t3/environment` without credentials. Confirm the certificate is trusted, no redirect occurs, and the returned `environmentId` matches this server's home.
+
+### Pair a device privately
+
+Mint a one-time pairing token from a private console on the host, choosing the narrowest `--scope` set and a short `--ttl`:
+
+```sh
+# Docker Compose
+docker compose exec environment /usr/local/bin/t3 pair --base-dir /state --ttl 5m
+
+# systemd
+sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 pair --base-dir /var/lib/t3factory --ttl 5m
+```
+
+`t3 pair` builds its URL from the server's own bind address, so behind a proxy it prints a loopback or container address. **Do not distribute that printed QR code directly.** Instead, enter your public hostname and token in the app, or construct `https://<host>/pair#token=<URLSearchParams-encoded-token>` locally after confirming the hostname points to this environment. Never place the token in a query string, online QR generator, or logs.
+
+### Backups and fencing
+
+Back up the entire base directory together (`userdata`, `statev2.sqlite` and its WAL files, `secrets`, `environment-id`, recovery state, and `workflows`) while the server is stopped or with SQLite-aware snapshots. Never run two active copies of one environment identity at the same time: stop and fence the old instance before promoting a restored home, and re-pair devices if a rollback could restore revoked sessions.
+
+### Scope
+
+Direct HTTPS covers environments reachable over public DNS or a private network with trusted TLS. Outbound-only NAT traversal (`libp2p`) is not part of this kit and stays tracked in [#254](https://github.com/Codeseys-Labs/t3factory/issues/254) (Phase B).
+
 ## Limits
 
 - There is no Work screen on mobile yet. Questions and runs on mobile are the ones workflows already show.

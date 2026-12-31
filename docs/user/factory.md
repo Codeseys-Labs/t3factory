@@ -354,37 +354,42 @@ Give each environment its own hostname and serve it at the root (`https://<host>
 
 ### Docker Compose or systemd with Caddy
 
-- **Docker Compose.** Copy `factory/self-host/.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Pre-create `./state` and `./projects` owned by `10001:10001` (`chmod 700 state`), then start the stack with `docker compose up -d`. The Compose file mounts `managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
-- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects`, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and point `factory/self-host/Caddyfile` at your hostname with `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
+- **Docker Compose.** From `factory/self-host/`, copy `.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Pre-create `./state` and `./projects` inside `factory/self-host/` owned by `10001:10001` (`chmod 700 state`), then run `docker compose up -d` from that directory. The Compose file mounts `./managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
+- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects`, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and point `factory/self-host/Caddyfile` at your hostname with `reverse_proxy 127.0.0.1:3773`, replacing every `{$T3_HOST:t3.example.net}` (the site address and both `header_up` lines) with that hostname unless the Caddy service environment sets `T3_HOST`. Enable and start both services.
 
 ### Managed policy and verification
 
-On Linux, install `factory/self-host/managed-policy.json` at `/etc/t3code/policy.json` (admin-writable, readable by the server; Compose mounts it there automatically). It turns off T3 Connect, remote preview tunneling, and telemetry while keeping remote clients allowed; see [Managed policy](managed-policy.md). Validate the file before starting and confirm the server loaded it:
+On Linux, install `factory/self-host/managed-policy.json` at `/etc/t3code/policy.json` (admin-writable, readable by the server; Compose mounts it there automatically). It turns off T3 Connect, remote preview tunneling, and telemetry while keeping remote clients allowed; see [Managed policy](managed-policy.md). Validate the file and confirm the deployed server loaded it using its base directory:
 
 ```sh
-t3 policy check /etc/t3code/policy.json
-t3 policy show
+# Docker Compose (from factory/self-host/)
+docker compose exec environment /usr/local/bin/t3 policy check /etc/t3code/policy.json
+docker compose exec environment /usr/local/bin/t3 policy show --base-dir /state
+
+# systemd
+/usr/local/bin/t3 policy check /etc/t3code/policy.json
+sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 policy show --base-dir /var/lib/t3factory
 ```
 
 From a client network, verify `https://<host>/.well-known/t3/environment` without credentials. Confirm the certificate is trusted, no redirect occurs, and the returned `environmentId` matches this server's home.
 
 ### Pair a device privately
 
-Mint a one-time pairing token from a private console on the host, choosing the narrowest `--scope` set and a short `--ttl`:
+Mint a one-time pairing token from a private console on the host, repeating `--scope` for only the permissions the device needs (omitting `--scope` grants the standard client set, including `terminal:operate` and `access:write`) and using a short `--ttl`:
 
 ```sh
-# Docker Compose
-docker compose exec environment /usr/local/bin/t3 pair --base-dir /state --ttl 5m
+# Docker Compose (from factory/self-host/)
+docker compose exec environment /usr/local/bin/t3 pair --base-dir /state --scope orchestration:read --scope orchestration:operate --ttl 5m
 
 # systemd
-sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 pair --base-dir /var/lib/t3factory --ttl 5m
+sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 pair --base-dir /var/lib/t3factory --scope orchestration:read --scope orchestration:operate --ttl 5m
 ```
 
 `t3 pair` builds its URL from the server's own bind address, so behind a proxy it prints a loopback or container address. **Do not distribute that printed QR code directly.** Instead, enter your public hostname and token in the app, or construct `https://<host>/pair#token=<URLSearchParams-encoded-token>` locally after confirming the hostname points to this environment. Never place the token in a query string, online QR generator, or logs.
 
 ### Backups and fencing
 
-Back up the entire base directory together (`userdata`, `statev2.sqlite` and its WAL files, `secrets`, `environment-id`, recovery state, and `workflows`) while the server is stopped or with SQLite-aware snapshots. Never run two active copies of one environment identity at the same time: stop and fence the old instance before promoting a restored home, and re-pair devices if a rollback could restore revoked sessions.
+Back up the entire base directory together (`./state` for Compose, `/var/lib/t3factory` for systemd — including `userdata`, `statev2.sqlite` and its WAL files, `secrets`, `environment-id`, recovery state, and `workflows`) while the server is stopped or with SQLite-aware snapshots. Project checkouts live separately (`./projects` for Compose, `/srv/t3/projects` for systemd): back up that directory as well, or push any unpushed work to your Git remotes first if you plan to restore checkouts from Git. Never run two active copies of one environment identity at the same time: stop and fence the old instance before promoting a restored home, and re-pair devices if a rollback could restore revoked sessions.
 
 ### Scope
 

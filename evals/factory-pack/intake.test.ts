@@ -1378,12 +1378,51 @@ it("holds a closure Done or Drop answer without mutating a running attempt until
           });
 
           yield* dropPlan(world, workflows, attemptRunId);
-          yield* workflows.answer(closureRun.runId, "issue-closed/x1", { choice: "Done" });
+          const customKey = `experiment/${taskId}/2`;
+          const customStarted = yield* workflows.start(
+            "factory-task",
+            {
+              taskId,
+              number: 1,
+              attempt: 2,
+              title: row.title,
+              description: row.url,
+              projectId: PROJECT,
+              model: null,
+              issueUrl: row.url,
+            },
+            { idempotencyKey: customKey },
+          );
+          yield* workflows.storeSet(`factory/v1/attempt/${taskId}/2`, {
+            v: 1,
+            taskId,
+            n: 2,
+            key: customKey,
+            workflow: "factory-task",
+            runId: null,
+            requestedBy: "test",
+            startedAt: AT,
+          });
+          yield* world.question(workflows, customStarted.runId);
+          const attemptsWithCustom = yield* workflows.stored(`factory/v1/attempt/${taskId}/`);
+
+          yield* workflows.answer(closureRun.runId, "issue-closed/x1", { choice: "Drop" });
+          const retryCustomAsk = yield* world.question(workflows, closureRun.runId);
+          expect(retryCustomAsk.name).toBe("issue-closed/x2");
+          expect((yield* workflows.get(customStarted.runId)).run.endedAt).toBeNull();
+          expect((yield* workflows.stored(`factory/v1/task/${taskId}`))[0]?.value).toMatchObject({
+            lane: "doing",
+          });
+
+          yield* dropPlan(world, workflows, customStarted.runId);
+          yield* workflows.answer(closureRun.runId, "issue-closed/x2", { choice: "Done" });
           expect((yield* world.ended(workflows, closureRun.runId)).result).toEqual({
             taskId,
             outcome: "done",
           });
-          expect(yield* workflows.stored(`factory/v1/attempt/${taskId}/`)).toEqual(attemptsBefore);
+          expect(yield* workflows.stored(`factory/v1/attempt/${taskId}/`)).toEqual(
+            attemptsWithCustom,
+          );
           expect((yield* workflows.stored(`factory/v1/task/${taskId}`))[0]?.value).toMatchObject({
             lane: "done",
             issueClosedAt: expect.any(String),
@@ -1491,20 +1530,28 @@ it("treats a task whose latest attempt completed as resolved unless moved afterw
             taskId: task100,
             outcome: "resolved",
           });
-          expect((yield* workflows.stored(`factory/v1/task/${task100}`))[0]?.value).toMatchObject({
+          const stored100AfterResolve = (yield* workflows.stored(`factory/v1/task/${task100}`))[0]
+            ?.value;
+          expect(stored100AfterResolve).toMatchObject({
             lane: "doing",
           });
+          expect(stored100AfterResolve).not.toHaveProperty("issueClosedAt");
 
           reads.length = 0;
-          expect((yield* tick(world, workflows, "withdraw-99")).status).toBe("skipped");
+          expect((yield* tick(world, workflows, "withdraw-99")).status).toBe("completed");
           expect(reads).toEqual([]);
           expect((yield* world.ended(workflows, ask99.runId)).result).toEqual({
             taskId: task99,
             outcome: "withdrawn",
           });
-          expect((yield* workflows.stored(`factory/v1/task/${task99}`))[0]?.value).toMatchObject({
+          const stored99AfterWithdraw = (yield* workflows.stored(`factory/v1/task/${task99}`))[0]
+            ?.value;
+          expect(stored99AfterWithdraw).toMatchObject({
             lane: "doing",
           });
+          expect(stored99AfterWithdraw).not.toHaveProperty("issueClosedAt");
+          expect((yield* tick(world, workflows, "withdraw-99-idempotent")).status).toBe("skipped");
+          expect(reads).toEqual([]);
 
           const [stored98] = yield* workflows.stored(`factory/v1/task/${task98}`);
           const reopenedAt = DateTime.formatIso(
@@ -1535,8 +1582,6 @@ it("treats a task whose latest attempt completed as resolved unless moved afterw
             outcome: "done",
           });
 
-          const notes99Before = yield* notesOf(workflows, task99);
-          const notes100Before = yield* notesOf(workflows, task100);
           for (const taskId of [task99, task100]) {
             const [stored] = yield* workflows.stored(`factory/v1/task/${taskId}`);
             if (typeof stored?.value !== "object" || stored.value === null) {
@@ -1552,8 +1597,14 @@ it("treats a task whose latest attempt completed as resolved unless moved afterw
           expect((yield* tick(world, workflows, "after-99-and-100-moved-to-ready")).status).toBe(
             "completed",
           );
-          expect(yield* notesOf(workflows, task99)).toEqual(notes99Before);
-          expect(yield* notesOf(workflows, task100)).toEqual(notes100Before);
+          expect((yield* workflows.stored(`factory/v1/task/${task99}`))[0]?.value).toMatchObject({
+            lane: "ready",
+            issueClosedAt: expect.stringMatching(ISO),
+          });
+          expect((yield* workflows.stored(`factory/v1/task/${task100}`))[0]?.value).toMatchObject({
+            lane: "ready",
+            issueClosedAt: expect.stringMatching(ISO),
+          });
           const postMoveRuns = (yield* workflows.list()).filter(
             (run) => run.workflow === "factory-intake-closure" && run.endedAt === null,
           );

@@ -42,11 +42,11 @@ it("keeps upstream text exactly when there are no fork keys", async () => {
   assert.isTrue(await checkCatalogText(upstream, upstream, []));
 });
 
-it("wraps long upstream arrays without changing Polish text or placeholder order", async () => {
+it("keeps compact upstream arrays and Polish placeholder order", async () => {
   const upstream =
     '{\n  "f463760dbdf1e4fa": ["Zaktualizuj ręcznie T3 Code do wersji ", ["version"], " na tym komputerze."]\n}\n';
   const merged = await mergeCatalogText(upstream, { extra: "Dalej" });
-  assert.include(merged, '"f463760dbdf1e4fa": [\n');
+  assert.isTrue(merged.startsWith(upstream.slice(0, -3) + ",\n"));
   assert.deepStrictEqual(JSON.parse(merged), { ...JSON.parse(upstream), extra: "Dalej" });
   assert.isTrue(await checkCatalogText(upstream, merged, ["extra"]));
   assert.isFalse(
@@ -83,15 +83,7 @@ it("formats mixed string and JSX array entries like the upstream catalogs", asyn
     merged,
     `{
   "old": "Original",
-  "a679fa27ddfabfd5": [
-    "Clone ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " and bring the local files git does not track."
-  ],
+  "a679fa27ddfabfd5": ["Clone ", { "i": 1, "k": "_gt_value_1", "v": "v" }, " and bring the local files git does not track."],
   "z": "Plain text"
 }
 `,

@@ -307,6 +307,10 @@ it("puts the branded source and catalog in front of Metro's own worker", () => {
     );
   assert.include(through("src/components/BrandMark.tsx"), ">T3 Factory</Text>");
   assert.include(through("src/i18n/translations/en.json"), "T3 Factory");
+  const wrapped = through("src/features/wrapped/wrappedWebBundle.generated.json");
+  assert.include(wrapped, "T3 Factory Wrapped");
+  assert.include(wrapped, "Everyone in T3 Code");
+  assert.include(wrapped, "Twój rok w T3 Factory");
   assert.include(through("src/components/brandAssets.ts"), "factory/brand/art/assets/prod/");
 });
 

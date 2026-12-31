@@ -19,11 +19,14 @@ import {
   type FactorySignalCandidate,
   type FactoryTasksSnapshot,
 } from "@t3tools/contracts/factory";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useGT, useMessages } from "gt-react";
 import { useContext } from "react";
 
@@ -321,6 +324,11 @@ export const workTriage = Atom.make<WorkTriage | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("factory:work:triage"),
 );
+
+export const createOrchestratorThread = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:factory:orchestrator:create-thread",
+  tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+});
 
 export const setFactoryOrchestrator = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:factory:orchestrator:set",

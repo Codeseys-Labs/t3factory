@@ -116,9 +116,19 @@
       "T3 Code (Dev)": 1
     }
   },
+  "apps/desktop/src/app/DesktopWaylandOutputWorker.ts": {
+    "brand": {
+      "T3 Code cannot start on Wayland": 1
+    }
+  },
   "apps/desktop/src/backend/DesktopLocalEnvironmentAuth.ts": {
     "brand": {
       "T3 Code Desktop": 1
+    }
+  },
+  "apps/desktop/src/electron/ElectronClipboard.ts": {
+    "brand": {
+      "T3 Code lost focus before the i": 1
     }
   },
   "apps/desktop/src/electron/WindowsForeground.ts": {
@@ -126,10 +136,19 @@
       "refused to activate the T3 Code window.": 1
     }
   },
+  "apps/desktop/src/ipc/methods/copyFile.ts": {
+    "preserve": {
+      ";T3 Code;": 1
+    }
+  },
   "apps/desktop/src/permissions/MacPermissionHelper.ts": {
     "brand": {
-      "The packaged T3 Code icon is missing.": 1,
-      "lt=\"\" draggable=\"false\">T3 Code</button> </main></body>": 1
+      "The packaged T3 Code icon is missing.": 1
+    }
+  },
+  "apps/desktop/src/permissions/macPermissionHelper.html": {
+    "brand": {
+      "=\"\" draggable=\"false\" />T3 Code": 1
     }
   },
   "apps/desktop/src/snapShot/DesktopSnapShot.ts": {
@@ -208,6 +227,11 @@
   "apps/desktop/src/updates/DesktopUpdates.ts": {
     "brand": {
       "r administrator manages T3 Code updates.": 1
+    }
+  },
+  "apps/desktop/src/updates/updatesTestHarness.ts": {
+    "preserve": {
+      "/srv/opt/T3 Code/t3code": 1
     }
   },
   "apps/desktop/src/wsl/DesktopWslBackend.ts": {
@@ -341,6 +365,139 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/wrapped/wrappedWebBundle.generated.json": {
+    "brand": {
+      "\":[\\\"Du körde agenter i T3 Code för minst\\\",\\\" \\\",{\\\"t\\": 1,
+      "\":\\\"v\\\"}},\\\" \\\",\\\"var i T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      "\"Karta do udostępnienia T3 Code Wrapped \\\",[\\\"year\\\"]],": 1,
+      "\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"en T3 Code en los últimos 30 días.": 1,
+      "\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"in T3 Code in den letzten 30 Tagen": 1,
+      "\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"no T3 Code nos últimos 30 dias.\\\"]": 1,
+      "\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"来自 T3 Code。\\\"],\\\"9d23a74df771196d\\": 1,
+      "\"v\\\"}},\\\" \\\",\\\"davon in T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      "\"v\\\"}},\\\" \\\",\\\"из них в T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      ",\\\"e0bdd7d225eadf12\\\":\\\"T3 Code dort aktualisieren\\\",\\\"": 1,
+      ",\\\"e1b3ecf86793b1be\\\":\\\"T3 Code で過ごした1年。\\\",\\\"c404674ac9": 1,
+      ",\\\"e1b3ecf86793b1be\\\":\\\"T3 Code와 함께한 1년.\\\",\\\"c404674ac9": 1,
+      ".t3Usd/b.usd,a)}),\\\" in T3 Code\\\"]}):(0,f.jsx)(D,{child": 1,
+      "03fdb2f\\\":[\\\"Du hast in T3 Code Agenten im Wert von min": 1,
+      "221f5dfd\\\":[\\\"直近 30 日間に T3 Code で\\\",\\\" \\\",{\\\"t\\\":\\\"b\\\",": 1,
+      "221f5dfd\\\":[\\\"过去 30 天你在 T3 Code 花费了\\\",\\\" \\\",{\\\"t\\\":\\\"b\\": 1,
+      "221f5dfd\\\":[\\\"최근 30일 동안 T3 Code에서\\\",\\\" \\\",{\\\"t\\\":\\\"b\\\",": 1,
+      "225eadf12\\\":\\\"actualiza T3 Code ahí\\\",\\\"f9c3c5c2df1da30": 1,
+      "225eadf12\\\":\\\"uppdatera T3 Code där\\\",\\\"f9c3c5c2df1da30": 1,
+      "25eadf12\\\":\\\"atualize o T3 Code nela\\\",\\\"f9c3c5c2df1da3": 1,
+      "39557b7f03fdb2f\\\":[\\\"你在 T3 Code 至少运行了价值\\\",\\\" \\\",{\\\"t\\\":": 1,
+      "6793b1be\\\":\\\"Seu ano no T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      "6793b1be\\\":\\\"Twój rok w T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      "7f03fdb2f\\\":[\\\"Agenci w T3 Code: co najmniej\\\",\\\" \\\",{\\": 1,
+      "86793b1be\\\":\\\"Ditt år i T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      "86793b1be\\\":\\\"Tu año en T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      "86793b1be\\\":\\\"Ваш год в T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      "93b1be\\\":\\\"Dein Jahr in T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      ":1,\\\"v\\\":\\\"v\\\"},\\\" dans T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      ":3,\\\"v\\\":\\\"v\\\"},\\\" dans T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      ":\\\"v\\\"}},\\\" \\\",\\\"foi no T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      ":\\\"v\\\"}},\\\" \\\",\\\"fue en T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      "E,a)})}),\\\" \\\",\\\"was in T3 Code.\\\"]}):o===\\\"atLeast\\\"?(": 1,
+      "\\\",\\\"worth of agents in T3 Code.\\\"]}),line:n.contrast&&": 1,
+      "\\\"29d6df5bced2c82b\\\":[\\\"T3 Code Wrapped \\\",[\\\"year\\\"],\\": 4,
+      "\\\"7b5640e6a06bcb95\\\":[\\\"T3 Code \\\",{\\\"i\\\":1,\\\"v\\\":\\\"v\\\"": 1,
+      "\\\"7b5640e6a06bcb95\\\":[\\\"T3 Code が \\\",{\\\"i\\\":1,\\\"v\\\":\\\"v": 1,
+      "\\\"7b5640e6a06bcb95\\\":[\\\"T3 Code 占 \\\",{\\\"i\\\":1,\\\"v\\\":\\\"v": 1,
+      "\\\"839557b7f03fdb2f\\\":[\\\"T3 Code で少なくとも\\\",\\\" \\\",{\\\"t\\\":\\": 1,
+      "\\\"839557b7f03fdb2f\\\":[\\\"T3 Code에서 최소\\\",\\\" \\\",{\\\"t\\\":\\\"K": 1,
+      "\\\":1,\\\"v\\\":\\\"v\\\"},\\\" en T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      "\\\":1,\\\"v\\\":\\\"v\\\"},\\\" in T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      "\\\":1,\\\"v\\\":\\\"v\\\"},\\\" no T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      "\\\":3,\\\"v\\\":\\\"v\\\"},\\\" en T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      "\\\":3,\\\"v\\\":\\\"v\\\"},\\\" in T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      "\\\":3,\\\"v\\\":\\\"v\\\"},\\\" no T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      "\\\":[\\\"Ostatnie 30 dni w T3 Code:\\\",\\\" \\\",{\\\"t\\\":\\\"b\\\",\\": 1,
+      "\\\":\\\"v\\\"}},\\\" \\\",\\\"dans T3 Code ces 30 derniers jours.\\": 1,
+      "\\\":\\\"v\\\"}},\\\" \\\",\\\"dans T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      "\\\"d7b488b31b528278\\\":[\\\"T3 Code での合計 \\\",{\\\"i\\\":3,\\\"v\\\":": 1,
+      "\\\"d7b488b31b528278\\\":[\\\"T3 Code 전체 \\\",{\\\"i\\\":3,\\\"v\\\":\\\"": 1,
+      "\\\"land\\\"}-${n}`,label:d`T3 Code Wrapped ${{year:e}} sha": 1,
+      "\\\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"i T3 Code de senaste 30 dagarna.\\": 1,
+      "\\\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"w T3 Code.\\\"],\\\"9d23a74df771196d\\": 1,
+      "\\\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"в T3 Code.\\\"],\\\"baa28638e334e276\\": 1,
+      "\\\"v\\\":\\\"v\\\"}},\\\" \\\",\\\"が T3 Code です。\\\"],\\\"9d23a74df77119": 1,
+      "b2f\\\":[\\\"Вы запустили в T3 Code агентов минимум на\\\",\\\"": 1,
+      "b488b31b528278\\\":[\\\"占你在 T3 Code 中 \\\",{\\\"i\\\":3,\\\"v\\\":\\\"v": 1,
+      "b\\\":[\\\"Carte à partager T3 Code Wrapped \\\",[\\\"year\\\"]],": 1,
+      "b\\\":[\\\"Delningskort för T3 Code Wrapped \\\",[\\\"year\\\"]],": 1,
+      "bced2c82b\\\":[\\\"Карточка T3 Code Wrapped \\\",[\\\"year\\\"]],": 1,
+      "be\\\":\\\"Votre année dans T3 Code.\\\",\\\"c404674ac931b4cd\\\"": 1,
+      "d225eadf12\\\":\\\"请更新该设备上的 T3 Code\\\",\\\"f9c3c5c2df1da30a\\\":": 1,
+      "d7d225eadf12\\\":\\\"mettez T3 Code à jour sur cette machin": 1,
+      "d7d225eadf12\\\":\\\"このマシンの T3 Code を更新してください\\\",\\\"f9c3c5c2d": 1,
+      "dd7d225eadf12\\\":\\\"이 기기의 T3 Code를 업데이트하세요\\\",\\\"f9c3c5c2df": 1,
+      "e1b3ecf86793b1be\\\":\\\"你的 T3 Code 年度回顾。\\\",\\\"c404674ac931b": 1,
+      "eadf12\\\":\\\"обновите там T3 Code\\\",\\\"f9c3c5c2df1da30a\\\":": 1,
+      "f12\\\":\\\"zaktualizuj tam T3 Code\\\",\\\"f9c3c5c2df1da30a\\\":": 1,
+      "i\\\":1,\\\"v\\\":\\\"v\\\"},\\\" i T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      "i\\\":1,\\\"v\\\":\\\"v\\\"},\\\" w T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      "i\\\":1,\\\"v\\\":\\\"v\\\"},\\\" в T3 Code\\\"],\\\"9e6821a6eabcd002\\\"": 1,
+      "i\\\":3,\\\"v\\\":\\\"v\\\"},\\\" i T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      "i\\\":3,\\\"v\\\":\\\"v\\\"},\\\" w T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      "i\\\":3,\\\"v\\\":\\\"v\\\"},\\\" в T3 Code.\\\"],\\\"5d1951ee221f5dfd\\": 1,
+      "i\\\":5,\\\"v\\\":\\\"v\\\"}},\\\"가 T3 Code였습니다.\\\"],\\\"9d23a74df7711": 1,
+      "ntUsd,a)})}),\\\" \\\",\\\"in T3 Code in the last 30 days.\\\"]": 1,
+      "ren:er(r.usd,a)}),\\\" in T3 Code.\\\"]}):(0,f.jsxs)(D,{chi": 1,
+      "rjeta para compartir de T3 Code Wrapped \\\",[\\\"year\\\"]],": 1,
+      "},\\\" \\\",\\\"d’agents dans T3 Code.\\\"],\\\"8470facbfc055ea5\\": 1,
+      "},\\\" \\\",\\\"em agentes no T3 Code.\\\"],\\\"8470facbfc055ea5\\": 1,
+      "},\\\" \\\",\\\"en agentes en T3 Code.\\\"],\\\"8470facbfc055ea5\\": 1,
+      "ão para compartilhar do T3 Code Wrapped \\\",[\\\"year\\\"]],": 1
+    },
+    "mention": {
+      "\"9e6821a6eabcd002\\\":\\\"仅 T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      "(0,f.jsx)(D,{children:\\\"T3 Code only\\\"})})]})]},b.id)})": 1,
+      ",\\\" \\\",\\\"das pessoas no T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      ",\\\" \\\",\\\"de la gente en T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      ",\\\"9e6821a6eabcd002\\\":\\\"T3 Code uniquement\\\",\\\"d62b2c47": 1,
+      ",\\\"9e6821a6eabcd002\\\":\\\"T3 Code のみ\\\",\\\"d62b2c47eea7ba1a": 1,
+      ",\\\"9e6821a6eabcd002\\\":\\\"T3 Code만\\\",\\\"d62b2c47eea7ba1a\\\"": 1,
+      ",\\\"a0a0e1c0314f8362\\\":\\\"T3 Code のみんな\\\",\\\"330a94b4122f57": 1,
+      ",\\\"a0a0e1c0314f8362\\\":\\\"T3 Code 的所有人\\\",\\\"330a94b4122f57": 1,
+      ",\\\"a0a0e1c0314f8362\\\":\\\"T3 Code의 모든 사용자\\\",\\\"330a94b4122": 1,
+      "0314f8362\\\":\\\"Wszyscy w T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "0e1c0314f8362\\\":\\\"Все в T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "1c0314f8362\\\":\\\"Alle in T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "21a6eabcd002\\\":\\\"Только T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      "3f77ac1986763a8\\\":[\\\"你在 T3 Code 的花费超过了\\\",\\\" \\\",{\\\"t\\\":\\": 1,
+      "62\\\":\\\"Todo el mundo en T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "6821a6eabcd002\\\":\\\"Bara T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      "6821a6eabcd002\\\":\\\"Solo T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      "76acdcc02588780\\\":\\\"順位は T3 Code での利用額だけを比べています。\\\",\\\"be1": 1,
+      "76acdcc02588780\\\":\\\"순위는 T3 Code에서 쓴 금액만 비교합니다.\\\",\\\"be15": 1,
+      "821a6eabcd002\\\":\\\"Tylko T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      "9e6821a6eabcd002\\\":\\\"Só T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      ":\\\"v\\\"}},\\\" \\\",\\\"osób w T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      "\\\"43f77ac1986763a8\\\":[\\\"T3 Code での利用額は\\\",\\\" \\\",{\\\"t\\\":\\": 1,
+      "\\\"43f77ac1986763a8\\\":[\\\"T3 Code에서\\\",\\\" \\\",{\\\"t\\\":\\\"Key\\": 1,
+      "\\\":\\\"Tout le monde dans T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "\\\"v\\\"}},\\\" \\\",\\\"людей в T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      "cdcc02588780\\\":\\\"排名只比较在 T3 Code 中的花费。\\\",\\\"be1562800f695": 1,
+      "compara só os gastos no T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
+      "e1c0314f8362\\\":\\\"Alla i T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "e6821a6eabcd002\\\":\\\"Nur T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
+      "ement les dépenses dans T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
+      "es what people spent in T3 Code.\\\"})]})]})})]})}var RH=": 1,
+      "f8362\\\":\\\"Todo mundo no T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
+      "gleicht nur Ausgaben in T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
+      "jämför bara kostnader i T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
+      "o compara lo gastado en T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
+      "równuje tylko wydatki w T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
+      "v\\\"}},\\\" \\\",\\\"av alla i T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      "{children:\\\"Everyone in T3 Code\\\"})}),(0,f.jsx)(xO,{rep": 1,
+      "}),\\\" \\\",\\\"of people in T3 Code.\\\"]}):(0,f.jsxs)(D,{chi": 1,
+      "},\\\" \\\",\\\"des gens dans T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      "}},\\\" \\\",\\\"der Leute in T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
+      "нивает только расходы в T3 Code.\\\",\\\"be1562800f695b94\\\"": 1
+    }
+  },
   "apps/mobile/src/lib/authClientMetadata.ts": {
     "brand": {
       "T3 Code Mobile": 1
@@ -444,10 +601,16 @@
       "d not reach the running T3 Code server.": 1
     }
   },
+  "apps/server/src/cli/connectRequest.ts": {
+    "brand": {
+      "T3 Code is running here. Keep i": 1
+    }
+  },
   "apps/server/src/cli/doctor.ts": {
     "brand": {
       "Inspect this T3 Code data directory and repa": 1,
       "T3 Code is using default settin": 1,
+      "T3 Code loaded the other settin": 1,
       "Warning: after this, a T3 Code version before 0.1.0 st": 1
     }
   },
@@ -543,6 +706,9 @@
       "ot answer. Answer it in T3 Code.": 1,
       "r an answer. Open it in T3 Code to respond.": 1,
       "tool. Update T3 Code, then retry.": 1
+    },
+    "preserve": {
+      "without --fresh, or in T3 Code).": 1
     }
   },
   "apps/server/src/cli/triage.ts": {
@@ -591,8 +757,10 @@
       "Restart T3 Code so the tunnel uses the": 1,
       "Restart T3 Code. If it stays down, chec": 1,
       "Restart T3 Code. If it stays, run `t3 c": 1,
+      "Wait. T3 Code asks T3 Connect to publ": 1,
       "connect`, then restart T3 Code so it applies the link.": 1,
-      "link` and then restart T3 Code.": 1
+      "link` and then restart T3 Code.": 1,
+      "relay-client.ndjson in T3 Code's logs folder. If it sh": 1
     }
   },
   "apps/server/src/cloud/RelayClientLedger.ts": {
@@ -646,10 +814,7 @@
   },
   "apps/server/src/device/AgentDeviceShim.ts": {
     "preserve": {
-      "This shell cannot reach T3 Code's device connection at": 1,
-      "e) { console.error(\"T3 Code's device connection at": 1,
-      "is out of date because T3 Code moved or updated its ru": 1,
-      "me)) { console.error(\"T3 Code manages this command's": 1
+      "is out of date because T3 Code moved or updated its ru": 1
     }
   },
   "apps/server/src/device/DeviceToolchain.ts": {
@@ -668,6 +833,13 @@
       "machine's devices, run T3 Code on it and connect to th": 1
     }
   },
+  "apps/server/src/device/agentDeviceLauncher.raw.mjs": {
+    "preserve": {
+      "\"T3 Code manages this command's": 1,
+      "\"T3 Code's device connection at": 1,
+      "This shell cannot reach T3 Code's device connection at": 1
+    }
+  },
   "apps/server/src/feedback/FeedbackReport.ts": {
     "preserve": {
       "k is off. Turn it on in T3 Code under Settings > Mainte": 1
@@ -676,8 +848,7 @@
   "apps/server/src/httpResponseErrorGuard.ts": {
     "brand": {
       "<h1>Starting T3 Code…</h1><p>The app opens w": 1,
-      "a lot of chat history. T3 Code opens when it's done.": 1,
-      "ent=\"1\"><title>Starting T3 Code</title><style>:root{col": 1
+      "a lot of chat history. T3 Code opens when it's done.": 1
     }
   },
   "apps/server/src/issue/IssueService.ts": {
@@ -731,8 +902,6 @@
   },
   "apps/server/src/mcp/toolkits/device/handlers.ts": {
     "preserve": {
-      "Simlock pool (alpha in T3 Code). It is not wiped when": 1,
-      "Simlock pool (alpha in T3 Code). The lease returns it": 1,
       "en the device closes or T3 Code restarts. If it is miss": 1
     }
   },
@@ -789,10 +958,14 @@
     "brand": {
       "d for sessions run from T3 Code, or run the task in the": 1,
       "ts terminal pane, which T3 Code cannot show. Disable th": 1
+    },
+    "preserve": {
+      "grounded by user\" means T3 Code moved it to deliver a m": 1
     }
   },
   "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts": {
     "brand": {
+      "dex was updated outside T3 Code": 1,
       "for this call only. T3 Code couldn't save the proje": 1,
       "that T3 Code can't open.": 1
     }
@@ -939,6 +1112,7 @@
       "Configures T3 Code for every user on this": 1,
       "Disabled stops T3 Code from running the worktr": 1,
       "Disabled stops T3 Code from sending product us": 1,
+      "Disabled stops T3 Code from signing in to MCP": 1,
       "Off stops T3 Code from checking for updat": 1,
       "T3 Code": 1,
       "T3 Code policy": 1,
@@ -978,6 +1152,11 @@
       "ab, show or restore the T3 Code window and try again.": 1
     }
   },
+  "apps/server/src/preview/passkeys.raw.js": {
+    "brand": {
+      "ty key answered in this T3 Code browser tab. Choose ano": 1
+    }
+  },
   "apps/server/src/project/ManagedProjectFolders.ts": {
     "brand": {
       "utside it. Then restart T3 Code.": 1
@@ -1003,8 +1182,7 @@
       "\">Return to T3 Code</a>": 1,
       "Return to T3 Code and try signing in agai": 1,
       "Return to T3 Code to continue. You can cl": 1,
-      "Returning to T3 Code. You're ready to contin": 1,
-      "· T3 Code</title>": 1
+      "Returning to T3 Code. You're ready to contin": 1
     }
   },
   "apps/server/src/provider/CodexChatGptAuth.ts": {
@@ -1023,6 +1201,12 @@
     },
     "preserve": {
       "T3 Code": 1
+    }
+  },
+  "apps/server/src/provider/CodexSound.ts": {
+    "brand": {
+      "T3 Code could not save the gene": 1,
+      "The turn ended before T3 Code could deliver the audio": 1
     }
   },
   "apps/server/src/provider/Drivers/AntigravityDriver.ts": {
@@ -1053,6 +1237,11 @@
   "apps/server/src/provider/acp/AntigravityPromptFailure.ts": {
     "brand": {
       "on the machine running T3 Code before retrying.": 1
+    }
+  },
+  "apps/server/src/provider/codexAuthCallback.raw.html": {
+    "brand": {
+      "<title>__title__ · T3 Code</title>": 1
     }
   },
   "apps/server/src/provider/providerCompatibility.ts": {
@@ -1099,8 +1288,17 @@
     "brand": {
       "Return to T3 Code. You can close this tab": 1,
       "T3 Code (": 1,
-      "ent=\"light dark\"><title>T3 Code</title><style>body{font": 1,
       "nd a sign-in. Return to T3 Code and sign in again.": 1
+    }
+  },
+  "apps/server/src/speech/signIn.raw.html": {
+    "brand": {
+      "<title>T3 Code</title>": 1
+    }
+  },
+  "apps/server/src/startup.raw.html": {
+    "brand": {
+      "<title>Starting T3 Code</title>": 1
     }
   },
   "apps/server/src/startupAccess.ts": {
@@ -1126,6 +1324,16 @@
       "ixes. Do not patch the T3 Code source as a fix. A good": 1,
       "ons exactly: it is your T3 Code triage playbook, and it": 1,
       "the T3 Code app": 1
+    }
+  },
+  "apps/server/src/usage/UsageService.ts": {
+    "brand": {
+      "not read which sessions T3 Code ran": 1
+    }
+  },
+  "apps/server/src/usage/cliproxyApi.ts": {
+    "brand": {
+      "hecks for this account. T3 Code retries on the next ref": 1
     }
   },
   "apps/server/src/vcs/GitVcsDriver.ts": {
@@ -1180,11 +1388,6 @@
   "apps/web/src/components/settings/IntegrationsSettings.tsx": {
     "brand": {
       "T3 Code": 1
-    }
-  },
-  "apps/web/src/components/settings/ProviderSettingsForm.tsx": {
-    "brand": {
-      "Leave blank to let T3 Code spawn the server when n": 1
     }
   },
   "apps/web/src/components/settings/ThemePreviewCircles.tsx": {
@@ -1247,14 +1450,29 @@
       "T3 Code": 1
     }
   },
+  "packages/client-runtime/src/accessMatrix.ts": {
+    "brand": {
+      "T3 Code ·": 1
+    }
+  },
   "packages/client-runtime/src/connection/diagnosis.ts": {
     "brand": {
       "T3 Code connection to": 1
     }
   },
+  "packages/client-runtime/src/providerSettingsForm.ts": {
+    "brand": {
+      "Leave empty and T3 Code starts one.": 1
+    }
+  },
   "packages/client-runtime/src/state/peerPairingCode.ts": {
     "brand": {
       "T3 Code link": 1
+    }
+  },
+  "packages/client-runtime/src/toolsMatrix.ts": {
+    "brand": {
+      "n agent's MCP server to T3 Code": 1
     }
   },
   "packages/contracts/src/agentTools.ts": {
@@ -1321,6 +1539,11 @@
       "what create generated. T3 Code removes the checkouts i": 1
     }
   },
+  "packages/provider-acp-registry/src/server/AcpRegistrySupport.ts": {
+    "mention": {
+      "on, terminal or another T3 Code server may be using it.": 1
+    }
+  },
   "packages/provider-acp-registry/src/server/driver.ts": {
     "brand": {
       "Registry is disabled in T3 Code settings.": 1,
@@ -1340,6 +1563,24 @@
       "T3 Code MCP endpoint responded": 1
     }
   },
+  "packages/provider-copilot/src/server/adapter.ts": {
+    "preserve": {
+      "user will review it in T3 Code. It needs no changes no": 1
+    }
+  },
+  "packages/provider-copilot/src/server/sdk.ts": {
+    "brand": {
+      "is not compatible with T3 Code. Update it in Settings": 1
+    },
+    "preserve": {
+      "T3 Code": 1
+    }
+  },
+  "packages/provider-copilot/src/server/status.ts": {
+    "brand": {
+      "Copilot is disabled in T3 Code settings.": 1
+    }
+  },
   "packages/provider-core/src/server/compatibility.ts": {
     "brand": {
       "does not work with this T3 Code release.": 1
@@ -1347,7 +1588,9 @@
   },
   "packages/provider-core/src/server/failure.ts": {
     "brand": {
-      "EPERM). On macOS, allow T3 Code under System Settings >": 1
+      "EPERM). On macOS, allow T3 Code under System Settings >": 1,
+      "accept the MCP servers T3 Code sends, so T3 Code canno": 1,
+      "rvers T3 Code sends, so T3 Code cannot open a session w": 1
     }
   },
   "packages/provider-core/src/server/maintenanceResolver.ts": {
@@ -1362,6 +1605,7 @@
       "## T3 Code interaction mode: Defau": 1,
       "## T3 Code interaction mode: Plan": 1,
       "## T3 Code orchestration Ordinary": 1,
+      "[T3 Code": 2,
       "asks by name to restyle T3 Code itself means the app th": 1,
       "ays they are working on T3 Code's source, or on a proje": 1,
       "by name to change what T3 Code's own sidebar thread ro": 1,
@@ -1388,7 +1632,8 @@
   "packages/provider-cursor/src/server/adapter.ts": {
     "brand": {
       "eam's MCP policy blocks T3 Code's MCP server, so Grok B": 1,
-      "in this thread without T3 Code tools such as delegatio": 1
+      "in this thread without T3 Code tools such as delegatio": 1,
+      "s-grok.md, then restart T3 Code. Full access runs witho": 1
     },
     "preserve": {
       "T3 Code": 1
@@ -1470,9 +1715,11 @@
       "T3 Code could not locate the ex": 1,
       "T3 Code couldn't confirm how th": 1,
       "T3 Code lost its connection to": 1,
+      "T3 Code's MCP server in OpenCod": 1,
       "clined an OpenCode form T3 Code cannot show.": 1,
       "is waiting on a request T3 Code couldn't answer.": 1,
-      "urn with an error while T3 Code was reconnecting.": 1
+      "urn with an error while T3 Code was reconnecting.": 1,
+      "ve an OpenCode subagent T3 Code's instructions.": 1
     }
   },
   "packages/provider-opencode/src/server/v2/textGeneration.ts": {
@@ -1482,7 +1729,7 @@
   },
   "packages/provider-opencode/src/settings.ts": {
     "brand": {
-      "Leave blank to let T3 Code spawn the server when n": 1
+      "Leave empty and T3 Code starts one.": 1
     }
   },
   "packages/provider-pi/src/server/adapter.ts": {
@@ -1490,12 +1737,13 @@
       "T3 Code's Pi extension did not": 2
     }
   },
-  "packages/provider-pi/src/server/mcpExtensionSource.ts": {
+  "packages/provider-pi/src/server/mcpExtension.ts": {
     "preserve": {
-      ": \"Hand Pi a compaction T3 Code prepared on a copy of t": 1,
-      ": \"Set the service tier T3 Code sends with provider req": 1,
+      "Hand Pi a compaction T3 Code prepared on a copy of t": 1,
+      "Set the service tier T3 Code sends with provider req": 1,
+      "Tell T3 Code's skill loader how much": 1,
       "i's launch arguments in T3 Code settings; to keep them": 1,
-      "olName} was declined in T3 Code.` }; } }); con": 1,
+      "was declined in T3 Code.": 1,
       "where Pi compacts, for T3 Code's background compaction": 1
     }
   },
@@ -1574,6 +1822,16 @@
       "sing my ChatGPT plan in T3 Code. Could you increase our": 1
     }
   },
+  "packages/source-control-bitbucket-data-center/src/server/BitbucketDataCenterApi.ts": {
+    "brand": {
+      "tbucket sent a response T3 Code could not read. Check t": 1
+    }
+  },
+  "packages/source-control-bitbucket-data-center/src/server/BitbucketDataCenterPullRequestProvider.ts": {
+    "brand": {
+      "ket sent a pull request T3 Code could not read.": 1
+    }
+  },
   "packages/source-control-forgejo/src/server/ForgejoCli.ts": {
     "brand": {
       "` failed. Run it on the T3 Code server to see what gt r": 1
@@ -1581,7 +1839,8 @@
   },
   "packages/source-control-forgejo/src/server/ForgejoPullRequestProvider.ts": {
     "brand": {
-      "auth add-token` on the T3 Code server. If fj is missin": 1
+      "auth add-token` on the T3 Code server. If fj is missin": 1,
+      "s a draft with a prefix T3 Code does not recognize. Edi": 1
     }
   },
   "packages/source-control-gitcafe/src/server/GitCafePullRequestProvider.ts": {

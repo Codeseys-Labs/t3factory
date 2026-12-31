@@ -1,12 +1,12 @@
 import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
-import type { unhandled } from "effect/Types";
+import type * as Types from "effect/Types";
 import * as Fiber from "effect/Fiber";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
-import { HttpServerResponse } from "effect/http";
-import { McpSchema } from "effect/ai";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as McpSchema from "effect/ai/McpSchema";
 import { McpInvocationContext, type McpInvocationScope } from "../mcp/McpInvocationContext.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { bindingProjects, inProfile, permitsTool } from "./FactoryOrchestratorPolicy.ts";
@@ -75,7 +75,7 @@ export const makeAccess = Effect.gen(function* () {
 
 type AuthenticatedRequest = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
-  unhandled,
+  Types.unhandled,
   McpInvocationContext
 >;
 

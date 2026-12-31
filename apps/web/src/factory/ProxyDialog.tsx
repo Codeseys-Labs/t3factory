@@ -643,7 +643,6 @@ export function ProxyDialog({
                     <div className="space-y-2 text-start">
                       <Label>
                         <Checkbox
-                          variant="default"
                           checked={removeCredentials}
                           onCheckedChange={(value) => setRemoveCredentials(value)}
                         />

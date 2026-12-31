@@ -150,10 +150,10 @@
     },
     {
       "id": "usage-data-off",
-      "file": "apps/server/src/telemetry/AnalyticsService.ts",
-      "find": "const enabledByDefault = !isCiEnvironment(hostEnvironment);",
-      "replace": "const enabledByDefault = false;",
-      "why": "Usage events go to T3 Code's own collector under T3 Code's key; a Factory build must not report there unless T3CODE_TELEMETRY_ENABLED asks for it."
+      "file": "packages/contracts/src/settings.ts",
+      "find": "export const DEFAULT_TELEMETRY_TIER: TelemetryTier = \"minimal\";",
+      "replace": "export const DEFAULT_TELEMETRY_TIER: TelemetryTier = \"off\";",
+      "why": "Default packaged hosts and devices to no usage reporting while honoring explicit settings, environment controls and managed policy."
     }
   ]
 }

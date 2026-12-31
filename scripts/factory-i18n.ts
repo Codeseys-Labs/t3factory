@@ -8,8 +8,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Command, Flag } from "effect/cli";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { format } from "vite-plus/fmt";
 
@@ -22,11 +24,17 @@ type App = (typeof apps)[number];
 const displayValue = (value: Schema.Json | undefined): string =>
   JSON.stringify(value) ?? "undefined";
 
-const formatSource = async (source: Catalog) => {
+const formatSource = async (source: Catalog, appCatalog = false) => {
   const entries = Object.keys(source)
     .sort()
-    .map((key) => JSON.stringify(key) + ": " + JSON.stringify(source[key], null, 2));
-  const { code, errors } = await format("catalog.json", "{\n" + entries.join(",\n") + "\n}");
+    .map(
+      (key) => JSON.stringify(key) + ": " + JSON.stringify(source[key], null, appCatalog ? 0 : 2),
+    );
+  const { code, errors } = await format(
+    "catalog.json",
+    "{\n" + entries.join(",\n") + "\n}",
+    appCatalog ? { printWidth: 320 } : undefined,
+  );
   if (errors.length) throw new Error("Invalid Factory catalog");
   return code;
 };
@@ -198,12 +206,10 @@ export const mergeCatalogText = async (upstreamText: string, entries: Catalog): 
   const end = upstreamText.lastIndexOf("}");
   if (end < 0) throw new Error("Invalid upstream catalog");
   const body = upstreamText.slice(0, end).trimEnd();
-  const lines = (await formatSource(entries)).trim().slice(1, -1);
-  const merged = `${body}${body.trim() === "{" ? "" : ","}${lines}}`;
-  const { code, errors } = await format("catalog.json", merged);
-  if (errors.length) throw new Error("Invalid merged catalog");
+  // Only the appended entries use the translation override from vite.config.ts. Keep the upstream bytes.
   const newline = upstreamText.includes("\r\n") ? "\r\n" : "\n";
-  return code.trimEnd().replaceAll("\n", newline) + upstreamText.slice(end + 1);
+  const lines = (await formatSource(entries, true)).trim().slice(1, -1).replaceAll("\n", newline);
+  return body + (body.trim() === "{" ? "" : ",") + lines + upstreamText.slice(end);
 };
 
 export const checkCatalogText = async (

@@ -507,7 +507,6 @@ const evaluate = Effect.fn("factoryExperiment.evaluate")(function* (
   draft: ExperimentRow,
   keepMetric: number | null,
   remainingMillis: number,
-  baselineIgnored: ReadonlySet<string>,
 ) {
   const [executable, ...argv] = protocol.evaluator.command;
   if (executable === undefined) return yield* Effect.fail("empty evaluator command");
@@ -526,11 +525,18 @@ const evaluate = Effect.fn("factoryExperiment.evaluate")(function* (
     allowance,
   ).pipe(Effect.result);
   const after = yield* Effect.option(evaluatorFile(root, protocol.evaluator.path));
+  const evaluatorProblem =
+    Option.isNone(after) || after.value.sha256 !== draft.evaluatorSha256
+      ? "The evaluator changed during measurement."
+      : null;
   if (result._tag === "Failure") {
     return {
       ...charged,
-      status: "crash",
-      logTail: String(result.failure).slice(-LOG_TAIL_MAX),
+      status: evaluatorProblem === null ? "crash" : "invalid",
+      logTail: [String(result.failure.cause), evaluatorProblem]
+        .filter(Boolean)
+        .join("\n")
+        .slice(-LOG_TAIL_MAX),
     } as const;
   }
   const output = result.success;
@@ -545,21 +551,6 @@ const evaluate = Effect.fn("factoryExperiment.evaluate")(function* (
 ${message}`
       .trim()
       .slice(-LOG_TAIL_MAX);
-  if (Option.isNone(after) || after.value.sha256 !== draft.evaluatorSha256) {
-    return {
-      ...logged,
-      status: "invalid",
-      logTail: diagnostic("The evaluator changed during measurement."),
-    } as const;
-  }
-  const { dirty, ignored } = yield* worktreeStatus(root);
-  if (dirty || ignored.some((path) => !baselineIgnored.has(path))) {
-    return {
-      ...logged,
-      status: "invalid",
-      logTail: diagnostic("The evaluator changed the worktree during measurement."),
-    } as const;
-  }
   const line = Option.getOrUndefined(decodeLine(output.line));
   const receipt = Option.getOrUndefined(decodeReceipt(line?.receipt));
   const orx = protocol.orx ? Option.getOrUndefined(decodeLineage(line?.orx)) : undefined;
@@ -581,11 +572,19 @@ ${message}`
           ...(orx.parent === undefined ? {} : { orxParent: orx.parent }),
         }),
   };
+  const integrityProblem =
+    evaluatorProblem ??
+    ((yield* git(root, "status", "--porcelain", "--untracked-files=no")) === ""
+      ? null
+      : "The evaluator changed tracked files during measurement.");
   if (accounted.accounting.chargedUsdMicros > allowance) {
-    return budgetRow(
-      { ...accounted, logTail: diagnostic("Evaluator receipt exceeds the sealed allowance.") },
-      "cost-overrun",
-    );
+    const message = [integrityProblem, "Evaluator receipt exceeds the sealed allowance."]
+      .filter(Boolean)
+      .join("\n");
+    return budgetRow({ ...accounted, logTail: diagnostic(message) }, "cost-overrun");
+  }
+  if (integrityProblem !== null) {
+    return { ...logged, status: "invalid", logTail: diagnostic(integrityProblem) } as const;
   }
   if (output.timedOut && remainingMillis <= timeout) {
     return budgetRow(
@@ -635,7 +634,6 @@ const measure = Effect.fn("factoryExperiment.measure")(function* (
   draft: ExperimentRow,
   keepMetric: number | null,
   deadline: number,
-  baselineIgnored: ReadonlySet<string>,
 ) {
   const { iter } = draft;
   return yield* step(
@@ -672,15 +670,7 @@ const measure = Effect.fn("factoryExperiment.measure")(function* (
       if (remainingMillis <= 0) return budgetRow(draft, "wall-clock-limit");
       // A reservation is written before launch. A replay without a result charges it once.
       yield* measurement.set(null);
-      const row = yield* evaluate(
-        root,
-        protocol,
-        runId,
-        draft,
-        keepMetric,
-        remainingMillis,
-        baselineIgnored,
-      );
+      const row = yield* evaluate(root, protocol, runId, draft, keepMetric, remainingMillis);
       yield* measurement.set(row);
       return row;
     }),
@@ -828,7 +818,7 @@ export default workflow(
     const firstStop = budgetAdmission(protocol, 0n, deadline, sealedAt);
     const first =
       firstStop === null
-        ? yield* measure(root, protocol, runId, firstDraft, null, deadline, baselineIgnored)
+        ? yield* measure(root, protocol, runId, firstDraft, null, deadline)
         : budgetRow(firstDraft, firstStop);
     yield* step(
       "settle/0",
@@ -946,7 +936,7 @@ export default workflow(
       };
       const measured =
         scope.invalid === null && candidate.outcome === "done"
-          ? yield* measure(root, protocol, runId, draft, bestRow.metric, deadline, baselineIgnored)
+          ? yield* measure(root, protocol, runId, draft, bestRow.metric, deadline)
           : draft;
       const row = yield* step(
         `settle/${i}`,

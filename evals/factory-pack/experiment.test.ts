@@ -9,7 +9,7 @@ import { FactoryArtifact, FactoryReceipt, FactoryTask } from "@t3tools/contracts
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import type { AgentResult } from "../../apps/server/src/workflows/WorkflowAgents.ts";
 import type * as Workflows from "../../apps/server/src/workflows/Workflows.ts";
@@ -1016,6 +1016,118 @@ it("rejects a measurement that rewrites its own evaluator and preserves its cand
     {
       evaluator:
         COSTED_EVALUATOR + '\nif (!baseline) fs.appendFileSync("eval.mjs", "// changed\\n");\n',
+    },
+  ));
+
+it("accepts transient evaluator output and removes it after the baseline and candidate", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo }) {
+      NodeFS.appendFileSync(
+        NodePath.join(repo.project, ".git", "info", "exclude"),
+        "\n__pycache__/\n",
+      );
+      yield* seal(workflows, runId);
+      yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(yield* readRows(workflows)).toMatchObject([
+        { status: "baseline", metric: 1, accounting: { source: "receipt", chargedUsdMicros: 40 } },
+        { status: "keep", metric: 0.7, accounting: { source: "receipt", chargedUsdMicros: 30 } },
+      ]);
+      expect(git(repo.worktree, "status", "--porcelain", "--ignored")).toBe("");
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+      yield* world.ended(workflows, runId);
+    }),
+    {
+      protocol: { ...COSTED_PROTOCOL, budget: { ...COSTED_PROTOCOL.budget, iterations: 1 } },
+      evaluator:
+        COSTED_EVALUATOR +
+        `
+fs.mkdirSync("__pycache__", { recursive: true });
+fs.writeFileSync("__pycache__/evaluator.pyc", "cache");
+fs.writeFileSync("checkpoint.log", "checkpoint");
+`,
+    },
+  ));
+
+it.each(["eval.mjs", "sealed.txt"])("records an overrun despite evaluator writes to %s", (file) =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo, commits }) {
+      yield* seal(workflows, runId);
+      const promotion = yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(promotion.request).toMatchObject({
+        data: { stopReason: "cost-overrun", chargedUsdMicros: 540 },
+      });
+      expect(yield* readRows(workflows)).toMatchObject([
+        { status: "baseline" },
+        {
+          status: "budget",
+          budgetStop: "cost-overrun",
+          commit: commits.get("candidate/1"),
+          metric: null,
+          logTail: expect.stringContaining("Evaluator receipt exceeds the sealed allowance."),
+          accounting: { source: "receipt", chargedUsdMicros: 500, usage: { gpuMillis: 10 } },
+        },
+      ]);
+      expect(commits.has("candidate/2")).toBe(false);
+      expect(git(repo.project, "rev-parse", `refs/t3factory/exp/${TASK_ID}/1/1`)).toBe(
+        commits.get("candidate/1"),
+      );
+      expect(git(repo.worktree, "status", "--porcelain")).toBe("");
+      expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+      yield* world.ended(workflows, runId);
+    }),
+    {
+      protocol: {
+        ...COSTED_PROTOCOL,
+        budget: { ...COSTED_PROTOCOL.budget, maxCostUsdMicros: 1000 },
+      },
+      evaluator:
+        COSTED_EVALUATOR.replace("metric === 0.7 ? 30", "metric === 0.7 ? 500") +
+        `\nif (!baseline) fs.appendFileSync(${JSON.stringify(file)}, "\\nchanged");\n`,
+    },
+  ),
+);
+
+it("records evaluator tampering as invalid even after a log-write failure", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo }) {
+      const trialLog = NodePath.join(NodeOS.tmpdir(), "t3factory", runId, "1.log");
+      const write = NodeFS.WriteStream.prototype._write;
+      const writes = vi.spyOn(NodeFS.WriteStream.prototype, "_write").mockImplementation(function (
+        this: NodeFS.WriteStream,
+        chunk,
+        encoding,
+        callback,
+      ) {
+        if (this.path === trialLog) {
+          callback(new Error("Injected evaluator log-write failure."));
+        } else {
+          write.call(this, chunk, encoding, callback);
+        }
+      });
+      yield* Effect.gen(function* () {
+        yield* seal(workflows, runId);
+        yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+        const [baseline, trial] = yield* readRows(workflows);
+        expect(baseline?.status).toBe("baseline");
+        expect(trial).toMatchObject({
+          status: "invalid",
+          metric: null,
+          logSha256: null,
+          accounting: { source: "allowance", chargedUsdMicros: 75 },
+        });
+        expect(trial?.logTail).toContain("Injected evaluator log-write failure.");
+        expect(trial?.logTail).toContain("The evaluator changed during measurement.");
+        expect(git(repo.worktree, "status", "--porcelain")).toBe("");
+        yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+        yield* world.ended(workflows, runId);
+      }).pipe(Effect.ensuring(Effect.sync(() => writes.mockRestore())));
+    }),
+    {
+      evaluator: COSTED_EVALUATOR.replace(
+        "console.log(JSON.stringify",
+        'if (!baseline) fs.appendFileSync("eval.mjs", "// changed\\n");\nconsole.log(JSON.stringify',
+      ),
     },
   ));
 

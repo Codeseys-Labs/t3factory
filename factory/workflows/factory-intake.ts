@@ -255,9 +255,15 @@ const listIssues = (project: string, labels: ReadonlyArray<string>) =>
 
 const CLOSURE_READ_LIMIT = 5;
 const CLOSURE_QUESTION = "issue-closed";
+const RESOLVED_CLOSURE_REASON = "Task already resolved.";
 const RESOLVED_CLOSURE_TAGS = new Set(["outcome:done", "outcome:dropped", "outcome:resolved"]);
 const closureRunKey = (taskId: string, observedAt: string) =>
   `intake-closure/${taskId}/${observedAt}`;
+const closureSequence = (baseKey: string, key: string) => {
+  if (key === baseKey) return 0;
+  const suffix = key.startsWith(`${baseKey}/`) ? Number(key.slice(baseKey.length + 1)) : Number.NaN;
+  return Number.isInteger(suffix) && suffix > 0 ? suffix : 0;
+};
 const closureQuestionName = (round: number) =>
   round === 0 ? CLOSURE_QUESTION : `${CLOSURE_QUESTION}/x${round}`;
 const isClosureQuestionName = (name: string | null): name is string =>
@@ -287,25 +293,29 @@ const ClosureResult = Schema.Struct({
   outcome: Schema.Literals(["done", "dropped", "resolved", "reopened", "withdrawn"]),
 });
 
-const isTaskResolved = Effect.fn("factoryIntake.isTaskResolved")(function* (task: FactoryTask) {
-  if (task.lane === "done" || task.lane === "dropped") return true;
+const latestCompletedAttemptEnd = Effect.fn("factoryIntake.latestCompletedAttemptEnd")(function* (
+  task: FactoryTask,
+) {
   const attempts = yield* listAttempts(task.id);
   const latest = attempts.reduce<(typeof attempts)[number] | undefined>(
     (last, attempt) => (last === undefined || attempt.n > last.n ? attempt : last),
     undefined,
   );
-  if (latest === undefined) return false;
+  if (latest === undefined) return undefined;
   const listed = yield* runs({ workflow: latest.workflow, keyPrefix: latest.key });
   const run =
     latest.runId !== null
       ? listed.find((entry) => entry.id === latest.runId)
       : listed.find((entry) => entry.key === latest.key);
-  return (
-    run !== undefined &&
-    run.endedAt !== null &&
-    run.status === "completed" &&
-    task.laneSetAt <= run.endedAt
-  );
+  return run !== undefined && run.endedAt !== null && run.status === "completed"
+    ? run.endedAt
+    : undefined;
+});
+
+const isTaskResolved = Effect.fn("factoryIntake.isTaskResolved")(function* (task: FactoryTask) {
+  if (task.lane === "done" || task.lane === "dropped") return true;
+  const completedAt = yield* latestCompletedAttemptEnd(task);
+  return completedAt !== undefined && task.laneSetAt <= completedAt;
 });
 
 const hasRunningAttempt = Effect.fn("factoryIntake.hasRunningAttempt")(function* (taskId: string) {
@@ -521,8 +531,16 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
       if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Task no longer open.");
       continue;
     }
-    if (yield* isTaskResolved(task)) {
-      if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Task already resolved.");
+    const completedAt =
+      task.lane === "done" || task.lane === "dropped"
+        ? undefined
+        : yield* latestCompletedAttemptEnd(task);
+    if (
+      task.lane === "done" ||
+      task.lane === "dropped" ||
+      (completedAt !== undefined && task.laneSetAt <= completedAt)
+    ) {
+      if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, RESOLVED_CLOSURE_REASON);
       continue;
     }
     const { url, displayKey } = task.source;
@@ -564,23 +582,24 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
       }
       if (existing.some((entry) => entry.endedAt === null)) continue;
       const latestClosure = existing.reduce((latest, entry) =>
-        (entry.endedAt ?? "") > (latest.endedAt ?? "") ||
-        (entry.endedAt === latest.endedAt && entry.key > latest.key)
-          ? entry
-          : latest,
+        closureSequence(baseKey, entry.key) > closureSequence(baseKey, latest.key) ? entry : latest,
       );
-      if (
-        latestClosure.endedAt !== null &&
-        task.laneSetAt > latestClosure.endedAt &&
-        latestClosure.tags.some((tag) => RESOLVED_CLOSURE_TAGS.has(tag))
-      ) {
+      const latestSeq = closureSequence(baseKey, latestClosure.key);
+      const supersededByResolution =
+        latestClosure.tags.some((tag) => RESOLVED_CLOSURE_TAGS.has(tag)) ||
+        (latestClosure.status === "cancelled" &&
+          latestClosure.detail === RESOLVED_CLOSURE_REASON) ||
+        (completedAt !== undefined &&
+          latestClosure.endedAt !== null &&
+          completedAt >= latestClosure.endedAt);
+      if (supersededByResolution) {
         yield* startClosureAsk(
           projectId,
           task,
           url,
           displayKey,
           task.issueClosedAt,
-          `${baseKey}/${task.laneSetAt}`,
+          `${baseKey}/${latestSeq + 1}`,
         );
         changed++;
       }

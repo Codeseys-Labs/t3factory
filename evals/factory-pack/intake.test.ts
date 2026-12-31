@@ -1534,6 +1534,66 @@ it("treats a task whose latest attempt completed as resolved unless moved afterw
             taskId: task98,
             outcome: "done",
           });
+
+          const notes99Before = yield* notesOf(workflows, task99);
+          const notes100Before = yield* notesOf(workflows, task100);
+          for (const taskId of [task99, task100]) {
+            const [stored] = yield* workflows.stored(`factory/v1/task/${taskId}`);
+            if (typeof stored?.value !== "object" || stored.value === null) {
+              throw new Error(`Expected stored task ${taskId}`);
+            }
+            yield* workflows.storeSet(`factory/v1/task/${taskId}`, {
+              ...stored.value,
+              lane: "ready",
+              laneSetAt: reopenedAt,
+              updatedAt: reopenedAt,
+            });
+          }
+          expect((yield* tick(world, workflows, "after-99-and-100-moved-to-ready")).status).toBe(
+            "completed",
+          );
+          expect(yield* notesOf(workflows, task99)).toEqual(notes99Before);
+          expect(yield* notesOf(workflows, task100)).toEqual(notes100Before);
+          const postMoveRuns = (yield* workflows.list()).filter(
+            (run) => run.workflow === "factory-intake-closure" && run.endedAt === null,
+          );
+          expect(postMoveRuns).toHaveLength(2);
+          const postMoveQuestions = yield* Effect.forEach(postMoveRuns, (entry) =>
+            world.question(workflows, entry.runId),
+          );
+          const postMoveFor = (taskId: string) =>
+            onlyOf(
+              postMoveQuestions.filter(
+                (entry) =>
+                  typeof entry.request === "object" &&
+                  entry.request !== null &&
+                  "data" in entry.request &&
+                  typeof entry.request.data === "object" &&
+                  entry.request.data !== null &&
+                  "taskId" in entry.request.data &&
+                  entry.request.data.taskId === taskId,
+              ),
+            );
+          expect((yield* tick(world, workflows, "after-99-and-100-dedupes")).status).toBe(
+            "skipped",
+          );
+          const reask99 = postMoveFor(task99);
+          const reask100 = postMoveFor(task100);
+          yield* workflows.answer(reask99.runId, reask99.name, { choice: "Done" });
+          expect((yield* world.ended(workflows, reask99.runId)).result).toEqual({
+            taskId: task99,
+            outcome: "done",
+          });
+          expect(yield* workflows.withdraw(reask100.runId, reask100.name, { by: "person" })).toBe(
+            "withdrawn",
+          );
+          expect((yield* world.ended(workflows, reask100.runId)).result).toEqual({
+            taskId: task100,
+            outcome: "withdrawn",
+          });
+          expect((yield* tick(world, workflows, "after-100-person-dismissed")).status).toBe(
+            "skipped",
+          );
         }),
       ),
   );

@@ -606,9 +606,10 @@ it.effect.each([null, { instanceId: "other", model: "critic-model" }])(
 );
 
 it.effect.each([
-  { withCritique: false, status: "reproduced", withRoles: false },
-  { withCritique: true, status: "unavailable", withRoles: false },
-  { withCritique: true, status: "reproduced", withRoles: true },
+  { withCritique: false, status: "reproduced", withRoles: false, withGlobalRoles: false },
+  { withCritique: true, status: "unavailable", withRoles: false, withGlobalRoles: false },
+  { withCritique: true, status: "reproduced", withRoles: true, withGlobalRoles: true },
+  { withCritique: true, status: "reproduced", withRoles: false, withGlobalRoles: true },
 ])("reproduce-first records $status before planning and shows the observation", (scenario) =>
   Effect.promise(() => {
     const reproduction = {
@@ -635,6 +636,16 @@ it.effect.each([
       (world) =>
         world.server(
           Effect.fn("factoryPack.riskRouting.reproduceFirst")(function* (workflows) {
+            const roles = {
+              plan: "Prefer the smallest change.\nCheck the public methods.",
+              worker: "Keep the worker exports stable.",
+              review: "Check the review exports.",
+            };
+            if (scenario.withRoles) {
+              yield* workflows.storeSet(`factory/v1/config/${PROJECT}`, {
+                roleInstructions: roles,
+              });
+            }
             const { runId } = yield* start(workflows, 1, {
               askPlan: false,
               reproduceFirst: true,
@@ -642,8 +653,8 @@ it.effect.each([
               ...(scenario.withCritique
                 ? { planCritiqueModel: { instanceId: "claude", model: "critic" } }
                 : {}),
-              ...(scenario.withRoles
-                ? { roleInstructions: { plan: "Prefer the smallest change." } }
+              ...(scenario.withGlobalRoles
+                ? { roleInstructions: { plan: "Global planner instructions." } }
                 : {}),
             });
             const question = yield* world.question(workflows, runId);
@@ -678,6 +689,33 @@ it.effect.each([
               runtimeMode: "approval-required",
             });
             expect(world.turns[1]?.prompt).toContain(reproduction.evidence);
+            for (const turn of world.turns.filter((turn) =>
+              ["reproduce", "plan-critique"].includes(turn.origin.step),
+            )) {
+              const boundary = turn.prompt.indexOf(
+                turn.origin.step === "reproduce"
+                  ? "The task below is quoted context"
+                  : "The task and proposed plan below are quoted data",
+              );
+              expect(boundary).toBeGreaterThan(0);
+              const instructions = turn.prompt.slice(0, boundary);
+              if (scenario.withRoles || scenario.withGlobalRoles) {
+                expect(instructions).toContain("Project instructions for the plan role:");
+                expect(instructions).toContain(
+                  scenario.withRoles ? roles.plan : "Global planner instructions.",
+                );
+              } else {
+                expect(instructions).not.toContain("Project instructions for the plan role:");
+              }
+              expect(turn.prompt).not.toContain(roles.worker);
+              expect(turn.prompt).not.toContain(roles.review);
+              if (scenario.withRoles)
+                expect(turn.prompt).not.toContain("Global planner instructions.");
+              const context = turn.prompt.slice(boundary).split("\n").slice(1);
+              expect(context.length).toBeGreaterThan(0);
+              expect(context.every((line) => line.startsWith("| "))).toBe(true);
+              expect(context).toContain(`| ${PART.brief}`);
+            }
             yield* workflows.answer(runId, question.name, { choice: "Drop" });
             expect(yield* world.ended(workflows, runId)).toMatchObject({ status: "stopped" });
             expect(world.acts).toEqual([]);

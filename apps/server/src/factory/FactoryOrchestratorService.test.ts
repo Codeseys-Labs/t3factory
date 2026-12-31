@@ -292,8 +292,13 @@ it.effect.each(["planModel", "workerModel", "reviewModel"])(
       expect(error.message).toContain(`t3 workflow store set ${key} `);
       expect(error.message).toContain("The app has no setting for it");
     }).pipe(
-      Effect.provide(Layer.mock(Workflows)({ stored: () => Effect.succeed([]) })),
-      Effect.provide(Layer.merge(actor, database)),
+      Effect.provide(
+        Layer.mergeAll(
+          actor,
+          database,
+          Layer.mock(Workflows)({ stored: () => Effect.succeed([]) }),
+        ),
+      ),
     ),
 );
 

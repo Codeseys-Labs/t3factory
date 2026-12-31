@@ -4615,6 +4615,10 @@ it.each([
   "replaced after a replan",
   "replaced but the close is refused",
   "replaced while a push races the close",
+  "replaced while a push races the close and the server restarts",
+  "replaced while a push races the close and the reopen fails",
+  "replaced and the server restarts after the close",
+  "replaced while its branch is gone from the remote",
   "replaced while the target changes during the close",
   "replaced with unknown ancestry",
   "replaced while unreadable",
@@ -4679,6 +4683,9 @@ it.each([
       const published = commit("Attempt 1");
       git("switch", "-q", "main");
       publish(oldBranch);
+      if (delivery === "replaced while its branch is gone from the remote") {
+        git("--git-dir", upstream, "update-ref", "-d", `refs/heads/${oldBranch}`);
+      }
       const oldUrl = "https://github.com/factory/pack/pull/17";
       const newUrl = "https://github.com/factory/pack/pull/18";
       const continues =
@@ -4689,6 +4696,19 @@ it.each([
         delivery === "unknown ancestry";
       let retargeted = false;
       let moved = "";
+      const races =
+        delivery === "replaced while a push races the close" ||
+        delivery === "replaced while a push races the close and the server restarts" ||
+        delivery === "replaced while a push races the close and the reopen fails";
+      const restarts =
+        delivery === "replaced while a push races the close and the server restarts" ||
+        delivery === "replaced and the server restarts after the close";
+      // The first close, or the first read after it, never returns, as if the server stopped there.
+      let hung = false;
+      let closing = () => {};
+      const closed = new Promise<void>((resolve) => {
+        closing = resolve;
+      });
       const oldHead =
         delivery === "unknown ancestry" || delivery === "replaced with unknown ancestry"
           ? elsewhere(published, oldBranch)
@@ -4751,11 +4771,29 @@ it.each([
           actPullRequest: (address, action) => {
             if (action === "close") {
               atClose.push(comments.map(({ body }) => body.split(" ").slice(0, 3).join(" ")));
-              if (delivery === "replaced while a push races the close") {
+              if (races && !moved) {
                 moved = elsewhere(published, oldBranch);
                 heads.set(oldUrl, moved);
               }
               retargeted ||= delivery === "replaced while the target changes during the close";
+              if (
+                delivery === "replaced while a push races the close and the server restarts" &&
+                !hung
+              ) {
+                hung = true;
+                closing();
+                return Effect.never;
+              }
+            }
+            if (
+              delivery === "replaced while a push races the close and the reopen fails" &&
+              action === "reopen"
+            ) {
+              return Effect.fail(
+                new WorkflowForge.WorkflowForgeError({
+                  reason: "Could not reopen the pull request",
+                }),
+              );
             }
             return delivery === "replaced but the close is refused" && action === "close"
               ? Effect.fail(
@@ -4773,14 +4811,23 @@ it.each([
               );
             }
             const headSha = heads.get(detail.url);
+            const last = acts.findLast(
+              ([address]) => "url" in address && address.url === detail.url,
+            )?.[1];
+            if (
+              old &&
+              delivery === "replaced and the server restarts after the close" &&
+              last === "close" &&
+              !hung
+            ) {
+              hung = true;
+              closing();
+              return Effect.never;
+            }
             return Effect.succeed({
               ...detail,
               state:
-                acts.findLast(
-                  ([address]) => "url" in address && address.url === detail.url,
-                )?.[1] === "close"
-                  ? "closed"
-                  : detail.state,
+                last === "close" || (old && hung && last === undefined) ? "closed" : detail.state,
               headRepositoryNameWithOwner:
                 old && delivery === "replaced from a fork" ? "someone/pack" : "factory/pack",
               headBranch: old ? oldBranch : newBranch,
@@ -4789,8 +4836,146 @@ it.each([
             });
           },
         },
-        (world) =>
-          world.server(
+        Effect.fn("factoryPack.test.continuityServers")(function* (world) {
+          const expectSupersede = Effect.fn("factoryPack.test.expectSupersede")(function* (
+            workflows: Workflows.Workflows["Service"],
+            runId: string,
+            childRunId: string,
+          ) {
+            const notes = Effect.map(workflows.stored(`factory/v1/note/${TASK_ID}/`), (rows) =>
+              rows.map((row) => decodeNoteSync(row.value).text),
+            );
+            const superseded = () =>
+              world.prComments.filter(({ body }) => body.startsWith("Superseded by"));
+            if (
+              delivery === "rewritten" ||
+              delivery === "rewritten by a fix" ||
+              delivery === "rewritten behind a stale cache" ||
+              delivery === "unknown ancestry"
+            ) {
+              const ended = yield* world.ended(workflows, runId, true);
+              const held =
+                delivery === "unknown ancestry"
+                  ? `could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                  : delivery === "rewritten"
+                    ? `${newHead} does not descend from ${oldHead}`
+                    : delivery === "rewritten behind a stale cache"
+                      ? `${newHead} does not descend from ${rewrite}`
+                      : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
+              expect(ended).toMatchObject({
+                status: "stopped",
+                detail: expect.stringContaining(held),
+              });
+              expect(yield* notes).toContainEqual(expect.stringContaining(held));
+              const reviews = world.turns
+                .filter(
+                  (turn) =>
+                    turn.origin.runId === childRunId && turn.origin.step.startsWith("review/"),
+                )
+                .map((turn) => turn.origin.step);
+              expect(reviews.every((step) => step.startsWith("review/0"))).toBe(true);
+              expect(reviews.length > 0).toBe(delivery === "rewritten by a fix");
+              expect(world.acts).toEqual([]);
+              expect(superseded()).toEqual([]);
+              return;
+            }
+            const gate = yield* ask(world, workflows, childRunId, "approve-merge", "merge", [
+              "Merge",
+              "Hold",
+            ]);
+            expect(gate.request).toMatchObject({
+              data: { prUrl: continues ? oldUrl : newUrl, headSha: newHead },
+            });
+            if (delivery === "continued") {
+              expect(yield* notes).toContainEqual(
+                `Attempt 2, part 1 updated ${oldUrl} in place: its new head ${newHead} descends from ${oldHead}, the head it had when this attempt began, so its review thread continues.`,
+              );
+              expect(world.acts).toEqual([]);
+              expect(superseded()).toEqual([]);
+            } else if (
+              delivery === "replaced" ||
+              delivery === "replaced and the server restarts after the close"
+            ) {
+              expect(world.acts.map(([address, action]) => [address, action])).toEqual([
+                [{ project: PROJECT, url: oldUrl }, "close"],
+              ]);
+              // The notice that makes the host read fresh comes before the close, the link after.
+              expect(atClose).toEqual([["Factory is checking"]]);
+              expect(superseded()).toEqual([
+                {
+                  pullRequest: { project: PROJECT, url: oldUrl },
+                  body: expect.stringContaining(
+                    `Superseded by ${newUrl}, which replaces this pull request for part 1 of task T-${TASK.number} (attempt 2): ${newHead} does not descend from ${oldHead}.`,
+                  ),
+                },
+              ]);
+              expect(yield* notes).toContainEqual(
+                `Attempt 2, part 1 opened ${newUrl} and closed ${oldUrl}, which it replaces, with a link to it; its head was still ${oldHead} after the close: ${newHead} does not descend from ${oldHead}.`,
+              );
+            } else {
+              const reason =
+                delivery === "replaced after a push"
+                  ? `its head moved from ${oldHead} to ${moved} since this attempt began`
+                  : delivery === "replaced after a retarget"
+                    ? "its target changed from main to release since this attempt began"
+                    : delivery === "replaced after a replan"
+                      ? `part 1 of attempt 1 was "Another part", not "${PART.title}"`
+                      : delivery === "replaced but the close is refused"
+                        ? "the host refused to close it: Could not close the pull request"
+                        : delivery === "replaced while a push races the close" ||
+                            delivery ===
+                              "replaced while a push races the close and the server restarts"
+                          ? `a push moved its head to ${moved} as Factory closed it, so Factory reopened it`
+                          : delivery ===
+                              "replaced while a push races the close and the reopen fails"
+                            ? `a push moved its head to ${moved} as Factory closed it, and Factory could not reopen it (Could not reopen the pull request); reopen it by hand`
+                            : delivery === "replaced while its branch is gone from the remote"
+                              ? `Factory could not read the head of ${oldBranch} from the remote`
+                              : delivery === "replaced while the target changes during the close"
+                                ? "its target changed to release as Factory closed it, so Factory reopened it"
+                                : delivery === "replaced with unknown ancestry"
+                                  ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                                  : delivery === "replaced while unreadable"
+                                    ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
+                                    : "its branch is in someone/pack, not factory/pack";
+              expect(world.acts.map(([, action]) => action)).toEqual(
+                delivery === "replaced while a push races the close" ||
+                  delivery === "replaced while a push races the close and the server restarts" ||
+                  delivery === "replaced while the target changes during the close"
+                  ? ["close", "reopen"]
+                  : delivery === "replaced while a push races the close and the reopen fails"
+                    ? ["close"]
+                    : [],
+              );
+              // The remote already shows the push, or has no branch, so no checking notice is left behind.
+              if (
+                delivery === "replaced after a push" ||
+                delivery === "replaced while its branch is gone from the remote"
+              ) {
+                expect(
+                  world.prComments
+                    .filter(({ pullRequest }) => "url" in pullRequest && pullRequest.url === oldUrl)
+                    .map(({ body }) => body),
+                ).toEqual([]);
+              }
+              expect(superseded()).toEqual([]);
+              expect(yield* notes).toContainEqual(
+                `Attempt 2, part 1 opened ${newUrl} and did not close ${oldUrl}: ${reason}. If it is still open and ${newUrl} replaces it, close it by hand.`,
+              );
+            }
+            yield* workflows.answer(
+              childRunId,
+              "approve-merge",
+              { choice: "Hold" },
+              { label: "Test person", sessionId: "test-person" },
+            );
+            expect(yield* world.ended(workflows, runId)).toMatchObject({
+              status: "stopped",
+              detail: expect.stringContaining("merge held"),
+            });
+            expect(world.acts.filter(([, action]) => action === "merge")).toEqual([]);
+          });
+          const resumed = yield* world.server(
             Effect.fn("factoryPack.test.continuity")(function* (workflows) {
               acts = world.acts;
               comments = world.prComments;
@@ -4836,126 +5021,20 @@ it.each([
               const { runId } = yield* startTask(workflows, null, PROJECT, 2);
               yield* approvePlan(world, workflows, runId);
               const child = yield* world.child(workflows, runId, 0);
-              const notes = Effect.map(workflows.stored(`factory/v1/note/${TASK_ID}/`), (rows) =>
-                rows.map((row) => decodeNoteSync(row.value).text),
-              );
-              const superseded = () =>
-                world.prComments.filter(({ body }) => body.startsWith("Superseded by"));
-              if (
-                delivery === "rewritten" ||
-                delivery === "rewritten by a fix" ||
-                delivery === "rewritten behind a stale cache" ||
-                delivery === "unknown ancestry"
-              ) {
-                const ended = yield* world.ended(workflows, runId, true);
-                const held =
-                  delivery === "unknown ancestry"
-                    ? `could not tell from the local repository whether ${newHead} descends from ${oldHead}`
-                    : delivery === "rewritten"
-                      ? `${newHead} does not descend from ${oldHead}`
-                      : delivery === "rewritten behind a stale cache"
-                        ? `${newHead} does not descend from ${rewrite}`
-                        : `held after fix round 0: ${newHead} does not descend from ${oldHead}`;
-                expect(ended).toMatchObject({
-                  status: "stopped",
-                  detail: expect.stringContaining(held),
-                });
-                expect(yield* notes).toContainEqual(expect.stringContaining(held));
-                const reviews = world.turns
-                  .filter(
-                    (turn) =>
-                      turn.origin.runId === child.runId && turn.origin.step.startsWith("review/"),
-                  )
-                  .map((turn) => turn.origin.step);
-                expect(reviews.every((step) => step.startsWith("review/0"))).toBe(true);
-                expect(reviews.length > 0).toBe(delivery === "rewritten by a fix");
-                expect(world.acts).toEqual([]);
-                expect(superseded()).toEqual([]);
-                return;
+              if (restarts) {
+                yield* Effect.promise(() => closed);
+                return { runId, childRunId: child.runId };
               }
-              const gate = yield* ask(world, workflows, child.runId, "approve-merge", "merge", [
-                "Merge",
-                "Hold",
-              ]);
-              expect(gate.request).toMatchObject({
-                data: { prUrl: continues ? oldUrl : newUrl, headSha: newHead },
-              });
-              if (delivery === "continued") {
-                expect(yield* notes).toContainEqual(
-                  `Attempt 2, part 1 updated ${oldUrl} in place: its new head ${newHead} descends from ${oldHead}, the head it had when this attempt began, so its review thread continues.`,
-                );
-                expect(world.acts).toEqual([]);
-                expect(superseded()).toEqual([]);
-              } else if (delivery === "replaced") {
-                expect(world.acts.map(([address, action]) => [address, action])).toEqual([
-                  [{ project: PROJECT, url: oldUrl }, "close"],
-                ]);
-                // The notice that makes the host read fresh comes before the close, the link after.
-                expect(atClose).toEqual([["Factory is checking"]]);
-                expect(superseded()).toEqual([
-                  {
-                    pullRequest: { project: PROJECT, url: oldUrl },
-                    body: expect.stringContaining(
-                      `Superseded by ${newUrl}, which replaces this pull request for part 1 of task T-${TASK.number} (attempt 2): ${newHead} does not descend from ${oldHead}.`,
-                    ),
-                  },
-                ]);
-                expect(yield* notes).toContainEqual(
-                  `Attempt 2, part 1 opened ${newUrl} and closed ${oldUrl}, which it replaces, with a link to it; its head was still ${oldHead} after the close: ${newHead} does not descend from ${oldHead}.`,
-                );
-              } else {
-                const reason =
-                  delivery === "replaced after a push"
-                    ? `its head moved from ${oldHead} to ${moved} since this attempt began`
-                    : delivery === "replaced after a retarget"
-                      ? "its target changed from main to release since this attempt began"
-                      : delivery === "replaced after a replan"
-                        ? `part 1 of attempt 1 was "Another part", not "${PART.title}"`
-                        : delivery === "replaced but the close is refused"
-                          ? "the host refused to close it: Could not close the pull request"
-                          : delivery === "replaced while a push races the close"
-                            ? `a push moved its head to ${moved} as Factory closed it, so Factory reopened it`
-                            : delivery === "replaced while the target changes during the close"
-                              ? "its target changed to release as Factory closed it, so Factory reopened it"
-                              : delivery === "replaced with unknown ancestry"
-                                ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
-                                : delivery === "replaced while unreadable"
-                                  ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
-                                  : "its branch is in someone/pack, not factory/pack";
-                expect(world.acts.map(([, action]) => action)).toEqual(
-                  delivery === "replaced while a push races the close" ||
-                    delivery === "replaced while the target changes during the close"
-                    ? ["close", "reopen"]
-                    : [],
-                );
-                // The remote already shows the push, so no checking notice is left behind.
-                if (delivery === "replaced after a push") {
-                  expect(
-                    world.prComments
-                      .filter(
-                        ({ pullRequest }) => "url" in pullRequest && pullRequest.url === oldUrl,
-                      )
-                      .map(({ body }) => body),
-                  ).toEqual([]);
-                }
-                expect(superseded()).toEqual([]);
-                expect(yield* notes).toContainEqual(
-                  `Attempt 2, part 1 opened ${newUrl} and did not close ${oldUrl}: ${reason}. If it is still open and ${newUrl} replaces it, close it by hand.`,
-                );
-              }
-              yield* workflows.answer(
-                child.runId,
-                "approve-merge",
-                { choice: "Hold" },
-                { label: "Test person", sessionId: "test-person" },
-              );
-              expect(yield* world.ended(workflows, runId)).toMatchObject({
-                status: "stopped",
-                detail: expect.stringContaining("merge held"),
-              });
-              expect(world.acts.filter(([, action]) => action === "merge")).toEqual([]);
+              yield* expectSupersede(workflows, runId, child.runId);
+              return undefined;
             }),
-          ),
+          );
+          if (resumed !== undefined) {
+            yield* world.server((workflows) =>
+              expectSupersede(workflows, resumed.runId, resumed.childRunId),
+            );
+          }
+        }),
       );
     } finally {
       NodeFS.rmSync(folder, { recursive: true, force: true });

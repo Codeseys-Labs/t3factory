@@ -115,7 +115,7 @@ export function NewTaskDialog({
       if (!isAtomCommandInterrupted(result)) {
         setProblem(
           errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-            gt("Could not create the task."),
+            gt`Could not create the task.`,
         );
       }
       return;
@@ -195,9 +195,7 @@ export function NewTaskDialog({
                   }
                 >
                   <SelectTrigger
-                    aria-label={gt("Kind", {
-                      $context: "picker for what kind of work a new task is",
-                    })}
+                    aria-label={gt({ context: "picker for what kind of work a new task is" })`Kind`}
                   >
                     <SelectValue>{m(TASK_KIND_LABELS[kind])}</SelectValue>
                   </SelectTrigger>
@@ -222,9 +220,9 @@ export function NewTaskDialog({
                   }
                 >
                   <SelectTrigger
-                    aria-label={gt("Project", { $context: "picker for a new task's project" })}
+                    aria-label={gt({ context: "picker for a new task's project" })`Project`}
                   >
-                    <SelectValue>{picked?.title ?? gt("No project")}</SelectValue>
+                    <SelectValue>{picked?.title ?? gt`No project`}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
                     <SelectItem value={NO_PROJECT}>
@@ -248,9 +246,7 @@ export function NewTaskDialog({
               </Label>
               {connected ? null : (
                 <p role="alert" className="text-xs text-destructive-foreground">
-                  {gt("{name} is not connected. Create the task once it reconnects.", {
-                    name: environmentLabel,
-                  })}
+                  {gt`${{ name: environmentLabel }} is not connected. Create the task once it reconnects.`}
                 </p>
               )}
               {problem === null ? null : (

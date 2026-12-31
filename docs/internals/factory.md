@@ -153,7 +153,7 @@ Upstream's sources keep saying T3 Code. [`factory/brand`](../../factory/brand/ru
 
 Mobile is renamed only in part: the text of its JavaScript screens and the mark drawn inside the app. The launcher name, icons and splash art, native Swift and Kotlin strings, the permission text in `app.config.ts`, URL schemes and bundle and package IDs stay upstream's until Factory ships a mobile build of its own. New IDs only make sense with a separate distribution.
 
-The build renames `gt()`, `msg()` and `<T>` messages (a translator is recognised only when its binding or declared type traces back to a GT import, and only a template's own words change), the translation catalogs, and the mentions [`inventory.json`](../../factory/brand/inventory.json) lists under `brand`. It never rewrites a message at run time, so a path or provider output that contains "T3 Code" arrives as written.
+The build renames tagged `gt` and `msg` templates, `msg()` strings and `<T>` messages (a translator is recognised only when its binding or declared type traces back to a GT import, and only a template's own words change), the translation catalogs, and the mentions [`inventory.json`](../../factory/brand/inventory.json) lists under `brand`. It never rewrites a message at run time, so a path or provider output that contains "T3 Code" arrives as written.
 
 The inventory accounts for every other mention too, as `mention` (it means T3 Code itself) or `preserve` (not renamed: text a model reads, identifiers, protocol and file markers, logs). A string a person also sees stays `preserve` while an agent receives it, as pull request watch updates and tool errors are: renaming it changes model input, which needs [evals](../../evals/README.md). Each is named by the words around it, with a count, so `node scripts/factory-brand.ts check`, which Factory CI runs, fails when upstream adds, moves or rewords one. Classify that mention; do not add a rule that covers a whole file.
 
@@ -165,7 +165,7 @@ The check reads decoded text, and joins what a source file spells out in pieces:
 - written without a space or in another case, such as `T3Code`, `T3-Code` or `t3 code`;
 - in a comment, an image, a test, or a file outside the folders [`transform.cjs`](../../factory/brand/transform.cjs) scans, which leaves out mobile's native sources and app config.
 
-A renamed message keeps upstream's catalog key, passed as `$_hash` or `_hash`, so translations still resolve. One kind cannot: `msg()` with placeholders and no options, whose variables arrive at `m()` later. Passing it a hash would drop them, so each catalog also carries it under the renamed English's own key.
+A renamed message keeps upstream's catalog key, passed as `$_hash` or `_hash`, so translations still resolve. A plain `msg()` returns its source string, so each catalog also carries that message under the renamed English key.
 
 **Restart the bundler after changing anything in `factory/brand`.** The Vite plugin and Metro read the rules, messages and inventory once, when they start, and neither watches them.
 

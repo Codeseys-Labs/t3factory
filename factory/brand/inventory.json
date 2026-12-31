@@ -88,6 +88,11 @@
       "T3 Code (Alpha)": 1
     }
   },
+  "apps/desktop/src/app/DesktopLinuxUrlHandler.ts": {
+    "preserve": {
+      "# Written by T3 Code: opens links in the App": 1
+    }
+  },
   "apps/desktop/src/app/DesktopStartupRecovery.ts": {
     "brand": {
       "T3 Code": 1
@@ -213,6 +218,11 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/cloud/HostRequestsSection.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
   "apps/mobile/src/features/diagnostics/crash-log-model.ts": {
     "brand": {
       "T3 Code": 1
@@ -233,9 +243,14 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/read-aloud/playback.ts": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
   "apps/mobile/src/features/settings/OutdatedServerUpdateSection.tsx": {
     "brand": {
-      "T3 Code": 3
+      "T3 Code": 4
     }
   },
   "apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx": {
@@ -283,14 +298,21 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/threads/useFileChipShare.ts": {
+    "preserve": {
+      "Movies/T3 Code": 1,
+      "Pictures/T3 Code": 1
+    }
+  },
   "apps/mobile/src/lib/authClientMetadata.ts": {
     "brand": {
       "T3 Code Mobile": 1
     }
   },
-  "apps/mobile/src/lib/mobileTheme.ts": {
-    "brand": {
-      "T3 Code": 1
+  "apps/mobile/src/state/mediaActions.ts": {
+    "preserve": {
+      "Movies/T3 Code": 1,
+      "Pictures/T3 Code": 1
     }
   },
   "apps/mobile/src/state/use-thread-composer-state.ts": {
@@ -369,7 +391,7 @@
   "apps/server/src/cli/environment.ts": {
     "brand": {
       "Link another T3 Code environment, so agents": 1,
-      "Link other T3 Code environments, so agents": 1
+      "ironment, or link other T3 Code environments so agents": 1
     }
   },
   "apps/server/src/cli/feedback.ts": {
@@ -587,6 +609,20 @@
       "T3 Code MCP endpoint responded": 2
     }
   },
+  "apps/server/src/mcp/McpClientOAuth.ts": {
+    "preserve": {
+      "T3 Code": 1
+    },
+    "mention": {
+      "didn't register T3 Code as a client.": 1
+    }
+  },
+  "apps/server/src/mcp/McpGatewayHttp.ts": {
+    "preserve": {
+      "A valid T3 Code MCP credential is requi": 1,
+      "in T3 Code, then try again.": 1
+    }
+  },
   "apps/server/src/mcp/McpHttpServer.ts": {
     "preserve": {
       "A valid T3 Code MCP credential is requi": 1,
@@ -597,6 +633,11 @@
   "apps/server/src/mcp/McpInvocationContext.ts": {
     "preserve": {
       "an agent running inside T3 Code. This MCP client signed": 1
+    }
+  },
+  "apps/server/src/mcp/McpSignInNotices.ts": {
+    "brand": {
+      "in T3 Code for the agent to use it": 1
     }
   },
   "apps/server/src/mcp/WorktreeMcpService.ts": {
@@ -621,6 +662,11 @@
       "an issue to a thread so T3 Code shows it beside the thr": 1
     }
   },
+  "apps/server/src/mcp/toolkits/project/tools.ts": {
+    "preserve": {
+      "handed off from another T3 Code environment. `messages`": 1
+    }
+  },
   "apps/server/src/mcp/toolkits/pullRequests/handlers.ts": {
     "preserve": {
       "T3 Code has no approval from th": 1
@@ -639,6 +685,8 @@
   },
   "apps/server/src/mcpApps/McpSignIn.ts": {
     "brand": {
+      "Saved, but T3 Code couldn't sign out of th": 1,
+      "T3 Code can't sign": 1,
       "ign MCP servers in from T3 Code.": 1
     }
   },
@@ -651,11 +699,6 @@
   "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts": {
     "brand": {
       "that T3 Code can't open.": 1
-    }
-  },
-  "apps/server/src/orchestration-v2/ContextHandoffService.ts": {
-    "preserve": {
-      "story from the previous T3 Code orchestrator. Use it as": 1
     }
   },
   "apps/server/src/orchestration-v2/Orchestrator.ts": {
@@ -717,9 +760,22 @@
       "T3 Code ·": 1
     }
   },
+  "apps/server/src/peer/PeerMcpClient.ts": {
+    "preserve": {
+      "instead of T3 Code. That is usually a tunn": 1,
+      "nt of it reporting that T3 Code there is down, restarti": 1
+    }
+  },
   "apps/server/src/peer/PeerThreadRelay.ts": {
     "brand": {
       "runs a T3 Code version that does not s": 1
+    }
+  },
+  "apps/server/src/peer/handoff/HandoffGit.ts": {
+    "preserve": {
+      "T3 Code": 2,
+      "T3 Code handoff": 1,
+      "T3 Code handoff index": 1
     }
   },
   "apps/server/src/persistence/DatabaseMaintenance.ts": {
@@ -780,6 +836,8 @@
   },
   "apps/server/src/preview/ServerBrowser.ts": {
     "preserve": {
+      "s, ask them to open the T3 Code window, then open the p": 1,
+      "tab, usually because no T3 Code window is open. It runs": 1,
       "ze. Show or restore the T3 Code window and try again.": 1
     }
   },
@@ -845,6 +903,11 @@
       "not support sign-in in T3 Code.": 1
     }
   },
+  "apps/server/src/provider/VendorCliInstallation.ts": {
+    "brand": {
+      "installer finished, but T3 Code cannot find the CLI.": 1
+    }
+  },
   "apps/server/src/provider/acp/AntigravityAcpSupport.ts": {
     "preserve": {
       "T3 Code": 1
@@ -859,15 +922,15 @@
   },
   "apps/server/src/provider/providerInstallation.ts": {
     "brand": {
-      "manage installation in T3 Code.": 1,
-      "tup to install Codex in T3 Code.": 1
+      "T3 Code did not install this CL": 1,
+      "manage installation in T3 Code.": 1
     }
   },
   "apps/server/src/provider/providerMaintenanceRunner.ts": {
     "brand": {
       "command completed, but T3 Code could not verify the pr": 1,
       "command completed, but T3 Code still detects an outdat": 1,
-      "incompatible with this T3 Code release. Review provide": 1
+      "incompatible with this T3 Code release. Review provide": 2
     }
   },
   "apps/server/src/serverOwnership.ts": {
@@ -887,6 +950,14 @@
       "HOME is required by the T3 Code service launcher.": 1,
       "T3 Code needs at least": 1,
       "rvice-launcher] Another T3 Code server owns this T3 hom": 1
+    }
+  },
+  "apps/server/src/speech/http.ts": {
+    "brand": {
+      "Return to T3 Code. You can close this tab": 1,
+      "T3 Code (": 1,
+      "ent=\"light dark\"><title>T3 Code</title><style>body{font": 1,
+      "nd a sign-in. Return to T3 Code and sign in again.": 1
     }
   },
   "apps/server/src/startupAccess.ts": {
@@ -970,6 +1041,12 @@
   "apps/web/src/components/settings/ThemePreviewCircles.tsx": {
     "brand": {
       "T3 Code": 1
+    }
+  },
+  "apps/web/src/components/settings/ToolsSettingsPanel.tsx": {
+    "preserve": {
+      "n agent's MCP server to T3 Code": 1,
+      "server already added to T3 Code": 1
     }
   },
   "apps/web/src/components/sidebar/UpdateEverythingDialog.tsx": {
@@ -1150,7 +1227,7 @@
   },
   "packages/provider-cursor/src/server/adapter.ts": {
     "brand": {
-      "eam's MCP policy blocks T3 Code's MCP server, so Cursor": 1,
+      "eam's MCP policy blocks T3 Code's MCP server, so Grok B": 1,
       "in this thread without T3 Code tools such as delegatio": 1
     },
     "preserve": {
@@ -1164,24 +1241,19 @@
   },
   "packages/provider-cursor/src/server/status.ts": {
     "brand": {
-      "Cursor is disabled in T3 Code settings.": 2,
+      "ok Build is disabled in T3 Code settings.": 2,
       "s a paid plan to run in T3 Code. Upgrade the account th": 1,
       "s a paid plan to run in T3 Code. Upgrade this account o": 1
     }
   },
   "packages/provider-cursor/src/server/textGeneration.ts": {
     "brand": {
-      "Cursor is disabled in T3 Code settings.": 1
+      "ok Build is disabled in T3 Code settings.": 1
     }
   },
   "packages/provider-fx/src/server/status.ts": {
     "brand": {
       "fx is disabled in T3 Code settings.": 2
-    }
-  },
-  "packages/provider-grok/src/server/status.ts": {
-    "brand": {
-      "Grok is disabled in T3 Code settings.": 2
     }
   },
   "packages/provider-kiro/src/server/status.ts": {
@@ -1231,6 +1303,7 @@
       ", which T3 Code can't show. The questio": 1,
       "Could not add T3 Code's MCP server to OpenCod": 1,
       "T3 Code could not locate the ex": 1,
+      "T3 Code couldn't confirm how th": 1,
       "T3 Code lost its connection to": 1,
       "clined an OpenCode form T3 Code cannot show.": 1,
       "is waiting on a request T3 Code couldn't answer.": 1,
@@ -1298,6 +1371,11 @@
       "istry reader; reinstall T3 Code": 1,
       "policy whenever another T3 Code policy is set": 1,
       "this T3 Code install cannot load its": 1
+    }
+  },
+  "packages/shared/src/mobileTheme.ts": {
+    "brand": {
+      "T3 Code": 1
     }
   },
   "packages/shared/src/otelEnvironment.ts": {

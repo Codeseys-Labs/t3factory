@@ -1,6 +1,6 @@
 import type { FactoryTaskKind } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
-import { msg, Plural, T, useGT, useMessages, Var } from "gt-react";
+import { type Msg, msg, Plural, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "../lib/utils";
@@ -20,19 +20,19 @@ import {
 } from "./workBoard.logic";
 import { nextAttentionFocus } from "./workDetail.logic";
 
-export const WORK_COLUMN_LABELS: Record<WorkColumn, string> = {
-  backlog: msg("Backlog", { $context: "work board column: tasks not yet ready" }),
-  ready: msg("Ready", { $context: "work board column: tasks ready to start" }),
-  doing: msg("Doing", { $context: "work board column: tasks under way" }),
-  review: msg("Review", { $context: "work board column: tasks in review" }),
-  done: msg("Done", { $context: "work board column: finished tasks" }),
+export const WORK_COLUMN_LABELS: Record<WorkColumn, string | Msg> = {
+  backlog: msg({ context: "work board column: tasks not yet ready" })`Backlog`,
+  ready: msg({ context: "work board column: tasks ready to start" })`Ready`,
+  doing: msg({ context: "work board column: tasks under way" })`Doing`,
+  review: msg({ context: "work board column: tasks in review" })`Review`,
+  done: msg({ context: "work board column: finished tasks" })`Done`,
 };
 
-const BADGE_LABELS: Record<WorkBadge, string> = {
-  "needs-you": msg("Needs you", { $context: "task badge: its run waits on a person" }),
-  failed: msg("Failed", { $context: "task badge: a step of its run failed and paused it" }),
-  blocked: msg("Blocked", { $context: "task badge: a task it waits on is not done" }),
-  stopped: msg("Stopped", { $context: "task badge: its run was stopped" }),
+const BADGE_LABELS: Record<WorkBadge, string | Msg> = {
+  "needs-you": msg({ context: "task badge: its run waits on a person" })`Needs you`,
+  failed: msg({ context: "task badge: a step of its run failed and paused it" })`Failed`,
+  blocked: msg({ context: "task badge: a task it waits on is not done" })`Blocked`,
+  stopped: msg({ context: "task badge: its run was stopped" })`Stopped`,
 };
 
 const BADGE_VARIANTS = {
@@ -42,26 +42,22 @@ const BADGE_VARIANTS = {
   stopped: "outline",
 } as const satisfies Record<WorkBadge, string>;
 
-export const TASK_KIND_LABELS: Record<FactoryTaskKind, string> = {
-  software: msg("Software", { $context: "kind of task: work that changes code" }),
-  knowledge: msg("Knowledge", { $context: "kind of task: work that produces a written brief" }),
-  research: msg("Research", { $context: "kind of task: work that runs an experiment" }),
+export const TASK_KIND_LABELS: Record<FactoryTaskKind, string | Msg> = {
+  software: msg({ context: "kind of task: work that changes code" })`Software`,
+  knowledge: msg({ context: "kind of task: work that produces a written brief" })`Knowledge`,
+  research: msg({ context: "kind of task: work that runs an experiment" })`Research`,
 };
 
-const ATTENTION_LABELS: Record<AttentionKind, string> = {
+const ATTENTION_LABELS: Record<AttentionKind, string | Msg> = {
   "issue-closed": msg("Tracker issue closed"),
-  "approve-plan": msg("Approve plan", {
-    $context: "a task's plan waits on the user to approve it",
-  }),
-  "approve-merge": msg("Merge", {
-    $context: "a task's pull request waits on the user to approve merging it",
-  }),
-  accept: msg("Accept", { $context: "a task's result waits on the user to accept it" }),
-  stuck: msg("Review stuck", {
-    $context: "a task's review did not pass, so it waits on the user",
-  }),
-  failed: msg("Failed", { $context: "a failing step paused a task's run" }),
-  question: msg("Question", { $context: "a task's run asks the user something" }),
+  "approve-plan": msg({ context: "a task's plan waits on the user to approve it" })`Approve plan`,
+  "approve-merge": msg({
+    context: "a task's pull request waits on the user to approve merging it",
+  })`Merge`,
+  accept: msg({ context: "a task's result waits on the user to accept it" })`Accept`,
+  stuck: msg({ context: "a task's review did not pass, so it waits on the user" })`Review stuck`,
+  failed: msg({ context: "a failing step paused a task's run" })`Failed`,
+  question: msg({ context: "a task's run asks the user something" })`Question`,
 };
 
 /** How many cards a column, or rows the list, shows at first and adds each time. */
@@ -371,7 +367,7 @@ export function WorkBoard({
                         variant="ghost"
                         onClick={() => setLimits({ ...limits, [column]: limit + WORK_PAGE_SIZE })}
                       >
-                        {gt("Show {count} more", { count: Math.min(hidden, WORK_PAGE_SIZE) })}
+                        {gt`Show ${{ count: Math.min(hidden, WORK_PAGE_SIZE) }} more`}
                       </Button>
                     </div>
                   )}
@@ -450,12 +446,9 @@ const WorkCardItem = memo(
                           <Var>{card.childCount}</Var> subtask
                         </>
                       }
-                      other={
-                        <>
-                          <Var>{card.childCount}</Var> subtasks
-                        </>
-                      }
-                    />
+                    >
+                      <Var>{card.childCount}</Var> subtasks
+                    </Plural>
                   </T>
                 </span>
               )}
@@ -469,12 +462,9 @@ const WorkCardItem = memo(
                           <Var>{blockers}</Var> open blocker
                         </>
                       }
-                      other={
-                        <>
-                          <Var>{blockers}</Var> open blockers
-                        </>
-                      }
-                    />
+                    >
+                      <Var>{blockers}</Var> open blockers
+                    </Plural>
                   </T>
                 </span>
               )}

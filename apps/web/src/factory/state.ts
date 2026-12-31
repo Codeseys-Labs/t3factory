@@ -386,9 +386,9 @@ export function useMakeThreadOrchestrator(
       if (result._tag !== "Success" && !isAtomCommandInterrupted(result))
         toastManager.add({
           type: "error",
-          title: gt("Unbind Orchestrator"),
+          title: gt`Unbind Orchestrator`,
           description:
-            errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+            errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
         });
       return;
     }
@@ -401,7 +401,7 @@ export function useMakeThreadOrchestrator(
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: gt("This thread is now the Orchestrator for {project}", { project: projectTitle }),
+        title: gt`This thread is now the Orchestrator for ${{ project: projectTitle }}`,
       });
       const target = scopeThreadRef(environmentId, threadId);
       // So was a thread the Work page started. Only the loaded messages are looked at, so a long
@@ -419,9 +419,9 @@ export function useMakeThreadOrchestrator(
     if (isAtomCommandInterrupted(result)) return;
     toastManager.add({
       type: "error",
-      title: gt("Could not make this thread the Orchestrator"),
+      title: gt`Could not make this thread the Orchestrator`,
       description:
-        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
     });
   };
 }

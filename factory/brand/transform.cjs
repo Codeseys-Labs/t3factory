@@ -16,7 +16,6 @@ function dependencies() {
   const shared = requireFrom("packages/shared");
   const internal = shared.resolve("gt-i18n/internal");
   loaded = {
-    hashMessage: shared("gt-i18n/internal").hashMessage,
     hashSource: createRequire(internal)("generaltranslation/id").hashSource,
     parseSync: requireFrom("scripts")("vite-plus").parseSync,
   };
@@ -224,6 +223,12 @@ function gtSites(program) {
       for (const name of bindingNames(node.param)) inner.names.set(name, undefined);
       declare(inner, node.init ?? node.left);
     }
+    if (node.type === "TaggedTemplateExpression") {
+      const tag = node.tag.type === "CallExpression" ? node.tag.callee : node.tag;
+      const role = tag.type === "Identifier" && find(inner, "names", tag.name);
+      if (role === "translate" || role === "marker")
+        calls.push({ node, marker: role === "marker" });
+    }
     if (node.type === "CallExpression" && node.callee.type === "Identifier") {
       const role = find(inner, "names", node.callee.name);
       if (role === "translate" || role === "marker") {
@@ -389,7 +394,7 @@ function catalogSignature(value) {
   if (typeof value === "string") return squash(value);
   if (Array.isArray(value)) return value.map(catalogSignature).join("");
   if (!value || typeof value !== "object") return "";
-  if ("k" in value) return "\0";
+  if ("v" in value) return "\0";
   const branches = value.d?.b ?? {};
   return (
     catalogSignature(value.c ?? "") +
@@ -504,7 +509,12 @@ function createBrand(root = toolRoot, inventory) {
   };
 
   const withMessages = (text) =>
-    text.replace(/__msg:([a-z0-9-]+)__/g, (_, id) => JSON.stringify(messages[id].en));
+    text
+      .replace(
+        /gt\(__msg:([a-z0-9-]+)__\)/g,
+        (_, id) => "gt`" + messages[id].en.replace(/[`\\$]/g, "\\$&") + "`",
+      )
+      .replace(/__msg:([a-z0-9-]+)__/g, (_, id) => JSON.stringify(messages[id].en));
 
   /** Applies a file's exact replacements. A tree that already has them is left as it is. */
   function replaceIn(file, code, problems) {
@@ -540,27 +550,49 @@ function createBrand(root = toolRoot, inventory) {
     return undefined;
   };
 
+  function messageTree(template, leaves) {
+    const parts = [];
+    for (const [i, quasi] of template.quasis.entries()) {
+      leaves.push(quasi);
+      if (quasi.value.cooked) parts.push(quasi.value.cooked);
+      const hole = template.expressions[i];
+      if (!hole) continue;
+      if (hole.type === "ObjectExpression") {
+        parts.push([hole.properties[0]?.key?.name]);
+      } else if (hole.type === "CallExpression" && hole.callee.name === "plural") {
+        const [count, choices] = hole.arguments;
+        const branches = {};
+        for (const prop of choices.properties) {
+          branches[prop.key.name] = prop.value.quasi
+            ? messageTree(prop.value.quasi, leaves)
+            : prop.value.value;
+        }
+        parts.push([count.properties[0].key.name, "plural", branches]);
+      } else return undefined;
+    }
+    return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : parts;
+  }
+
   /** The messages GT would translate that name the product, with the key each is looked up by. */
   function gtMessages(file, code, program, app, problems) {
-    const { hashMessage } = dependencies();
     const sites = gtSites(program);
     const found = [];
     for (const { node, marker } of sites.calls) {
-      const [message, options] = node.arguments;
-      const value = literalValue(message);
-      if (value === undefined || !mentions(value) || ownText.has(value)) continue;
-      const properties = options?.type === "ObjectExpression" ? options.properties : [];
-      const option = (name) =>
-        properties.find((p) => (p.key?.name ?? p.key?.value) === name)?.value?.value;
-      const context = option("$context");
-      const maxChars = option("$maxChars");
-      const hash = hashMessage(value, {
-        $format: "ICU",
-        ...(context === undefined ? {} : { $context: context }),
-        ...(maxChars === undefined ? {} : { $maxChars: maxChars }),
+      const tagged = node.type === "TaggedTemplateExpression";
+      const message = tagged ? node.quasi : node.arguments[0];
+      const options = tagged ? node.tag.arguments?.[0] : undefined;
+      if (!message || !mentions(code.slice(message.start, message.end))) continue;
+      const leaves = tagged ? [] : [message];
+      const value = tagged ? messageTree(message, leaves) : literalValue(message);
+      if (value === undefined || ownText.has(value)) continue;
+      if (!leaves.some((leaf) => mentions(code.slice(leaf.start, leaf.end)))) continue;
+      const context = options?.properties?.find((p) => p.key?.name === "context")?.value.value;
+      const hash = dependencies().hashSource({
+        source: value,
+        dataFormat: "MESSAGE_TREE",
+        context,
       });
-      const leaf = message.type === "TemplateLiteral" ? message.quasis[0] : message;
-      found.push({ hash, leaves: [leaf], call: { message, options, value, marker } });
+      found.push({ hash, leaves, call: { message, options, marker, tagged } });
     }
     for (const element of sites.templates) {
       const leaves = [];
@@ -596,19 +628,12 @@ function createBrand(root = toolRoot, inventory) {
         for (const leaf of leaves) replace(leaf, brand(code.slice(leaf.start, leaf.end)));
         continue;
       }
-      const { message, options, value, marker } = call;
-      replace(message, JSON.stringify(brand(value)));
-      // `msg()` with no options returns its plain source, and its variables arrive later at
-      // `m()`. Options would turn it into an encoded string that drops those variables, so the
-      // catalogs carry the branded source's own key for it instead (see `catalog`).
-      if (marker && !options && value.includes("{")) continue;
-      if (!options) insert(message.end, `, { $_hash: "${hash}" }`);
-      else if (options.type === "ObjectExpression") {
-        insert(options.start + 1, ` $_hash: "${hash}",`);
-      } else {
-        insert(options.start, "{ ...(");
-        insert(options.end, `), $_hash: "${hash}" }`);
-      }
+      const { message, options, marker, tagged } = call;
+      for (const leaf of leaves) replace(leaf, brand(code.slice(leaf.start, leaf.end)));
+      // A plain msg returns its source string. Its branded key is added in catalog().
+      if (!tagged || (marker && !options && message.expressions.length === 0)) continue;
+      if (options) insert(options.start + 1, ` $_hash: "${hash}",`);
+      else insert(message.start, `({ $_hash: "${hash}" })`);
     }
 
     const listed = classified[file]?.brand;
@@ -718,7 +743,7 @@ function createBrand(root = toolRoot, inventory) {
     const left = { mention: { ...entry.mention }, preserve: { ...entry.preserve } };
     let added = 0;
     for (const { line, key, node } of mentionsIn(file, built, problems)) {
-      const own = node && ownText.has(node.value);
+      const own = node && ownText.has(node.value?.cooked ?? node.value);
       if (own) added += 1;
       const kind = own
         ? "mention"
@@ -744,20 +769,20 @@ function createBrand(root = toolRoot, inventory) {
     const match = CATALOG.exec(file);
     if (!match) return undefined;
     const [, app, locale] = match;
-    const { hashMessage } = dependencies();
     const translations = JSON.parse(text);
-    const icuKey = (value) => hashMessage(value, { $format: "ICU" });
+    const messageKey = (source) =>
+      dependencies().hashSource({ source, dataFormat: "MESSAGE_TREE" });
     const result = {};
     for (const [key, value] of Object.entries(translations)) {
       result[key] = kept.has(key) ? value : deepBrand(value);
     }
     for (const [key, original] of Object.entries(english(app))) {
-      if (typeof original !== "string" || !mentions(original) || !original.includes("{")) continue;
-      if (kept.has(key) || !(key in result) || icuKey(original) !== key) continue;
-      result[icuKey(brand(original))] = result[key];
+      if (typeof original !== "string" || !mentions(original)) continue;
+      if (kept.has(key) || !(key in result) || messageKey(original) !== key) continue;
+      result[messageKey(brand(original))] = result[key];
     }
     for (const message of Object.values(messages)) {
-      if (message.apps.includes(app)) result[icuKey(message.en)] = message[locale];
+      if (message.apps.includes(app)) result[messageKey(message.en)] = message[locale];
     }
     return JSON.stringify(result);
   }

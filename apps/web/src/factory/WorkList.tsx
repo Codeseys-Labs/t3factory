@@ -93,7 +93,7 @@ export function WorkList({
           {hidden <= 0 ? null : (
             <div className="flex justify-center">
               <Button size="xs" variant="ghost" onClick={() => setLimit(limit + WORK_PAGE_SIZE)}>
-                {gt("Show {count} more", { count: Math.min(hidden, WORK_PAGE_SIZE) })}
+                {gt`Show ${{ count: Math.min(hidden, WORK_PAGE_SIZE) }} more`}
               </Button>
             </div>
           )}

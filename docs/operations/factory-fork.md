@@ -188,8 +188,8 @@ For `port-in-use`, identify the program listening on the recorded port on that m
 - `node scripts/factory-desktop.ts check`, the desktop overlay against the tree ([drift](#when-check-reports-drift));
 - `node scripts/factory-brand.ts check`, the build-time name and artwork rules against the tree, and that every mention of upstream's name is [classified](../internals/factory.md#name-and-artwork);
 - typecheck of contracts, server, client-runtime, web, mobile, scripts and evals;
-- the server's `factory` tests, all `scripts/factory-*.test.ts` tests, and `evals/factory-pack`, which tests every pack workflow: `run`, `sync`, `brief`, `experiment`, `risk`, `self-repair`, `ledger`, `metrics`, `intake`, `signals`, `placement`, `remote-writer` and `reader`;
-- upstream seam unit tests (`ws.test.ts`, `RpcAuthorization.test.ts`, `RpcInstrumentation.test.ts`, `rpc.test.ts`, `client.test.ts`);
+- the server's `factory` tests (including `FactoryRpcInstrumentation.test.ts`), all `scripts/factory-*.test.ts` tests, and `evals/factory-pack`, which tests every pack workflow: `run`, `sync`, `brief`, `experiment`, `risk`, `self-repair`, `ledger`, `metrics`, `intake`, `signals`, `placement`, `remote-writer` and `reader`;
+- upstream seam unit tests (`ws.test.ts`, `RpcAuthorization.test.ts`, `rpc.test.ts`, `client.test.ts`);
 - the web `src/factory` unit tests and `CommandPalette.logic.test.ts` (the Playwright browser seam tests, `CommandPalette*.browser.test.tsx`, are not run in `factory.yml` because it does not install browser binaries);
 - `vp run i18n:check`, upstream's catalog check;
 - `node scripts/factory-i18n.ts check`, the fork's translations.

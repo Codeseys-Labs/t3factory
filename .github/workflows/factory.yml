@@ -61,7 +61,7 @@ jobs:
         run: vp test run apps/server/src/factory scripts/factory- evals/factory-pack
 
       - name: Test upstream seams
-        run: vp test run apps/server/src/ws.test.ts apps/server/src/auth/RpcAuthorization.test.ts apps/server/src/observability/RpcInstrumentation.test.ts packages/contracts/src/rpc.test.ts packages/client-runtime/src/rpc/client.test.ts
+        run: vp test run apps/server/src/ws.test.ts apps/server/src/auth/RpcAuthorization.test.ts packages/contracts/src/rpc.test.ts packages/client-runtime/src/rpc/client.test.ts
 
       - name: Test factory web logic
         working-directory: apps/web

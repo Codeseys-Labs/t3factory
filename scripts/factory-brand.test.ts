@@ -21,13 +21,13 @@ it("accounts for every mention upstream makes today", () => {
 });
 
 it("keeps each renamed message under the key upstream's catalogs use", () => {
-  const welcome = build("apps/web/src/components/onboarding/WelcomePage.tsx", "web");
-  const template = /<T _hash="([0-9a-f]+)">Welcome to T3 Factory<\/T>/.exec(welcome)?.[1];
+  const queued = build("apps/web/src/components/chat/QueuedRunsControl.tsx", "web");
+  const template = /<T _hash="([0-9a-f]+)">Sent by T3 Factory<\/T>/.exec(queued)?.[1];
   const chrome = build("apps/web/src/components/sidebar/SidebarChrome.tsx", "web");
-  const call = /gt\("T3 Factory home", \{ \$_hash: "([0-9a-f]+)" \}\)/.exec(chrome)?.[1];
+  const call = /gt\(\{ \$_hash: "([0-9a-f]+)" \}\)`T3 Factory home`/.exec(chrome)?.[1];
 
   const english = catalog(`${WEB}/en.json`);
-  assert.strictEqual(english[template!], "Welcome to T3 Code");
+  assert.strictEqual(english[template!], "Sent by T3 Code");
   assert.strictEqual(english[call!], "T3 Code home");
 
   const german = catalog(`${WEB}/de.json`);
@@ -39,17 +39,16 @@ it("keeps each renamed message under the key upstream's catalogs use", () => {
   }
 });
 
-it("keeps a `msg()` with later variables resolvable", () => {
+it("keeps a desktop version variable in the translated message tree", () => {
   const source = build("apps/desktop/src/window/DesktopApplicationMenu.ts", "desktop");
-  assert.include(source, 'msg("T3 Factory {version} is available.")');
-
-  const { hashMessage } = NodeModule.createRequire(
-    NodePath.join(toolRoot, "packages/shared/package.json"),
-  )("gt-i18n/internal") as { hashMessage: (text: string, options: object) => string };
+  const key =
+    /msg\(\{ \$_hash: "([0-9a-f]+)" \}\)`T3 Factory \$\{\{ version: updateState.availableVersion \}\} is available/.exec(
+      source,
+    )?.[1];
+  assert.isDefined(key);
   const german = branded("apps/desktop/src/i18n/translations/de.json");
-  const renamed = german[hashMessage("T3 Factory {version} is available.", { $format: "ICU" })];
-  assert.include(String(renamed), "T3 Factory");
-  assert.include(String(renamed), "{version}");
+  assert.include(JSON.stringify(german[key!]), "T3 Factory");
+  assert.deepInclude(german[key!], ["version"]);
 });
 
 it("leaves the exceptions naming upstream, in source and in every catalog", () => {
@@ -112,14 +111,14 @@ it("takes a translator call by what its name is bound to, not by the name", () =
     "apps/web/src/example.ts",
     [
       'import { useGT } from "gt-react";',
-      'function translated() { const gt = useGT(); return gt("T3 Code home"); }',
-      'function shadowed(gt: (key: string) => string) { return gt("T3 Code home"); }',
-      'const gt = (key: string) => key; gt("T3 Code home");',
+      "function translated() { const gt = useGT(); return gt`T3 Code home`; }",
+      "function shadowed(gt: (key: string) => string) { return gt`T3 Code home`; }",
+      "const gt = (key: string) => key; gt`T3 Code home`;",
     ].join("\n"),
     "web",
   )!;
   assert.strictEqual(output.match(/T3 Factory home/g)?.length, 1);
-  assert.include(output, 'const gt = useGT(); return gt("T3 Factory home", {');
+  assert.include(output, "const gt = useGT(); return gt({ $_hash:");
   assert.strictEqual(output.match(/T3 Code home/g)?.length, 2);
 });
 
@@ -136,7 +135,7 @@ const probe = (lines: ReadonlyArray<string>) => {
 it("leaves a call alone when a local `type GT` only looks like GT's", () => {
   const { built, problems } = probe([
     "type GT = (s: string) => string;",
-    'export const home = (gt: GT) => gt("T3 Code home");',
+    "export const home = (gt: GT) => gt`T3 Code home`;",
   ]);
   assert.isUndefined(built);
   assert.include(problems, 'unclassified "T3 Code home"');
@@ -149,7 +148,7 @@ it("leaves a call alone when a `var` in a block hides the imported translator", 
     "  if (ready) {",
     "    var gt = lookup;",
     "  }",
-    '  return gt("T3 Code home");',
+    "  return gt`T3 Code home`;",
     "}",
   ]);
   assert.isUndefined(built);
@@ -159,11 +158,11 @@ it("leaves a call alone when a `var` in a block hides the imported translator", 
 it("renames a translator handed down under a type that really is GT's", () => {
   const { built, problems } = probe([
     'import { useGT } from "gt-react";',
-    'export const alias = (gt: GT) => gt("T3 Code home");',
+    "export const alias = (gt: GT) => gt`T3 Code home`;",
     "type GT = ReturnType<typeof useGT>;",
-    'export const direct = (gt: ReturnType<typeof useGT>) => gt("T3 Code home");',
+    "export const direct = (gt: ReturnType<typeof useGT>) => gt`T3 Code home`;",
   ]);
-  assert.strictEqual(built?.match(/gt\("T3 Factory home", \{ \$_hash/g)?.length, 2);
+  assert.strictEqual(built?.match(/gt\(\{ \$_hash/g)?.length, 2);
   assert.strictEqual(problems, "");
 });
 

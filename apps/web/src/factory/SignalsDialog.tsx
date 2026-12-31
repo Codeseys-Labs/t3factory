@@ -76,7 +76,7 @@ const TABS: ReadonlyArray<{ readonly value: SignalsTab; readonly label: string }
   { value: "feeds", label: msg("Feeds") },
 ];
 
-const FAILURE_REASONS: Record<FactorySignalFailure, string> = {
+const FAILURE_REASONS: Record<Exclude<FactorySignalFailure, "status">, string> = {
   "not-a-url": msg("the address is not a full web address"),
   scheme: msg("the address is not https"),
   credentials: msg("the address holds a user name or password"),
@@ -87,7 +87,6 @@ const FAILURE_REASONS: Record<FactorySignalFailure, string> = {
   network: msg("the connection failed"),
   timeout: msg("the server took longer than 5 seconds"),
   redirect: msg("the server redirected, which Signals does not follow"),
-  status: msg("the server answered {status}"),
   "too-large": msg("the feed is larger than 256 KB"),
   encoding: msg("the feed is not plain UTF-8"),
   dtd: msg("the feed declares a DTD or entities"),
@@ -234,7 +233,7 @@ export function SignalsDialog({
       type: "error",
       title,
       description:
-        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
     });
   const admitCandidate = async (candidate: FactorySignalCandidate) => {
     const result = await decisions.admit(environmentId, candidate);
@@ -242,19 +241,17 @@ export function SignalsDialog({
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: gt("Added T-{number} to Backlog", { number: result.value.task.number }),
-        description: gt(
-          "Its title is the item's title. Write what you want done in it before you start it.",
-        ),
+        title: gt`Added T-${{ number: result.value.task.number }} to Backlog`,
+        description: gt`Its title is the item's title. Write what you want done in it before you start it.`,
       });
       return;
     }
-    if (!isAtomCommandInterrupted(result)) failed(gt("Could not admit this item"), result);
+    if (!isAtomCommandInterrupted(result)) failed(gt`Could not admit this item`, result);
   };
   const dismissCandidate = async (candidate: FactorySignalCandidate) => {
     const result = await decisions.dismiss(environmentId, candidate);
     if (result !== null && result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      failed(gt("Could not dismiss this item"), result);
+      failed(gt`Could not dismiss this item`, result);
     }
   };
   const follow = async () => {
@@ -270,7 +267,7 @@ export function SignalsDialog({
       setName("");
       return;
     }
-    if (!isAtomCommandInterrupted(result)) failed(gt("Could not follow this feed"), result);
+    if (!isAtomCommandInterrupted(result)) failed(gt`Could not follow this feed`, result);
   };
   const askRemove = (feed: FactorySignalFeed) => {
     setRemoving(feed);
@@ -293,21 +290,18 @@ export function SignalsDialog({
     }
     setConfirming(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      failed(gt("Could not stop following this feed"), result);
+      failed(gt`Could not stop following this feed`, result);
     }
   };
   const statusLine = (view: FactorySignalFeedView) => {
     const status = feedStatus(view);
     switch (status.kind) {
       case "unread":
-        return gt("Not read yet");
+        return gt`Not read yet`;
       case "ok":
-        return gt("Read {date}", { date: formatDate(status.at) });
+        return gt`Read ${{ date: formatDate(status.at) }}`;
       case "failed":
-        return gt("Last read failed {date}: {reason}", {
-          date: formatDate(status.at),
-          reason: m(FAILURE_REASONS[status.failure], { status: status.httpStatus ?? "" }),
-        });
+        return gt`Last read failed ${{ date: formatDate(status.at) }}: ${{ reason: status.failure === "status" ? gt`the server answered ${{ status: status.httpStatus ?? "" }}` : m(FAILURE_REASONS[status.failure]) }}`;
     }
   };
 
@@ -330,12 +324,9 @@ export function SignalsDialog({
                 <Var>{shownList.damaged}</Var> signal record could not be read.
               </>
             }
-            other={
-              <>
-                <Var>{shownList.damaged}</Var> signal records could not be read.
-              </>
-            }
-          />
+          >
+            <Var>{shownList.damaged}</Var> signal records could not be read.
+          </Plural>
         </T>
       ),
     });
@@ -412,7 +403,7 @@ export function SignalsDialog({
                 <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                   <span>
                     {projects.find((candidate) => candidate.id === view.feed.projectId)?.title ??
-                      gt("No project")}
+                      gt`No project`}
                   </span>
                   <span className="wrap-anywhere">{statusLine(view)}</span>
                   <span>
@@ -424,12 +415,9 @@ export function SignalsDialog({
                             <Var>{view.pending}</Var> item waiting
                           </>
                         }
-                        other={
-                          <>
-                            <Var>{view.pending}</Var> items waiting
-                          </>
-                        }
-                      />
+                      >
+                        <Var>{view.pending}</Var> items waiting
+                      </Plural>
                     </T>
                   </span>
                 </span>
@@ -455,7 +443,7 @@ export function SignalsDialog({
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
-              placeholder={gt("https://example.com/feed.xml")}
+              placeholder={gt`https://example.com/feed.xml`}
               disabled={formLocked}
               onChange={(event) => setAddress(event.currentTarget.value)}
             />
@@ -483,8 +471,8 @@ export function SignalsDialog({
                 setProject(pickable.find((candidate) => candidate.id === value)?.id ?? null)
               }
             >
-              <SelectTrigger aria-label={gt("Project")}>
-                <SelectValue>{picked?.title ?? gt("No project")}</SelectValue>
+              <SelectTrigger aria-label={gt`Project`}>
+                <SelectValue>{picked?.title ?? gt`No project`}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
                 <SelectItem value={NO_PROJECT}>
@@ -726,11 +714,7 @@ function SignalRow({
         <div className="flex flex-wrap items-center gap-1.5">
           {candidate.state === "admitted" ? (
             <Badge size="sm" variant="success">
-              {taskNumber === null ? (
-                <T>Admitted</T>
-              ) : (
-                gt("Admitted as T-{number}", { number: taskNumber })
-              )}
+              {taskNumber === null ? <T>Admitted</T> : gt`Admitted as T-${{ number: taskNumber }}`}
             </Badge>
           ) : candidate.state === "dismissed" ? (
             <Badge size="sm" variant="secondary">
@@ -769,7 +753,7 @@ function SignalRow({
               </Button>
             ) : taskId === null || taskNumber === null ? null : (
               <Button key={action} size="xs" variant="outline" onClick={() => onOpenTask(taskId)}>
-                {gt("Open T-{number}", { number: taskNumber })}
+                {gt`Open T-${{ number: taskNumber }}`}
               </Button>
             ),
           )}

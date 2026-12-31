@@ -61,7 +61,20 @@ import { DocumentText } from "../provider/DocumentText.ts";
 import { EnvironmentThemeService } from "../environmentTheme.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 
+import { HandoffImport } from "../peer/handoff/HandoffImport.ts";
+import { McpSignIn } from "../mcpApps/McpSignIn.ts";
+import { ThreadHandoff } from "../peer/handoff/ThreadHandoff.ts";
+import { ThreadImportService } from "../orchestration-v2/ThreadImportService.ts";
+import { layer as threadViewersLayer } from "../orchestration-v2/ThreadViewers.ts";
+import { WorkspaceFolders } from "../workspace/WorkspaceFolders.ts";
+
 const registrationServices = Layer.mergeAll(
+  Layer.mock(HandoffImport)({}),
+  Layer.mock(McpSignIn)({}),
+  Layer.mock(ThreadHandoff)({}),
+  Layer.mock(ThreadImportService)({}),
+  threadViewersLayer,
+  Layer.mock(WorkspaceFolders)({}),
   Layer.mock(AnalyticsService)({}),
   Layer.mock(AssetSigner)({}),
   Layer.mock(DeviceService)({}),

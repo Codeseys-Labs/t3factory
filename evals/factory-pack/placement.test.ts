@@ -1552,13 +1552,13 @@ it("T17 a stop that fails after review/0 died pauses the part to resume by itsel
       ),
   ));
 
-it("T18 a lost read of scope/0 with an acknowledged stop gives exactly one more scope/0 turn, on E", () =>
+it("T18 a missing scope/0 thread with an acknowledged stop gives exactly one more scope/0 turn, on E", () =>
   withWorld(
     {
       ...scenario(),
       resultError: (turn, read) =>
         turn.origin.step === "scope/0" && firstRound(turn) && read === 0
-          ? "The link dropped while scope/0 ran."
+          ? { reason: "The scope/0 thread was not found.", final: true }
           : undefined,
       interrupt: () => "stopped" as const,
     },
@@ -1581,13 +1581,13 @@ it("T18 a lost read of scope/0 with an acknowledged stop gives exactly one more 
       ),
   ));
 
-it("T18 a lost read of scope/0 whose stop fails gives no other scope/0 turn and a high tier", () =>
+it("T18 a missing scope/0 thread whose stop fails gives no other scope/0 turn and a high tier", () =>
   withWorld(
     {
       ...scenario(),
       resultError: (turn, read) =>
         turn.origin.step === "scope/0" && read === 0
-          ? "The link dropped while scope/0 ran."
+          ? { reason: "The scope/0 thread was not found.", final: true }
           : undefined,
       interrupt: () => ({ error: STOP_FAILED }),
     },

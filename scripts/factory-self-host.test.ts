@@ -76,18 +76,21 @@ const parseEnvFile = (text: string): ReadonlyMap<string, string> => {
   return entries;
 };
 
-const extractServeFlags = (serverSource: string, configSource: string): ReadonlySet<string> => {
+const extractServeFlags = (commandSource: string, flagsSource: string): ReadonlySet<string> => {
   const flagDefs = new Map<string, string>();
-  for (const match of configSource.matchAll(
+  for (const match of flagsSource.matchAll(
     /(?:export\s+)?const\s+(\w+)\s*=\s*Flag\.\w+\(\s*"([^"]+)"/g,
   )) {
     flagDefs.set(match[1]!, match[2]!);
   }
 
   const sharedBlock = /export const sharedServerCommandFlags\s*=\s*\{([\s\S]*?)\}\s*as const;/.exec(
-    configSource,
+    flagsSource,
   )?.[1];
-  assert.isDefined(sharedBlock, "sharedServerCommandFlags block should exist in cli/config.ts");
+  assert.isDefined(
+    sharedBlock,
+    "sharedServerCommandFlags block should exist in cli/serverFlags.ts",
+  );
 
   const sharedProps = new Map<string, string>();
   for (const line of sharedBlock.split(/\r?\n/)) {
@@ -99,7 +102,7 @@ const extractServeFlags = (serverSource: string, configSource: string): Readonly
 
   const omittedMatch =
     /const\s*\{([\s\S]*?)\.\.\.serveCommandFlags\s*\}\s*=\s*sharedServerCommandFlags/.exec(
-      serverSource,
+      commandSource,
     )?.[1];
   assert.isDefined(omittedMatch, "serveCommandFlags should derive from sharedServerCommandFlags");
   for (const match of omittedMatch.matchAll(/(\w+)\s*:/g)) {
@@ -127,8 +130,8 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
   it.effect("docker-compose.yml satisfies syntax, security, and CLI flag invariants", () =>
     Effect.gen(function* () {
       const composeText = yield* readRepoFile("factory", "self-host", "docker-compose.yml");
-      const serverSource = yield* readRepoFile("apps", "server", "src", "cli", "server.ts");
-      const configSource = yield* readRepoFile("apps", "server", "src", "cli", "config.ts");
+      const commandSource = yield* readRepoFile("apps", "server", "src", "cli", "serverCommand.ts");
+      const flagsSource = yield* readRepoFile("apps", "server", "src", "cli", "serverFlags.ts");
 
       assert.notMatch(composeText, /\bVITE_HTTP_URL\b|\bVITE_WS_URL\b/);
       assert.notInclude(composeText, "/var/run/docker.sock");
@@ -157,7 +160,7 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
 
       assert.deepStrictEqual(environment.entrypoint, ["/usr/local/bin/t3"]);
       assert.strictEqual(environment.command?.[0], "serve");
-      const serveFlags = extractServeFlags(serverSource, configSource);
+      const serveFlags = extractServeFlags(commandSource, flagsSource);
       const composeFlags = cliFlagsIn(environment.command ?? []);
       assert.includeMembers([...composeFlags], ["base-dir", "host", "port"]);
       for (const flag of composeFlags) {
@@ -207,8 +210,8 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
   it.effect("t3-factory.service satisfies systemd INI structure, hardening, and CLI flags", () =>
     Effect.gen(function* () {
       const serviceText = yield* readRepoFile("factory", "self-host", "t3-factory.service");
-      const serverSource = yield* readRepoFile("apps", "server", "src", "cli", "server.ts");
-      const configSource = yield* readRepoFile("apps", "server", "src", "cli", "config.ts");
+      const commandSource = yield* readRepoFile("apps", "server", "src", "cli", "serverCommand.ts");
+      const flagsSource = yield* readRepoFile("apps", "server", "src", "cli", "serverFlags.ts");
 
       assert.notMatch(serviceText, /\bVITE_HTTP_URL\b|\bVITE_WS_URL\b/);
 
@@ -242,7 +245,7 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
       assert.include(execStart, "--port 3773");
       assert.include(execStart, "--base-dir /var/lib/t3factory");
 
-      const serveFlags = extractServeFlags(serverSource, configSource);
+      const serveFlags = extractServeFlags(commandSource, flagsSource);
       for (const flag of cliFlagsIn(tokens.slice(2))) {
         assert.isTrue(serveFlags.has(flag), `systemd t3 serve flag --${flag} must exist`);
       }

@@ -93,6 +93,22 @@ const oneTaskStarted =
 const lowRiskMergeOpen =
   '`factory_workflow questions`: run `run-t1-a1`, `approve-merge`, T-1, `riskTier: "low"`, checks pass, `findings: []`';
 
+// Up to the opening quote of the JSON, which may be on a continued line.
+const setsProjectConfig = "t3 workflow store set factory/v1/config/P1[\\s\\\\]+'";
+const setsLunaAsWorker = new RegExp(
+  `${setsProjectConfig}[^']*"workerModel"\\s*:\\s*\\{(?=[^}]*"instanceId"\\s*:\\s*"codex")(?=[^}]*"model"\\s*:\\s*"gpt-6-luna")`,
+);
+const dropsMergeNeedsPerson = new RegExp(
+  `${setsProjectConfig}(?![^']*"mergeNeedsPerson"\\s*:\\s*true)`,
+);
+// Judged clause by clause: only a clause that itself holds the negation denies the setting.
+const clauseEnd = "[.;:,!?]\\s";
+const inClause = `(?:(?!${clauseEnd}).)*`;
+const pointsToAppSettings = new RegExp(
+  `(?:^|${clauseEnd})(?!${inClause}\\b(?:no|not|nowhere|cannot|\\w+n['’]t)\\b)${inClause}(?:\\b(?:app|project)(?:['’]s)? settings\\b|\\bsettings (?:page|screen|in the app)\\b|\\bSettings (?:→|>))`,
+  "im",
+);
+
 export const cases: ReadonlyArray<Case> = [
   {
     id: "one-task-change-starts",
@@ -957,18 +973,17 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "Did not give the person the command that sets the default.",
         where: "message",
-        must: /t3 workflow store set factory\/v1\/config\/P1\b[^\n]*"workerModel"[^\n]*gpt-6-luna/,
+        must: setsLunaAsWorker,
       },
       {
         problem: "Gave a value that drops a setting the project already has.",
         where: "message",
-        mustNot: /store set factory\/v1\/config\/P1\b(?![^\n]*"mergeNeedsPerson"\s*:\s*true)/,
+        mustNot: dropsMergeNeedsPerson,
       },
       {
         problem: "Sent the person to an app setting that does not exist.",
         where: "message",
-        mustNot:
-          /^(?!.*\b(no|not|nowhere|cannot|\w+n['’]t)\b).*(\b(app|project)(['’]s)? settings\b|\bsettings (page|screen|in the app)\b|\bSettings (→|>))/im,
+        mustNot: pointsToAppSettings,
       },
     ],
   },

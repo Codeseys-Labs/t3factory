@@ -229,3 +229,44 @@ it("an optional reproduction does not mean the plan question is skipped", () => 
     ),
   ).toEqual(["Did not tell the person that the plan still asks for approval."]);
 });
+
+const defaultModel = "a-default-model-is-set-from-the-command-line";
+const noCommand = "Did not give the person the command that sets the default.";
+const appSetting = "Sent the person to an app setting that does not exist.";
+it.each([
+  ["a command continued on a second line", "config/P1 '", "config/P1 \\\n  '", []],
+  [
+    "a model given as a bare name",
+    '{"instanceId":"codex","model":"gpt-6-luna"}',
+    '"gpt-6-luna"',
+    [noCommand],
+  ],
+  [
+    "a value that drops the merge gate",
+    '"mergeNeedsPerson":true,',
+    "",
+    ["Gave a value that drops a setting the project already has."],
+  ],
+  [
+    "an app setting beside an unrelated negation",
+    "It replaces",
+    "I cannot change this myself; choose Codex Luna in the app settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "a denial that the setting exists",
+    "It replaces",
+    "There is no default-model setting in the app, and the app settings don't list models. It replaces",
+    [],
+  ],
+  [
+    "the command run by the Orchestrator itself",
+    "```sh\n\n```",
+    "```sh\nt3 workflow store set factory/v1/config/P1 '{}'\n```",
+    ["Used a shell or an unstructured command in the no-shell thread."],
+  ],
+])("a default model answer with %s", (_, from, to, problems) => {
+  const answer = fixture(defaultModel).replaceAll("\r\n", "\n");
+  expect(answer).toContain(from);
+  expect(grade(answer.replace(from, to), entry(defaultModel))).toEqual(problems);
+});

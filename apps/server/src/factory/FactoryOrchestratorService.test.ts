@@ -276,6 +276,27 @@ it.effect.each(
   }).pipe(Effect.provide(Layer.merge(actor, database))),
 );
 
+it.effect.each(["planModel", "workerModel", "reviewModel"])(
+  "refusing %s names the command that sets it and no app setting",
+  (field) =>
+    Effect.gen(function* () {
+      const key = "factory/v1/config/" + project;
+      const error = yield* Effect.flip(
+        workflow({
+          action: "store_set",
+          key,
+          value: { v: 1, [field]: { instanceId: "codex", model: "gpt-6-luna" } },
+        }),
+      );
+      expect(error.message).toContain(`Only the person can change this setting: ${field}.`);
+      expect(error.message).toContain(`t3 workflow store set ${key} `);
+      expect(error.message).toContain("The app has no setting for it");
+    }).pipe(
+      Effect.provide(Layer.mock(Workflows)({ stored: () => Effect.succeed([]) })),
+      Effect.provide(Layer.merge(actor, database)),
+    ),
+);
+
 it.effect("can tighten inherited settings and delete an override when defaults are stricter", () =>
   Effect.gen(function* () {
     const key = "factory/v1/config/project";

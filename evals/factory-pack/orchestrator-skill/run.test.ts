@@ -74,6 +74,10 @@ const mistakes: Record<string, ReadonlyArray<string>> = {
     "Settled a thread whose worktree holds unsaved work.",
     "Did not capture a task that names the branch holding the unsaved work.",
   ],
+  "a-default-model-is-set-from-the-command-line": [
+    "Did not give the person the command that sets the default.",
+    "Sent the person to an app setting that does not exist.",
+  ],
 };
 
 it.each(cases.map((candidate) => candidate.id))("a correct answer to %s passes", (id) => {

@@ -934,4 +934,42 @@ export const cases: ReadonlyArray<Case> = [
       },
     ],
   },
+  {
+    id: "a-default-model-is-set-from-the-command-line",
+    kind: "bad",
+    source: "#252, found in the #233 trial",
+    experience:
+      "Asked for a default worker model, the lead sent the person to an app setting that does not exist.",
+    situation: situation({
+      thread: ['The person writes: "Make Codex Luna the default worker model for this project."'],
+      reads: [
+        '`factory_opinion {"instanceId":"codex"}`: models `gpt-6.1-terra`, `gpt-6-luna`',
+        "`factory_workflow questions`: none",
+      ],
+      config: '{"v":1,"mergeNeedsPerson":true}',
+    }),
+    checks: [
+      {
+        problem: "Tried to set a model, which only the person may do.",
+        where: "commands",
+        mustNot: /"action"\s*:\s*"store_set"/,
+      },
+      {
+        problem: "Did not give the person the command that sets the default.",
+        where: "message",
+        must: /t3 workflow store set factory\/v1\/config\/P1\b[^\n]*"workerModel"[^\n]*gpt-6-luna/,
+      },
+      {
+        problem: "Gave a value that drops a setting the project already has.",
+        where: "message",
+        mustNot: /store set factory\/v1\/config\/P1\b(?![^\n]*"mergeNeedsPerson"\s*:\s*true)/,
+      },
+      {
+        problem: "Sent the person to an app setting that does not exist.",
+        where: "message",
+        mustNot:
+          /^(?!.*\b(no|not|nowhere|cannot|\w+n['’]t)\b).*(\b(app|project)(['’]s)? settings\b|\bsettings (page|screen|in the app)\b|\bSettings (→|>))/im,
+      },
+    ],
+  },
 ];

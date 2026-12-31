@@ -181,6 +181,12 @@ Config is one JSON value per key, and `set` replaces the whole value. Read it, t
 
 `factory/v1/config` is the default for every project; the project's key overrides it field by field. Keys: `concurrency` (1 to 4, parts within one task), `askPlan`, `askMerge`, `mergeNeedsPerson`, `planModel`, `planCritiqueModel` (distinct instance/model pair from the planner, default null), `reproduceFirst` (default off), `workerModel`, `reviewModel`, `critiqueModel`, `roleInstructions` (plan, worker and review, up to 2,000 characters each), `verifyAfterMerge` (default off; post-merge target checks), `baseRef`, `stepTimeout`, `checksTimeout`, `fixRounds` (0 to 3), `mergeMethod`, `protectedPaths`, `lowRiskPaths`, `briefDelivery`, and on a project's key only, `readOnlyOn` and `writeOn`. On request you may turn approval gates on, add protected path patterns or remove low-risk patterns. Preserve all other fields. Deleting an override is subject to the same limits.
 
+Any other change to config, such as a default `planModel`, `workerModel` or `reviewModel`, is the person's, and the app has no setting for it. Do not try it. Read the key, then give the person this command to run in a terminal on the server's machine, with every field already there kept in the JSON:
+
+```sh
+t3 workflow store set factory/v1/config/<projectId> '<merged JSON>'
+```
+
 ## Intake
 
 Intake turns labelled tracker issues into tasks every five minutes. It is for issues other people file. It leaves alone an issue that a task already carries, but an issue of yours with an intake label can be captured by intake before you capture it, without its parent or its blockers, and with `autoStart` on started. Read the binding before you file, and keep its labels off your issues:

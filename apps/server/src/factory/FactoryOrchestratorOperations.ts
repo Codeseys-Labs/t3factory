@@ -163,7 +163,10 @@ export const workflow = Effect.fn("FactoryOrchestrator.workflow")(function* (
           for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
             if (!onlyTightens(field, before[field], after[field], config))
               return yield* invalid(
-                `Only the person can change this setting: ${field}. The Orchestrator may only tighten approval and path gates.`,
+                `Only the person can change this setting: ${field}. The Orchestrator may only tighten approval and path gates.` +
+                  (config
+                    ? ` The app has no setting for it. Give the person this command, with the full merged config because it replaces the whole value: t3 workflow store set ${key} '<json>'`
+                    : ""),
               );
           }
           if (input.action === "store_delete") yield* wf.storeDelete(key);

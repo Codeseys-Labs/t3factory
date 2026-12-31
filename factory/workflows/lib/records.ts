@@ -264,8 +264,17 @@ type TaskWorkflow = Parameters<typeof start<FactoryTaskRunInput>>[0];
 // `start` reads only the name and version. A workflow file cannot import another for its
 // definition: the loader would register that file's workflows twice.
 export const FACTORY_TASK_VERSION = 14;
+export const FACTORY_EXPERIMENT_VERSION = 2;
 const workflowRef = (name: string) =>
-  ({ name, version: name === FACTORY_TASK ? FACTORY_TASK_VERSION : 1 }) as unknown as TaskWorkflow;
+  ({
+    name,
+    version:
+      name === FACTORY_TASK
+        ? FACTORY_TASK_VERSION
+        : name === FACTORY_KIND_WORKFLOWS.research
+          ? FACTORY_EXPERIMENT_VERSION
+          : 1,
+  }) as unknown as TaskWorkflow;
 
 type DurationInput = Parameters<typeof Duration.fromInput>[0];
 const DurationText = Schema.String.pipe(

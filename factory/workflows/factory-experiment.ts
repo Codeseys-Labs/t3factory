@@ -10,6 +10,7 @@ import * as NodeStreamPromises from "node:stream/promises";
 import * as NodeUtil from "node:util";
 
 import {
+  FACTORY_EXPERIMENT_VERSION,
   FactoryTaskRunInput,
   PackConfig,
   addNote,
@@ -32,6 +33,40 @@ const taskPool = (taskId: string) => `factory-task:${taskId}`;
 const Sha256 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
 const EVALUATOR_MAX_BYTES = 25 * 1024 * 1024;
 const LOG_TAIL_MAX = 8192;
+const MAX_ITERATIONS = 20;
+const MAX_SAFE_COST = BigInt(Number.MAX_SAFE_INTEGER);
+const UsageCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const CostUsdMicros = UsageCount.check(
+  Schema.isLessThanOrEqualTo(Math.floor(Number.MAX_SAFE_INTEGER / (MAX_ITERATIONS + 1))),
+);
+const Usage = Schema.Struct({
+  cpuMillis: Schema.optionalKey(UsageCount),
+  gpuMillis: Schema.optionalKey(UsageCount),
+  inputTokens: Schema.optionalKey(UsageCount),
+  outputTokens: Schema.optionalKey(UsageCount),
+});
+// An evaluator (including a future orx wrapper) can emit this receipt on its final stdout line.
+const EvaluatorReceipt = Schema.Struct({
+  costUsdMicros: UsageCount,
+  usage: Schema.optionalKey(Usage),
+});
+const BudgetStop = Schema.Literals(["wall-clock-limit", "cost-limit", "cost-overrun"]);
+const StopReason = Schema.Union([
+  BudgetStop,
+  Schema.Literals(["iteration-limit", "baseline-failed", "consecutive-crashes"]),
+]);
+const Accounting = Schema.Struct({
+  source: Schema.Literals(["not-run", "allowance", "receipt"]),
+  chargedUsdMicros: UsageCount,
+  evaluatorMillis: Schema.NullOr(UsageCount),
+  usage: Schema.NullOr(Usage),
+});
+const NO_MEASUREMENT = {
+  source: "not-run",
+  chargedUsdMicros: 0,
+  evaluatorMillis: null,
+  usage: null,
+} as const;
 const segment = (n: number) => String(n).padStart(4, "0");
 const durationMillis = (text: string) => {
   const duration = Duration.fromInput(text as Parameters<typeof Duration.fromInput>[0]);
@@ -72,10 +107,16 @@ const Protocol = Schema.Struct({
   editGlobs: Schema.Array(RepoPath).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
   sealedPaths: Schema.Array(RepoPath).check(Schema.isMaxLength(20)),
   budget: Schema.Struct({
-    iterations: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+    iterations: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_ITERATIONS })),
     wallClock: boundedDuration(0, 12 * 60 * 60 * 1000),
     measureTimeout: boundedDuration(1, 60 * 60 * 1000),
-  }),
+    maxCostUsdMicros: CostUsdMicros,
+    maxMeasurementCostUsdMicros: CostUsdMicros,
+  }).check(
+    Schema.makeFilter((budget) => budget.maxMeasurementCostUsdMicros <= budget.maxCostUsdMicros, {
+      expected: "the per-measurement allowance to be at most the experiment cost cap",
+    }),
+  ),
   orx: Schema.optionalKey(Schema.Boolean),
 });
 const ROOT = Schema.Struct({ root: Schema.String });
@@ -88,24 +129,27 @@ const ExperimentRow = Schema.Struct({
   node: Schema.String,
   parent: Schema.NullOr(Schema.String),
   commit: Schema.String,
-  status: Schema.Literals(["baseline", "invalid", "discard", "keep", "crash"]),
+  status: Schema.Literals(["baseline", "invalid", "discard", "keep", "crash", "budget"]),
   evaluatorSha256: Sha256,
   idea: Draft.fields.idea,
   logSha256: Schema.NullOr(Sha256),
   logTail: Schema.String.check(Schema.isMaxLength(LOG_TAIL_MAX)),
   metric: Schema.NullOr(Schema.Finite),
   delta: Schema.NullOr(Schema.Finite),
+  accounting: Accounting,
+  budgetStop: Schema.NullOr(BudgetStop),
   orxRun: Schema.optionalKey(Schema.String),
   orxParent: Schema.optionalKey(Schema.NullOr(Schema.String)),
   at: Schema.String,
 });
 type ExperimentRow = typeof ExperimentRow.Type;
-const Metric = Schema.Struct({
-  metric: Schema.Finite,
-  orx: Schema.optionalKey(
-    Schema.Struct({ run: Schema.String, parent: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
-  ),
+const Output = Schema.Struct({
+  metric: Schema.optionalKey(Schema.Unknown),
+  receipt: Schema.optionalKey(Schema.Unknown),
+  orx: Schema.optionalKey(Schema.Unknown),
 });
+const RunId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128));
+const OrxLineage = Schema.Struct({ run: RunId, parent: Schema.optionalKey(Schema.NullOr(RunId)) });
 const Results = Schema.Struct({ resultsSha: Sha256, preview: Schema.String });
 const Sealed = Schema.Struct({
   root: Schema.String,
@@ -115,7 +159,10 @@ const Sealed = Schema.Struct({
   sealedAt: Schema.Number,
 });
 const Scope = Schema.Struct({ invalid: Schema.NullOr(Schema.String), commit: Schema.String });
-const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(Metric));
+const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(Output));
+const decodeMetric = Schema.decodeUnknownOption(Schema.Finite);
+const decodeReceipt = Schema.decodeUnknownOption(EvaluatorReceipt);
+const decodeLineage = Schema.decodeUnknownOption(OrxLineage);
 const encodeProtocol = Schema.encodeSync(
   Schema.fromJsonString(Protocol, {
     replacer: (_key: string, value: unknown) => {
@@ -284,11 +331,14 @@ const command = (
   cwd: string,
   timeout: number,
   logPath: string,
+  allowance: number,
 ) =>
   Effect.tryPromise(async () => {
     await NodeFSP.mkdir(NodePath.dirname(logPath), { recursive: true });
+    const started = NodeProcess.hrtime.bigint();
     const child = NodeChildProcess.spawn(file, argv, {
       cwd,
+      env: { ...NodeProcess.env, T3_EXPERIMENT_MAX_COST_USD_MICROS: String(allowance) },
       shell: false,
       detached: true,
       windowsHide: true,
@@ -314,6 +364,7 @@ const command = (
     child.stderr.pipe(merged, { end: false });
 
     let failed: string | null = null;
+    let timedOut = false;
     let closed = false;
     let treeKill: Promise<void> | undefined;
     const terminate = () => {
@@ -358,6 +409,7 @@ const command = (
     });
     const timer = setTimeout(() => {
       if (closed) return;
+      timedOut = true;
       failed = "Evaluator timed out.";
       terminate();
     }, timeout);
@@ -376,6 +428,8 @@ const command = (
         : tail.subarray(0, used);
     return {
       failed,
+      timedOut,
+      evaluatorMillis: Number((NodeProcess.hrtime.bigint() - started) / 1_000_000n),
       logSha256: digest.digest("hex"),
       logTail: bytes.toString("utf8").slice(-LOG_TAIL_MAX),
       line: metric.value(),
@@ -433,96 +487,192 @@ const persistedInline = Effect.fn("factoryExperiment.writeInline")(function* (
 });
 
 type Protocol = typeof Protocol.Type;
-const measure = Effect.fn("factoryExperiment.measure")(function* (
-  iter: number,
-  expectedEvaluatorSha: string,
+const budgetAdmission = (protocol: Protocol, charged: bigint, deadline: number, clock: number) => {
+  if (clock >= deadline) return "wall-clock-limit";
+  const { maxMeasurementCostUsdMicros, maxCostUsdMicros } = protocol.budget;
+  if (charged + BigInt(maxMeasurementCostUsdMicros) > BigInt(maxCostUsdMicros)) return "cost-limit";
+  return null;
+};
+
+const budgetRow = (row: ExperimentRow, reason: typeof BudgetStop.Type): ExperimentRow => ({
+  ...row,
+  status: "budget",
+  budgetStop: reason,
+});
+
+const evaluate = Effect.fn("factoryExperiment.evaluate")(function* (
   root: string,
   protocol: Protocol,
   runId: string,
   draft: ExperimentRow,
   keepMetric: number | null,
+  remainingMillis: number,
 ) {
+  const [executable, ...argv] = protocol.evaluator.command;
+  if (executable === undefined) return yield* Effect.fail("empty evaluator command");
+  const timeout = durationMillis(protocol.budget.measureTimeout);
+  const allowance = protocol.budget.maxMeasurementCostUsdMicros;
+  const charged: ExperimentRow = {
+    ...draft,
+    accounting: { ...NO_MEASUREMENT, source: "allowance", chargedUsdMicros: allowance },
+  };
+  const result = yield* command(
+    executable,
+    argv,
+    root,
+    Math.min(timeout, remainingMillis),
+    NodePath.join(NodeOS.tmpdir(), "t3factory", runId, `${draft.iter}.log`),
+    allowance,
+  ).pipe(Effect.result);
+  const after = yield* Effect.option(evaluatorFile(root, protocol.evaluator.path));
+  const evaluatorProblem =
+    Option.isNone(after) || after.value.sha256 !== draft.evaluatorSha256
+      ? "The evaluator changed during measurement."
+      : null;
+  const integrityProblem =
+    evaluatorProblem ??
+    ((yield* git(root, "status", "--porcelain", "--untracked-files=no")) === ""
+      ? null
+      : "The evaluator changed tracked files during measurement.");
+  if (result._tag === "Failure") {
+    return {
+      ...charged,
+      status: integrityProblem === null ? "crash" : "invalid",
+      logTail: [String(result.failure.cause), integrityProblem]
+        .filter(Boolean)
+        .join("\n")
+        .slice(-LOG_TAIL_MAX),
+    } as const;
+  }
+  const output = result.success;
+  const logged: ExperimentRow = {
+    ...charged,
+    accounting: { ...charged.accounting, evaluatorMillis: output.evaluatorMillis },
+    logSha256: output.logSha256,
+    logTail: output.logTail,
+  };
+  const diagnostic = (message: string) =>
+    `${logged.logTail}
+${message}`
+      .trim()
+      .slice(-LOG_TAIL_MAX);
+  const line = Option.getOrUndefined(decodeLine(output.line));
+  const receipt = Option.getOrUndefined(decodeReceipt(line?.receipt));
+  const orx = protocol.orx ? Option.getOrUndefined(decodeLineage(line?.orx)) : undefined;
+  const accounted: ExperimentRow = {
+    ...logged,
+    accounting:
+      receipt === undefined
+        ? logged.accounting
+        : {
+            source: "receipt",
+            chargedUsdMicros: receipt.costUsdMicros,
+            evaluatorMillis: output.evaluatorMillis,
+            usage: receipt.usage ?? null,
+          },
+    ...(orx === undefined
+      ? {}
+      : {
+          orxRun: orx.run,
+          ...(orx.parent === undefined ? {} : { orxParent: orx.parent }),
+        }),
+  };
+  if (accounted.accounting.chargedUsdMicros > allowance) {
+    const message = [integrityProblem, "Evaluator receipt exceeds the sealed allowance."]
+      .filter(Boolean)
+      .join("\n");
+    return budgetRow({ ...accounted, logTail: diagnostic(message) }, "cost-overrun");
+  }
+  if (integrityProblem !== null) {
+    return { ...logged, status: "invalid", logTail: diagnostic(integrityProblem) } as const;
+  }
+  if (output.timedOut && remainingMillis <= timeout) {
+    return budgetRow(
+      { ...accounted, logTail: diagnostic("Evaluator reached the experiment deadline.") },
+      "wall-clock-limit",
+    );
+  }
+  const metric = Option.getOrUndefined(decodeMetric(line?.metric));
+  const problem =
+    output.failed ??
+    (line?.receipt !== undefined && receipt === undefined
+      ? "Invalid evaluator cost receipt."
+      : null);
+  if (problem !== null || metric === undefined) {
+    return {
+      ...accounted,
+      status: "crash",
+      logTail: diagnostic(problem ?? "Missing metric on the last stdout line."),
+    } as const;
+  }
+  const delta =
+    keepMetric === null
+      ? null
+      : protocol.metric.direction === "min"
+        ? keepMetric - metric
+        : metric - keepMetric;
+  if (delta !== null && !Number.isFinite(delta)) {
+    return {
+      ...accounted,
+      status: "crash",
+      logTail: diagnostic("Non-finite metric delta."),
+    } as const;
+  }
+  return {
+    ...accounted,
+    metric,
+    delta,
+    status:
+      delta === null ? "baseline" : delta >= protocol.metric.minImprovement ? "keep" : "discard",
+  } as const;
+});
+
+const measure = Effect.fn("factoryExperiment.measure")(function* (
+  root: string,
+  protocol: Protocol,
+  runId: string,
+  draft: ExperimentRow,
+  keepMetric: number | null,
+  deadline: number,
+) {
+  const { iter } = draft;
   return yield* step(
     `measure/${iter}`,
     { returns: ExperimentRow },
     Effect.gen(function* () {
-      const saved = yield* resultEntry(draft.taskId, draft.attempt, iter).get;
-      if (Option.isSome(saved)) return saved.value;
+      const measurement = store.entry(
+        `factory/v1/measurement/${runId}/${segment(iter)}`,
+        Schema.NullOr(ExperimentRow),
+      );
+      const saved = yield* measurement.get;
+      if (Option.isSome(saved)) {
+        if (saved.value !== null) return saved.value;
+        return {
+          ...draft,
+          status: "crash",
+          accounting: {
+            ...NO_MEASUREMENT,
+            source: "allowance",
+            chargedUsdMicros: protocol.budget.maxMeasurementCostUsdMicros,
+          },
+          logTail: "Measurement was interrupted with an outstanding cost reservation.",
+        } as const;
+      }
       const file = yield* Effect.option(evaluatorFile(root, protocol.evaluator.path));
-      let row: ExperimentRow = draft;
-      if (Option.isNone(file) || file.value.sha256 !== expectedEvaluatorSha) {
-        row = {
+      if (Option.isNone(file) || file.value.sha256 !== draft.evaluatorSha256) {
+        return {
           ...draft,
           status: "invalid",
           logTail: "The sealed evaluator changed or is missing.",
-        };
-      } else {
-        const [executable, ...argv] = protocol.evaluator.command;
-        if (executable === undefined) return yield* Effect.fail("empty evaluator command");
-        const result = yield* command(
-          executable,
-          argv,
-          root,
-          durationMillis(protocol.budget.measureTimeout),
-          NodePath.join(NodeOS.tmpdir(), "t3factory", runId, `${iter}.log`),
-        ).pipe(Effect.result);
-        const after = yield* Effect.option(evaluatorFile(root, protocol.evaluator.path));
-        if (Option.isNone(after) || after.value.sha256 !== expectedEvaluatorSha) {
-          row = {
-            ...draft,
-            status: "invalid",
-            logSha256: result._tag === "Success" ? result.success.logSha256 : null,
-            logTail:
-              `${result._tag === "Success" ? result.success.logTail : ""}\nThe evaluator changed during measurement.`.slice(
-                -LOG_TAIL_MAX,
-              ),
-          };
-        } else if (result._tag === "Failure") {
-          row = { ...draft, status: "crash", logTail: String(result.failure).slice(-LOG_TAIL_MAX) };
-        } else {
-          const output = result.success;
-          const value = decodeLine(output.line);
-          const logged = { ...draft, logSha256: output.logSha256, logTail: output.logTail };
-          if (output.failed !== null || Option.isNone(value)) {
-            row = {
-              ...logged,
-              status: "crash",
-              logTail:
-                logged.logTail ||
-                (output.failed ?? "Missing metric on the last stdout line.").slice(-LOG_TAIL_MAX),
-            };
-          } else {
-            const { metric, orx } = value.value;
-            const delta =
-              keepMetric === null
-                ? null
-                : protocol.metric.direction === "min"
-                  ? keepMetric - metric
-                  : metric - keepMetric;
-            row =
-              delta !== null && !Number.isFinite(delta)
-                ? { ...logged, status: "crash" }
-                : {
-                    ...logged,
-                    metric,
-                    delta,
-                    status:
-                      delta === null
-                        ? "baseline"
-                        : delta >= protocol.metric.minImprovement
-                          ? "keep"
-                          : "discard",
-                    ...(protocol.orx && orx !== undefined
-                      ? {
-                          orxRun: orx.run,
-                          ...(orx.parent === undefined ? {} : { orxParent: orx.parent }),
-                        }
-                      : {}),
-                  };
-          }
-        }
+        } as const;
       }
-      return iter === 0 ? yield* rowAbsent(row) : row;
+      const remainingMillis = deadline - (yield* currentMillis);
+      if (remainingMillis <= 0) return budgetRow(draft, "wall-clock-limit");
+      // A reservation is written before launch. A replay without a result charges it once.
+      yield* measurement.set(null);
+      const row = yield* evaluate(root, protocol, runId, draft, keepMetric, remainingMillis);
+      yield* measurement.set(row);
+      return row;
     }),
   );
 });
@@ -530,7 +680,7 @@ const measure = Effect.fn("factoryExperiment.measure")(function* (
 export default workflow(
   NAME,
   {
-    version: 1,
+    version: FACTORY_EXPERIMENT_VERSION,
     payload: FactoryTaskRunInput,
     asks: {
       protocol: "Approve the experiment protocol?",
@@ -542,6 +692,11 @@ export default workflow(
       iterations: Schema.Number,
       resultsSha: Sha256,
       promotedTaskId: Schema.NullOr(Schema.String),
+      stopReason: StopReason,
+      chargedUsdMicros: Schema.Union([
+        UsageCount,
+        Schema.String.check(Schema.isPattern(/^[1-9]\d*$/)),
+      ]),
     }),
   },
   Effect.fn("factory-experiment.run")(function* (input, run) {
@@ -570,6 +725,7 @@ export default workflow(
         "Choose an existing evaluator and its executable and argv (no shell). Its last nonempty stdout line must be JSON with a numeric metric. Seal the data and code on which that measurement depends.",
         "Choose repository-relative paths, edit globs using only * and **, a hypothesis, metric, direction, minimum improvement, and 1–20 iterations.",
         "Use duration strings for both the wall clock (up to 12 hours) and per-command timeout (up to one hour).",
+        "Set maxCostUsdMicros and maxMeasurementCostUsdMicros as integer millionths of a US dollar. Include the baseline in the total. Use zero for both only for a local evaluator with no billable work. An evaluator that emits no cost receipt is charged the full per-measurement allowance. Agent provider charges are outside this evaluator budget.",
         ...roleLines(config, "plan"),
       ].join("\n"),
     });
@@ -577,7 +733,11 @@ export default workflow(
       title: `Seal this experiment protocol for T-${input.number}?`,
       kind: "protocol",
       choices: ["Seal", "Drop"],
-      data: { ...protocol, ...roleQuestion(config) },
+      data: {
+        ...protocol,
+        costScope: "Evaluator only (USD micros, baseline included)",
+        ...roleQuestion(config),
+      },
     });
     if (Option.isNone(approval) || approval.value.choice !== "Seal")
       return yield* stop("protocol not approved");
@@ -633,6 +793,8 @@ export default workflow(
       }),
     );
     const { root, baselineCommit, evaluatorSha256, sealedAt } = sealed;
+    const deadline = sealedAt + durationMillis(protocol.budget.wallClock);
+    const baselineIgnored = new Set(sealed.ignored);
     const firstDraft: ExperimentRow = {
       v: 1,
       taskId,
@@ -648,11 +810,16 @@ export default workflow(
       delta: null,
       logSha256: null,
       logTail: "",
+      accounting: NO_MEASUREMENT,
+      budgetStop: null,
       at: encodeIso(fromEpoch(sealedAt)),
     };
     yield* tags(taskTags(taskId, input.projectId, "doing"));
-    const first = yield* measure(0, evaluatorSha256, root, protocol, runId, firstDraft, null);
-    const baselineIgnored = new Set(sealed.ignored);
+    const firstStop = budgetAdmission(protocol, 0n, deadline, sealedAt);
+    const first =
+      firstStop === null
+        ? yield* measure(root, protocol, runId, firstDraft, null, deadline)
+        : budgetRow(firstDraft, firstStop);
     yield* step(
       "settle/0",
       { returns: Schema.Void },
@@ -662,43 +829,53 @@ export default workflow(
           return yield* Effect.fail("experiment worktree moved");
         if ((yield* git(root, "rev-parse", "HEAD")).trim() !== baselineCommit)
           return yield* Effect.fail("baseline HEAD changed during measurement");
+        yield* rowAbsent(first);
         yield* cleanTrial(root, baselineCommit, baselineIgnored);
       }),
     );
-    if (first.status !== "baseline" || first.metric === null)
-      return yield* stop("baseline measurement failed");
     const rows: ExperimentRow[] = [first];
     let bestRow = first;
-    let bestMetric = first.metric;
+    let charged = BigInt(first.accounting.chargedUsdMicros);
     let consecutiveCrashes = 0;
-    const deadline = sealedAt + durationMillis(protocol.budget.wallClock);
+    let stopReason: typeof StopReason.Type | null =
+      first.budgetStop ?? (first.status === "baseline" ? null : "baseline-failed");
     const editGlobs = protocol.editGlobs.map(matchedBy);
     const sealedPaths = [protocol.evaluator.path, ...protocol.sealedPaths].map((path) =>
       NodePath.posix.normalize(path).replace(/\/$/, ""),
     );
-    for (let i = 1; i <= protocol.budget.iterations; i++) {
-      if (consecutiveCrashes >= 3) break;
-      const clock = yield* step(`clock/${i}`, { returns: Schema.Number }, currentMillis);
-      if (clock >= deadline) break;
+    for (let i = 1; stopReason === null && i <= protocol.budget.iterations; i++) {
       const keepCommit = bestRow.commit;
-      const candidate = yield* within(
+      const trial = yield* within(
         taskPool(taskId),
         { limit: config.concurrency },
-        agent(`candidate/${i}`, {
-          thread: baseline.thread,
-          returns: Draft,
-          timeout: config.stepTimeout,
-          brief: [
-            `Trial ${i}. Hypothesis: ${protocol.hypothesis}`,
-            `Start at ${keepCommit} in this worktree. Make one candidate commit. Leave the worktree clean; never push or open a pull request.`,
-            `Only edit paths matching: ${protocol.editGlobs.join(", ")}.`,
-            `Never edit the evaluator (${protocol.evaluator.path}) or sealed paths: ${protocol.sealedPaths.join(", ")}.`,
-            `Return a short idea describing what you tried. Prior observations (including failed trials):`,
-            encodeRows(rows),
-            ...roleLines(config, "worker"),
-          ].join("\n"),
+        Effect.gen(function* () {
+          const clock = yield* step(`clock/${i}`, { returns: Schema.Number }, currentMillis);
+          const stop = budgetAdmission(protocol, charged, deadline, clock);
+          if (stop !== null) return { stop } as const;
+          const candidate = yield* agent.try(`candidate/${i}`, {
+            thread: baseline.thread,
+            returns: Draft,
+            timeout: Duration.millis(
+              Math.min(deadline - clock, durationMillis(config.stepTimeout)),
+            ),
+            brief: [
+              `Trial ${i}. Hypothesis: ${protocol.hypothesis}`,
+              `Start at ${keepCommit} in this worktree. Make one candidate commit. Leave the worktree clean; never push or open a pull request.`,
+              `Only edit paths matching: ${protocol.editGlobs.join(", ")}.`,
+              `Never edit the evaluator (${protocol.evaluator.path}) or sealed paths: ${protocol.sealedPaths.join(", ")}.`,
+              `Return a short idea describing what you tried. Prior observations (including failed trials):`,
+              encodeRows(rows),
+              ...roleLines(config, "worker"),
+            ].join("\n"),
+          });
+          return { candidate, clock } as const;
         }),
       );
+      if ("stop" in trial) {
+        stopReason = trial.stop;
+        break;
+      }
+      const { candidate, clock } = trial;
       const scope = yield* step(
         `scope/${i}`,
         { returns: Scope },
@@ -749,14 +926,17 @@ export default workflow(
         node: `e${i}`,
         parent: bestRow.node,
         commit: scope.commit,
-        idea: candidate.value.idea,
+        idea:
+          candidate.outcome === "done" ? candidate.value.idea : "Candidate agent did not finish",
         at: encodeIso(fromEpoch(clock)),
-        status: "invalid",
-        logTail: (scope.invalid ?? "").slice(-LOG_TAIL_MAX),
+        status: candidate.outcome === "done" ? "invalid" : "crash",
+        logTail: (candidate.outcome === "done" ? (scope.invalid ?? "") : candidate.reason).slice(
+          -LOG_TAIL_MAX,
+        ),
       };
       const measured =
-        scope.invalid === null
-          ? yield* measure(i, evaluatorSha256, root, protocol, runId, draft, bestMetric)
+        scope.invalid === null && candidate.outcome === "done"
+          ? yield* measure(root, protocol, runId, draft, bestRow.metric, deadline)
           : draft;
       const row = yield* step(
         `settle/${i}`,
@@ -788,19 +968,45 @@ export default workflow(
         }),
       );
       rows.push(row);
-      if (row.status === "keep" && row.metric !== null) {
-        bestRow = row;
-        bestMetric = row.metric;
-      }
+      charged += BigInt(row.accounting.chargedUsdMicros);
+      if (row.status === "keep") bestRow = row;
       consecutiveCrashes = row.status === "crash" ? consecutiveCrashes + 1 : 0;
+      const settledAt = yield* step(`settled-at/${i}`, { returns: Schema.Number }, currentMillis);
+      stopReason =
+        row.budgetStop ??
+        (i < protocol.budget.iterations
+          ? budgetAdmission(protocol, charged, deadline, settledAt)
+          : null) ??
+        (consecutiveCrashes >= 3 ? "consecutive-crashes" : null);
     }
+    stopReason ??= "iteration-limit";
+    // An overrun receipt plus earlier charges can exceed JSON's exact integer range.
+    const chargedUsdMicros = charged <= MAX_SAFE_COST ? Number(charged) : charged.toString();
     const { resultsSha, preview } = yield* step(
       "results",
       { returns: Results },
       Effect.gen(function* () {
         const text =
           [
-            "iter\tnode\tparent\tcommit\tstatus\tmetric\tdelta\tevaluator_sha256\tidea",
+            [
+              "iter",
+              "node",
+              "parent",
+              "commit",
+              "status",
+              "metric",
+              "delta",
+              "evaluator_sha256",
+              "idea",
+              "charged_usd_micros",
+              "cost_source",
+              "evaluator_millis",
+              "usage",
+              "log_sha256",
+              "orx_run",
+              "orx_parent",
+              "stop_reason",
+            ].join("\t"),
             ...rows.map((row) =>
               [
                 row.iter,
@@ -812,6 +1018,14 @@ export default workflow(
                 row.delta,
                 row.evaluatorSha256,
                 row.idea.replace(/[\t\r\n]+/g, " "),
+                row.accounting.chargedUsdMicros,
+                row.accounting.source,
+                row.accounting.evaluatorMillis,
+                row.accounting.usage === null ? "" : JSON.stringify(row.accounting.usage),
+                row.logSha256,
+                row.orxRun?.replace(/[\t\r\n]+/g, " "),
+                row.orxParent?.replace(/[\t\r\n]+/g, " "),
+                row === rows.at(-1) ? stopReason : "",
               ].join("\t"),
             ),
           ].join("\n") + "\n";
@@ -819,16 +1033,25 @@ export default workflow(
         return { resultsSha, preview: text.slice(0, 2000) };
       }),
     );
+    const bestMetric = bestRow.metric;
+    if (bestMetric === null) return yield* stop(stopReason);
     yield* tags(taskTags(taskId, input.projectId, "review"));
     const question = {
       title: `Promote the result of T-${input.number}?`,
       kind: "promote",
       choices: ["Promote to task", "Promote to brief", "Keep as result"],
-      data: { bestRow, rowsCount: rows.length, resultsSha, resultsTsvPreview: preview },
+      data: {
+        bestRow,
+        rowsCount: rows.length,
+        resultsSha,
+        resultsTsvPreview: preview,
+        stopReason,
+        chargedUsdMicros,
+        maxCostUsdMicros: protocol.budget.maxCostUsdMicros,
+      },
     } as const;
     let answer = yield* ask("promote", question);
     if (
-      config.mergeNeedsPerson &&
       Option.isSome(answer) &&
       answer.value.choice !== "Keep as result" &&
       answer.value.answeredBySession === undefined
@@ -838,9 +1061,9 @@ export default workflow(
     if (
       Option.isSome(answer) &&
       answer.value.choice !== "Keep as result" &&
-      (!config.mergeNeedsPerson || answer.value.answeredBySession !== undefined)
+      answer.value.answeredBySession !== undefined
     ) {
-      const { choice, answeredBySession } = answer.value;
+      const { choice } = answer.value;
       promotedTaskId = yield* step(
         "promote/task",
         { returns: Schema.String },
@@ -872,7 +1095,7 @@ export default workflow(
             ...record,
             kind: "promoted",
             sha256: resultsSha,
-            by: answeredBySession === undefined ? "agent" : "person",
+            by: "person",
             detail: { taskId: id },
           });
           return id;
@@ -899,6 +1122,7 @@ export default workflow(
         taskId,
         [
           `Experiment attempt ${attempt}: ${iterations} iterations; best ${protocol.metric.name} = ${bestMetric} at ${bestRow.commit}.`,
+          `Stop: ${stopReason}. Evaluator cost charged: ${chargedUsdMicros} USD micros.`,
           `Results SHA-256: ${resultsSha}.`,
           promotedTaskId === null ? "Kept as a result." : `Promoted to task ${promotedTaskId}.`,
         ].join("\n"),
@@ -907,6 +1131,14 @@ export default workflow(
       ),
     );
     yield* tags(taskTags(taskId, input.projectId, "done"));
-    return { outcome, bestMetric, iterations, resultsSha, promotedTaskId } as const;
+    return {
+      outcome,
+      bestMetric,
+      iterations,
+      resultsSha,
+      promotedTaskId,
+      stopReason,
+      chargedUsdMicros,
+    } as const;
   }),
 );

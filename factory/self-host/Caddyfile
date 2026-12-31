@@ -6,12 +6,12 @@
 	header Referrer-Policy "no-referrer"
 
 	# Docker Compose uses the private service DNS name `environment:3773`.
-	# For systemd on the same host, use `reverse_proxy 127.0.0.1:3773` instead
-	# and replace `{$T3_HOST:t3.example.net}` with your hostname (or set T3_HOST).
+	# For systemd on the same host, replace `{$T3_HOST:t3.example.net}` with
+	# your hostname (or set T3_HOST) and use `reverse_proxy 127.0.0.1:3773`.
 	reverse_proxy environment:3773 {
 		flush_interval -1
-		header_up Host {$T3_HOST:t3.example.net}
-		header_up X-Forwarded-Host {$T3_HOST:t3.example.net}
+		header_up Host {host}
+		header_up X-Forwarded-Host {host}
 		header_up X-Forwarded-Proto https
 		header_up -Forwarded
 	}

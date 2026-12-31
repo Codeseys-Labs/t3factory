@@ -355,7 +355,7 @@ Give each environment its own hostname and serve it at the root (`https://<host>
 ### Docker Compose or systemd with Caddy
 
 - **Docker Compose.** From `factory/self-host/`, copy `.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Pre-create `./state` and `./projects` inside `factory/self-host/` owned by `10001:10001` (`chmod 700 state`), then run `docker compose up -d` from that directory. The Compose file mounts `./managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
-- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects`, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and point `factory/self-host/Caddyfile` at your hostname with `reverse_proxy 127.0.0.1:3773`, replacing every `{$T3_HOST:t3.example.net}` (the site address and both `header_up` lines) with that hostname unless the Caddy service environment sets `T3_HOST`. Enable and start both services.
+- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects`, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and edit `factory/self-host/Caddyfile` to replace `{$T3_HOST:t3.example.net}` with your hostname (or set `T3_HOST` in the Caddy service environment) and use `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
 
 ### Managed policy and verification
 

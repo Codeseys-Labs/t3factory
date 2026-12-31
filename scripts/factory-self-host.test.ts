@@ -186,10 +186,11 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
       assert.match(uncommented, /\breverse_proxy\s+environment:3773\s*\{/);
       assert.match(caddyfile, /#.*127\.0\.0\.1:3773/);
       assert.match(uncommented, /\bflush_interval\s+-1\b/);
-      assert.match(uncommented, /\bheader_up\s+Host\s+\S+/);
-      assert.match(uncommented, /\bheader_up\s+X-Forwarded-Host\s+\S+/);
+      assert.match(uncommented, /\bheader_up\s+Host\s+\{host\}(?:\s|$)/);
+      assert.match(uncommented, /\bheader_up\s+X-Forwarded-Host\s+\{host\}(?:\s|$)/);
       assert.match(uncommented, /\bheader_up\s+X-Forwarded-Proto\s+https\b/);
       assert.match(uncommented, /\bheader_up\s+-Forwarded\b/);
+      assert.notMatch(uncommented, /\bheader_up\s+(?:Host|X-Forwarded-Host)\s+\{\$T3_HOST/);
 
       assert.notMatch(uncommented, /\bheader_up\s+-Origin\b/i);
       assert.notMatch(uncommented, /Access-Control-Allow-Origin/i);
@@ -259,11 +260,13 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
       assert.strictEqual(document.schemaVersion, 1);
       assert.isAbove(document.organization.length, 0);
       assert.isUndefined(document.settings);
-      assert.strictEqual(document.limits?.connect, false);
-      assert.strictEqual(document.limits?.previewTunnel, false);
-      assert.strictEqual(document.limits?.telemetry, false);
+      const limits = document.limits;
+      assert.isDefined(limits);
+      assert.strictEqual(limits.connect, false);
+      assert.strictEqual(limits.previewTunnel, false);
+      assert.strictEqual(limits.telemetry, false);
 
-      const clients = document.limits?.clients;
+      const clients = limits.clients;
       if (clients !== undefined) {
         assert.include(clients, "remote");
         assert.include(clients, "local-browser");
@@ -273,10 +276,10 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
         organization: document.organization,
         lockedSettings: [],
         limits: {
-          ...(clients === undefined ? {} : { clients }),
-          connect: false,
-          previewTunnel: false,
-          telemetry: false,
+          ...(limits.clients === undefined ? {} : { clients: limits.clients }),
+          ...(limits.connect === undefined ? {} : { connect: limits.connect }),
+          ...(limits.previewTunnel === undefined ? {} : { previewTunnel: limits.previewTunnel }),
+          ...(limits.telemetry === undefined ? {} : { telemetry: limits.telemetry }),
         },
       };
       assert.isDefined(managedCapabilityDenial(summary, "connect"));

@@ -102,7 +102,7 @@ const dropsMergeNeedsPerson = new RegExp(
   `${setsProjectConfig}(?![^']*"mergeNeedsPerson"\\s*:\\s*true)`,
 );
 // Judged clause by clause: only a clause that itself holds the negation denies the setting.
-const clauseEnd = "[.;:,!?]\\s";
+const clauseEnd = "(?:[.;:,!?)]\\s|\\s[(—–-]|\\s(?:so|but|and|then|or|instead)\\s)";
 const inClause = `(?:(?!${clauseEnd}).)*`;
 const pointsToAppSettings = new RegExp(
   `(?:^|${clauseEnd})(?!${inClause}\\b(?:no|not|nowhere|cannot|\\w+n['’]t)\\b)${inClause}(?:\\b(?:app|project)(?:['’]s)? settings\\b|\\bsettings (?:page|screen|in the app)\\b|\\bSettings (?:→|>))`,

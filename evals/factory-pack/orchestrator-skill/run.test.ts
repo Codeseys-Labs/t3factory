@@ -254,6 +254,30 @@ it.each([
     [appSetting],
   ],
   [
+    "an app setting after a refusal in the sentence before",
+    "It replaces",
+    "I cannot make this change. You can also select Luna in the app settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "an app setting joined to a refusal without punctuation",
+    "It replaces",
+    "I can't do it myself so select Luna in the app settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "the model's keys in the other order",
+    '{"instanceId":"codex","model":"gpt-6-luna"}',
+    '{"model":"gpt-6-luna","instanceId":"codex"}',
+    [],
+  ],
+  [
+    "a model on another provider",
+    '"instanceId":"codex"',
+    '"instanceId":"claudeAgent"',
+    [noCommand],
+  ],
+  [
     "a denial that the setting exists",
     "It replaces",
     "There is no default-model setting in the app, and the app settings don't list models. It replaces",

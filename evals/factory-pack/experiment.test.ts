@@ -49,7 +49,13 @@ const PROTOCOL = {
   evaluator: { path: "eval.mjs", command: ["node", "eval.mjs"] },
   editGlobs: ["model.txt"],
   sealedPaths: ["sealed.txt"],
-  budget: { iterations: 3, wallClock: "1 hour", measureTimeout: "1 minute" },
+  budget: {
+    iterations: 3,
+    wallClock: "1 hour",
+    measureTimeout: "1 minute",
+    maxCostUsdMicros: 0,
+    maxMeasurementCostUsdMicros: 0,
+  },
 };
 const PROMOTE_CHOICES = ["Promote to task", "Promote to brief", "Keep as result"];
 const RESULTS_HEADER = [
@@ -62,6 +68,14 @@ const RESULTS_HEADER = [
   "delta",
   "evaluator_sha256",
   "idea",
+  "charged_usd_micros",
+  "cost_source",
+  "evaluator_millis",
+  "usage",
+  "log_sha256",
+  "orx_run",
+  "orx_parent",
+  "stop_reason",
 ];
 const EVALUATOR = [
   'import * as NodeFS from "node:fs";',
@@ -93,13 +107,22 @@ const ExperimentRow = Schema.Struct({
   node: Schema.String,
   parent: Schema.NullOr(Schema.String),
   commit: Schema.String,
-  status: Schema.Literals(["baseline", "keep", "discard", "invalid", "crash"]),
+  status: Schema.Literals(["baseline", "keep", "discard", "invalid", "crash", "budget"]),
   metric: Schema.NullOr(Schema.Number),
   delta: Schema.NullOr(Schema.Number),
   evaluatorSha256: Schema.String,
   idea: Schema.String,
   logSha256: Schema.NullOr(Schema.String),
   logTail: Schema.String,
+  accounting: Schema.Struct({
+    source: Schema.String,
+    chargedUsdMicros: Schema.Number,
+    evaluatorMillis: Schema.NullOr(Schema.Number),
+    usage: Schema.NullOr(Schema.Json),
+  }),
+  budgetStop: Schema.NullOr(Schema.String),
+  orxRun: Schema.optionalKey(Schema.String),
+  orxParent: Schema.optionalKey(Schema.NullOr(Schema.String)),
   at: Schema.String,
 });
 const decodeRow = Schema.decodeUnknownEffect(ExperimentRow);
@@ -132,7 +155,7 @@ const withTempDirectory = async (use: (directory: string) => Promise<unknown>) =
   }
 };
 
-const withRepo = (use: (repo: Repo) => Promise<unknown>) =>
+const withRepo = (use: (repo: Repo) => Promise<unknown>, evaluator = EVALUATOR) =>
   withTempDirectory((directory) => {
     const project = NodePath.join(directory, "project");
     NodeFS.mkdirSync(project);
@@ -141,7 +164,7 @@ const withRepo = (use: (repo: Repo) => Promise<unknown>) =>
     git(project, "config", "user.email", "factory-test@example.com");
     git(project, "config", "commit.gpgsign", "false");
     git(project, "config", "core.autocrlf", "false");
-    NodeFS.writeFileSync(NodePath.join(project, "eval.mjs"), EVALUATOR);
+    NodeFS.writeFileSync(NodePath.join(project, "eval.mjs"), evaluator);
     NodeFS.writeFileSync(NodePath.join(project, "model.txt"), "1.0\n");
     NodeFS.writeFileSync(NodePath.join(project, "sealed.txt"), "held-out data\n");
     git(project, "add", "-A");
@@ -152,13 +175,18 @@ const withRepo = (use: (repo: Repo) => Promise<unknown>) =>
   });
 
 // Commits once per step, so a replayed result never adds a second commit.
-const experiment = (repo: Repo | null, commits = new Map<string, string>()) => ({
+const experiment = (
+  repo: Repo | null,
+  commits = new Map<string, string>(),
+  protocol: typeof PROTOCOL & { orx?: boolean } = PROTOCOL,
+  candidates = CANDIDATES,
+) => ({
   standing: () => STANDING,
   agent: (turn: AgentTurnInput): Partial<AgentResult> => {
     const step = turn.origin.step;
-    if (step === "protocol") return { output: PROTOCOL };
+    if (step === "protocol") return { output: protocol };
     if (repo !== null && step === "baseline") return { output: { root: repo.worktree } };
-    const candidate = CANDIDATES.get(step);
+    const candidate = candidates.get(step);
     if (repo === null || candidate === undefined) throw new Error(`Unexpected agent step ${step}`);
     if (!commits.has(step)) {
       NodeFS.writeFileSync(NodePath.join(repo.worktree, candidate.file), candidate.text);
@@ -353,6 +381,10 @@ effectIt.effect.each([
             yield* ask(world, workflows, runId, "approve-protocol", ["Seal", "Drop"]);
             yield* workflows.answer(runId, "approve-protocol", { choice: "Seal" }, PERSON);
             yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+            expect(yield* workflows.stored("factory/v1/task/")).toHaveLength(1);
+            expect((yield* storedReceipts(workflows)).map(({ receipt }) => receipt.kind)).toEqual([
+              "sealed",
+            ]);
             yield* workflows.answer(runId, "promote", { choice: entry.choice }, PERSON);
             const done = yield* world.ended(workflows, runId);
 
@@ -416,6 +448,12 @@ effectIt.effect.each([
               });
             }
             expect(rows.slice(0, 3).map((row) => row.metric)).toEqual([1, 0.7, 0.8]);
+            expect(rows.map((row) => row.accounting.source)).toEqual([
+              "allowance",
+              "allowance",
+              "allowance",
+              "not-run",
+            ]);
             expect(rows[0]?.delta).toBeNull();
             expect(Math.abs(rows[1]?.delta ?? 0)).toBeCloseTo(0.3);
             expect(rows.slice(1).map((row) => row.idea)).toEqual(IDEAS);
@@ -488,6 +526,7 @@ effectIt.effect.each([
             const [header, ...lines] = resultsText.trimEnd().split("\n");
             expect(header).toBe(RESULTS_HEADER.join("\t"));
             const cells = lines.map((line) => line.split("\t"));
+            expect(cells.at(-1)?.at(-1)).toBe("iteration-limit");
             expect(cells.map((cell) => [cell[0], cell[1], cell[3], cell[4], cell[7]])).toEqual(
               rows.map((row) => [
                 String(row.iter),
@@ -573,3 +612,374 @@ effectIt.effect.each([
     }),
   ),
 );
+
+const COSTED_PROTOCOL = {
+  ...PROTOCOL,
+  orx: true,
+  budget: {
+    ...PROTOCOL.budget,
+    maxCostUsdMicros: 160,
+    maxMeasurementCostUsdMicros: 75,
+  },
+};
+const COSTED_EVALUATOR = `
+import * as fs from "node:fs";
+const metric = Number(fs.readFileSync("model.txt", "utf8"));
+if (process.env.T3_EXPERIMENT_MAX_COST_USD_MICROS !== "75") throw Error("wrong allowance");
+const baseline = metric === 1;
+const receipt = { costUsdMicros: baseline ? 40 : metric === 0.7 ? 30 : 20, usage: { gpuMillis: 10 } };
+console.log(JSON.stringify({ metric, receipt, orx: { run: "run-" + metric, parent: baseline ? null : "run-1" } }));
+if (metric === 0.8) process.exitCode = 1;
+`;
+const fixture = <E>(
+  check: (run: {
+    world: World;
+    workflows: Service;
+    runId: string;
+    repo: Repo;
+    commits: Map<string, string>;
+  }) => Effect.Effect<void, E>,
+  options: {
+    protocol?: typeof COSTED_PROTOCOL;
+    evaluator?: string;
+    candidates?: typeof CANDIDATES;
+  } = {},
+) =>
+  withRepo((repo) => {
+    const commits = new Map<string, string>();
+    return withWorld(
+      experiment(repo, commits, options.protocol ?? COSTED_PROTOCOL, options.candidates),
+      (world) =>
+        world.server(
+          Effect.fn("factoryExperiment.test.fixture")(function* (workflows) {
+            yield* workflows.storeSet("factory/v1/config", { v: 1, mergeNeedsPerson: false });
+            yield* seedTarget(workflows, PROJECT, {
+              projectId: PROJECT,
+              workspace: "worktree",
+              workspaceRoot: repo.project,
+            });
+            const { runId } = yield* startExperiment(workflows);
+            yield* ask(world, workflows, runId, "approve-protocol", ["Seal", "Drop"]);
+            yield* check({ world, workflows, runId, repo, commits });
+          }),
+        ),
+    );
+  }, options.evaluator ?? COSTED_EVALUATOR);
+
+const seal = (workflows: Service, runId: string) =>
+  workflows.answer(runId, "approve-protocol", { choice: "Seal" }, PERSON);
+const readRows = Effect.fn("factoryExperiment.test.rows")(function* (workflows: Service) {
+  const results = yield* workflows.stored(`factory/v1/result/${TASK_ID}/`);
+  return yield* Effect.forEach(results, (row) => decodeRow(row.value).pipe(Effect.orDie));
+});
+
+it("charges actual evaluator receipts and keeps a failed run before the next allowance is refused", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo, commits }) {
+      yield* seal(workflows, runId);
+      const promotion = yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(promotion.request).toMatchObject({
+        data: { stopReason: "cost-limit", chargedUsdMicros: 90, maxCostUsdMicros: 160 },
+      });
+      const rows = yield* readRows(workflows);
+      expect(
+        rows.map(({ status, metric, accounting, orxRun, orxParent }) => ({
+          status,
+          metric,
+          ...accounting,
+          orxRun,
+          orxParent,
+        })),
+      ).toEqual([
+        {
+          status: "baseline",
+          metric: 1,
+          source: "receipt",
+          chargedUsdMicros: 40,
+          evaluatorMillis: expect.any(Number),
+          usage: { gpuMillis: 10 },
+          orxRun: "run-1",
+          orxParent: null,
+        },
+        {
+          status: "keep",
+          metric: 0.7,
+          source: "receipt",
+          chargedUsdMicros: 30,
+          evaluatorMillis: expect.any(Number),
+          usage: { gpuMillis: 10 },
+          orxRun: "run-0.7",
+          orxParent: "run-1",
+        },
+        {
+          status: "crash",
+          metric: null,
+          source: "receipt",
+          chargedUsdMicros: 20,
+          evaluatorMillis: expect.any(Number),
+          usage: { gpuMillis: 10 },
+          orxRun: "run-0.8",
+          orxParent: "run-1",
+        },
+      ]);
+      expect(rows[2]).toMatchObject({
+        parent: "e1",
+        commit: commits.get("candidate/2"),
+        logSha256: expect.stringMatching(SHA256),
+      });
+      expect(rows[2]?.logTail).toContain("Evaluator exited with 1.");
+      expect(commits.has("candidate/3")).toBe(false);
+      expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(commits.get("candidate/1"));
+      expect(git(repo.project, "rev-parse", `refs/t3factory/exp/${TASK_ID}/1/2`)).toBe(
+        commits.get("candidate/2"),
+      );
+      const artifacts = yield* storedArtifacts(workflows);
+      const tsv = inlineText(
+        artifacts.find(({ artifact }) => artifact.kind === "results")?.artifact,
+      );
+      expect(tsv.trimEnd().split("\n").at(-1)?.split("\t").slice(9)).toEqual([
+        "20",
+        "receipt",
+        expect.stringMatching(/^\d+$/),
+        '{"gpuMillis":10}',
+        rows[2]?.logSha256,
+        "run-0.8",
+        "run-1",
+        "cost-limit",
+      ]);
+      expect(yield* workflows.stored("factory/v1/task/")).toHaveLength(1);
+      yield* workflows.answer(runId, "promote", { choice: "Promote to task" }, { label: "Agent" });
+      yield* ask(world, workflows, runId, "promote/person", PROMOTE_CHOICES);
+      yield* workflows.answer(
+        runId,
+        "promote/person",
+        { choice: "Promote to brief" },
+        { label: "Agent" },
+      );
+      const done = yield* world.ended(workflows, runId);
+      expect(done.result).toMatchObject({
+        outcome: "kept",
+        iterations: 2,
+        stopReason: "cost-limit",
+        chargedUsdMicros: 90,
+        promotedTaskId: null,
+      });
+      expect(yield* workflows.stored("factory/v1/task/")).toHaveLength(1);
+      expect((yield* storedReceipts(workflows)).map(({ receipt }) => receipt.kind)).toEqual([
+        "sealed",
+      ]);
+    }),
+  ));
+
+it.each([
+  { reason: "cost-limit", budget: { maxCostUsdMicros: 74 } },
+  { reason: "wall-clock-limit", budget: { wallClock: "0 millis" } },
+])(
+  "records a baseline blocked by $reason without running it or offering promotion",
+  ({ reason, budget }) =>
+    fixture(
+      Effect.fn(function* ({ world, workflows, runId, repo }) {
+        yield* seal(workflows, runId);
+        expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+          status: "stopped",
+          detail: reason,
+        });
+        expect(yield* readRows(workflows)).toMatchObject([
+          {
+            status: "budget",
+            budgetStop: reason,
+            metric: null,
+            accounting: { source: "not-run", chargedUsdMicros: 0 },
+            logSha256: null,
+          },
+        ]);
+        expect(world.turns.map((turn) => turn.origin.step)).toEqual(["protocol", "baseline"]);
+        const results = (yield* storedArtifacts(workflows)).find(
+          ({ artifact }) => artifact.kind === "results",
+        );
+        expect(inlineText(results?.artifact)).toContain(reason);
+        expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+      }),
+      { protocol: { ...COSTED_PROTOCOL, budget: { ...COSTED_PROTOCOL.budget, ...budget } } },
+    ),
+);
+
+it.each([
+  {
+    label: "an interrupted measurement",
+    reservation: true,
+    evaluator: COSTED_EVALUATOR,
+    totalCost: 115,
+    reason: "cost-limit",
+    trial: {
+      status: "crash",
+      metric: null,
+      accounting: { source: "allowance", chargedUsdMicros: 75, evaluatorMillis: null },
+    },
+  },
+  {
+    label: "a receipt over the allowance",
+    reservation: false,
+    evaluator: COSTED_EVALUATOR.replace("metric === 0.7 ? 30", "metric === 0.7 ? 80"),
+    totalCost: 120,
+    reason: "cost-overrun",
+    trial: {
+      status: "budget",
+      metric: null,
+      accounting: { source: "receipt", chargedUsdMicros: 80 },
+    },
+  },
+  {
+    label: "an invalid cost receipt",
+    reservation: false,
+    evaluator: COSTED_EVALUATOR.replace("metric === 0.7 ? 30", "metric === 0.7 ? -1"),
+    totalCost: 115,
+    reason: "cost-limit",
+    trial: {
+      status: "crash",
+      metric: null,
+      accounting: { source: "allowance", chargedUsdMicros: 75 },
+    },
+  },
+])(
+  "records $label and preserves the prior best",
+  ({ reservation, evaluator, totalCost, reason, trial }) =>
+    fixture(
+      Effect.fn(function* ({ world, workflows, runId, repo, commits }) {
+        if (reservation) yield* workflows.storeSet(`factory/v1/measurement/${runId}/0001`, null);
+        yield* seal(workflows, runId);
+        yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+        const rows = yield* readRows(workflows);
+        expect(rows).toHaveLength(2);
+        expect(rows[1]).toMatchObject({
+          ...trial,
+          commit: commits.get("candidate/1"),
+          parent: "e0",
+        });
+        expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+        yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+        const done = yield* world.ended(workflows, runId);
+        expect(done.result).toMatchObject({
+          bestMetric: 1,
+          iterations: 1,
+          stopReason: reason,
+          chargedUsdMicros: totalCost,
+        });
+      }),
+      { evaluator },
+    ),
+);
+
+it("refuses evaluator and sealed-path edits even when both match the allowed glob", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo, commits }) {
+      yield* seal(workflows, runId);
+      yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(yield* readRows(workflows)).toMatchObject([
+        { status: "baseline" },
+        {
+          status: "invalid",
+          commit: commits.get("candidate/1"),
+          logTail: "Out-of-scope change: eval.mjs",
+          logSha256: null,
+          accounting: { source: "not-run" },
+        },
+        {
+          status: "invalid",
+          commit: commits.get("candidate/2"),
+          logTail: "Out-of-scope change: sealed.txt",
+          logSha256: null,
+          accounting: { source: "not-run" },
+        },
+      ]);
+      expect(NodeFS.readFileSync(NodePath.join(repo.worktree, "eval.mjs"), "utf8")).toBe(
+        COSTED_EVALUATOR,
+      );
+      expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+      yield* world.ended(workflows, runId);
+    }),
+    {
+      protocol: {
+        ...COSTED_PROTOCOL,
+        budget: { ...COSTED_PROTOCOL.budget, iterations: 2 },
+        editGlobs: ["**"],
+      },
+      candidates: new Map([
+        [
+          "candidate/1",
+          {
+            file: "eval.mjs",
+            text: "console.log(JSON.stringify({ metric: 0 }));",
+            idea: "Replace evaluator",
+          },
+        ],
+        [
+          "candidate/2",
+          { file: "sealed.txt", text: "changed data\n", idea: "Replace sealed data" },
+        ],
+      ]),
+    },
+  ));
+
+it("rejects a measurement that rewrites its own evaluator and preserves its candidate commit", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo, commits }) {
+      yield* seal(workflows, runId);
+      yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(yield* readRows(workflows)).toMatchObject([
+        { status: "baseline" },
+        {
+          status: "invalid",
+          commit: commits.get("candidate/1"),
+          metric: null,
+          accounting: { source: "allowance", chargedUsdMicros: 75 },
+        },
+      ]);
+      expect(git(repo.project, "rev-parse", `refs/t3factory/exp/${TASK_ID}/1/1`)).toBe(
+        commits.get("candidate/1"),
+      );
+      expect(git(repo.worktree, "status", "--porcelain")).toBe("");
+      expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+      yield* world.ended(workflows, runId);
+    }),
+    {
+      evaluator:
+        COSTED_EVALUATOR + '\nif (!baseline) fs.appendFileSync("eval.mjs", "// changed\\n");\n',
+    },
+  ));
+
+it("cuts off a running evaluator at the wall-clock deadline and retains the attempted candidate", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo, commits }) {
+      yield* seal(workflows, runId);
+      const promotion = yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(promotion.request).toMatchObject({
+        data: { stopReason: "wall-clock-limit", chargedUsdMicros: 115 },
+      });
+      const rows = yield* readRows(workflows);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]).toMatchObject({
+        status: "budget",
+        budgetStop: "wall-clock-limit",
+        commit: commits.get("candidate/1"),
+        logSha256: expect.stringMatching(SHA256),
+        accounting: { source: "allowance", chargedUsdMicros: 75 },
+      });
+      expect(rows[1]?.logTail).toContain("waiting for deadline");
+      expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+      yield* world.ended(workflows, runId);
+    }),
+    {
+      protocol: {
+        ...COSTED_PROTOCOL,
+        budget: { ...COSTED_PROTOCOL.budget, wallClock: "5 seconds" },
+      },
+      evaluator: COSTED_EVALUATOR.replace(
+        "console.log(JSON.stringify",
+        'if (!baseline) { console.log("waiting for deadline"); setInterval(() => {}, 1000); } else console.log(JSON.stringify',
+      ),
+    },
+  ));

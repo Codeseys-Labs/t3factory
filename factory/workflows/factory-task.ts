@@ -15,6 +15,7 @@ import {
   createTask,
   hashFile,
   listAttempts,
+  localAncestry,
   localGitHasRemote,
   localWriterBranches,
   localWriterHead,
@@ -203,6 +204,28 @@ const checkComparisonBody = (comparison: typeof CheckComparison.Type | null) => 
 };
 
 const PullRequestUrls = Schema.Array(Schema.String);
+
+// An open pull request an earlier attempt published for this part, as the host showed it before
+// this attempt's worker ran; `problem` says why Factory cannot treat it as its own.
+const PriorPart = Schema.Struct({
+  url: Schema.String,
+  repository: Schema.String,
+  branch: Schema.String,
+  target: Schema.String,
+  head: Schema.NullOr(Schema.String),
+  problem: Schema.NullOr(Schema.String),
+});
+const Ancestry = Schema.Literals(["descends", "diverged", "unknown"]);
+const Superseded = Schema.Union([
+  Schema.Struct({ outcome: Schema.Literal("closed"), ancestry: Ancestry }),
+  Schema.Struct({ outcome: Schema.Literal("kept"), reason: Schema.String }),
+]);
+const ancestryText = (ancestry: typeof Ancestry.Type, newer: string, older: string | null) =>
+  ancestry === "descends"
+    ? `${newer} descends from ${older}`
+    : ancestry === "diverged"
+      ? `${newer} does not descend from ${older}`
+      : `Factory could not tell from the local repository whether ${newer} descends from ${older ?? "its unknown head"}`;
 
 const PartPayload = Schema.Struct({
   taskId: Schema.String,
@@ -409,6 +432,56 @@ const factoryTaskPart = workflow(
         ? REMOTE_FOLLOW_UPS
         : `If you discover an out-of-scope bug or follow-up while working, do not widen this pull request: capture it as a new task with \`t3 workflow start factory-capture --input '{"title":"…","projectId":${taskProject},"lane":"ready","blockedBy":["${input.taskId}"]}' --key capture/<slug>\`.`;
     const priorPrUrls = input.priorPrUrls ?? [];
+    const priorParts =
+      localFolder !== null && localBranch !== null && priorPrUrls.length > 0
+        ? yield* step(
+            "deliver/prior",
+            { returns: Schema.Array(PriorPart) },
+            Effect.map(
+              Effect.forEach(priorPrUrls, (url) =>
+                Effect.map(pullRequests.read({ project, url }), (detail) => {
+                  const branch = detail.headBranch;
+                  const earlier = Number(branch.match(/\/a([1-9]\d*)-p/)?.[1]);
+                  const own = writerBranch(input.taskId, earlier, input.part);
+                  if (
+                    !(earlier < attempt) ||
+                    detail.state !== "open" ||
+                    !(
+                      matchesLocalWriterBranch(branch, own) ||
+                      matchesLocalWriterBranch(branch, againBranch(own))
+                    )
+                  ) {
+                    return [];
+                  }
+                  const base = config.baseRef === null ? null : baseTarget(config.baseRef);
+                  const head = detail.headSha ?? null;
+                  const problem =
+                    detail.provider !== "github"
+                      ? "its host cannot show which repository its commits come from"
+                      : detail.headRepositoryNameWithOwner?.toLowerCase() !==
+                          detail.repository.toLowerCase()
+                        ? `its branch is in ${detail.headRepositoryNameWithOwner ?? "an unknown repository"}, not ${detail.repository}`
+                        : base !== null && detail.baseBranch !== base
+                          ? `it targets ${detail.baseBranch}, not ${base}`
+                          : !isFullSha(head)
+                            ? "the host did not report its full head commit"
+                            : null;
+                  return [
+                    {
+                      url,
+                      repository: detail.repository,
+                      branch,
+                      target: detail.baseBranch,
+                      head,
+                      problem,
+                    },
+                  ];
+                }).pipe(Effect.orElseSucceed(() => [])),
+              ),
+              (found) => found.flat(),
+            ),
+          )
+        : [];
     const priorPrs =
       priorPrUrls.length === 0
         ? []
@@ -693,6 +766,7 @@ const factoryTaskPart = workflow(
     const pr = { project, url: prUrl };
     const recordDelivery = recordAttemptPullRequest(input.taskId, attempt, prUrl);
     let localWriter: {
+      readonly repository: string;
       readonly branch: string;
       readonly target: string;
       readonly state: "open" | "merged";
@@ -706,6 +780,7 @@ const factoryTaskPart = workflow(
           returns: Schema.Union([
             Schema.Literals(["unverified", "mismatch", "unreadable"]),
             Schema.Struct({
+              repository: Schema.String,
               branch: Schema.String,
               target: Schema.String,
               state: Schema.Literals(["open", "merged"]),
@@ -737,7 +812,13 @@ const factoryTaskPart = workflow(
           const head = yield* localWriterHead(localFolder, branch);
           if (head === null && detail.state === "open") return "unreadable" as const;
           return head !== null && detail.headSha === head
-            ? { branch, target: detail.baseBranch, state: detail.state, expectedHead: head }
+            ? {
+                repository: detail.repository,
+                branch,
+                target: detail.baseBranch,
+                state: detail.state,
+                expectedHead: head,
+              }
             : ("mismatch" as const);
         }),
       );
@@ -761,6 +842,45 @@ const factoryTaskPart = workflow(
       } else {
         localWriter = verified;
       }
+    }
+    const partLabel = `Attempt ${attempt}, part ${input.part + 1}`;
+    const delivered = localWriter;
+    const continued = priorParts.find((prior) => prior.url === prUrl);
+    if (
+      localFolder !== null &&
+      localBranch !== null &&
+      (continued !== undefined || priorPrUrls.includes(prUrl))
+    ) {
+      const refusal =
+        continued === undefined
+          ? `${prUrl} was not open on this part's own branch when this attempt began, so Factory has no head to check the update against`
+          : continued.problem !== null
+            ? `could not verify ${prUrl} as this part's own pull request before updating it: ${continued.problem}`
+            : delivered === null
+              ? `the host could not verify the update to ${prUrl}`
+              : delivered.branch !== continued.branch || delivered.target !== continued.target
+                ? `${prUrl} moved from ${continued.branch} into ${continued.target} to ${delivered.branch} into ${delivered.target}`
+                : null;
+      const oldHead = continued?.head ?? null;
+      const newHead = delivered?.expectedHead ?? null;
+      const ancestry =
+        refusal === null
+          ? yield* step(
+              "deliver/descends",
+              { returns: Ancestry },
+              localAncestry(localFolder, oldHead, newHead),
+            )
+          : null;
+      const descends = ancestry === "descends" && newHead !== null;
+      const text = descends
+        ? `${partLabel} updated ${prUrl} in place: its new head ${ancestryText("descends", newHead, oldHead)}, the head it had when this attempt began, so its review thread continues.`
+        : `${partLabel} was held: ${refusal ?? `${ancestryText(ancestry ?? "unknown", newHead ?? "its new head", oldHead)}, the head ${prUrl} had when this attempt began`}. Nothing was reviewed, merged or closed; check the pull request before starting again.`;
+      yield* step(
+        "deliver/continuity-note",
+        { returns: Schema.Void },
+        addNote(input.taskId, text, "factory-task", capturedKey(run.id, "deliver/continuity")),
+      );
+      if (!descends) return yield* stop(text);
     }
     const verifiedWriter = remoteWriter ?? localWriter;
     const checkedRead = Effect.fnUntraced(function* <A, I, E>(
@@ -838,6 +958,60 @@ const factoryTaskPart = workflow(
       );
     }
     yield* step("pr-record", { returns: Schema.Void }, recordDelivery);
+    for (const [index, prior] of priorParts.entries()) {
+      if (prior.url === prUrl || localFolder === null) continue;
+      const address = { project, url: prior.url };
+      const superseded = yield* step(
+        `deliver/supersede/${index}`,
+        { returns: Superseded },
+        Effect.gen(function* () {
+          const kept = (reason: string) => ({ outcome: "kept", reason }) as const;
+          if (prior.problem !== null) return kept(prior.problem);
+          if (delivered === null) return kept(`the host could not verify ${prUrl}`);
+          if (
+            delivered.repository.toLowerCase() !== prior.repository.toLowerCase() ||
+            delivered.target !== prior.target
+          ) {
+            return kept(
+              `it is for ${prior.repository} into ${prior.target}, and ${prUrl} is for ${delivered.repository} into ${delivered.target}`,
+            );
+          }
+          // Read again right before closing: a push since this attempt began may be someone's work.
+          const detail = yield* pullRequests.read(address);
+          if (detail.state !== "open") return kept(`it is already ${detail.state}`);
+          if (
+            detail.headBranch !== prior.branch ||
+            detail.headRepositoryNameWithOwner?.toLowerCase() !== detail.repository.toLowerCase()
+          ) {
+            return kept("its branch changed since this attempt began");
+          }
+          if ((detail.headSha ?? null) !== prior.head) {
+            return kept(
+              `its head moved from ${prior.head} to ${detail.headSha ?? "an unknown commit"} since this attempt began`,
+            );
+          }
+          const ancestry = yield* localAncestry(localFolder, prior.head, delivered.expectedHead);
+          yield* pullRequests.comment(
+            address,
+            `Superseded by ${prUrl}, which replaces this pull request for part ${input.part + 1} of task T-${input.number} (attempt ${attempt}): ${ancestryText(ancestry, delivered.expectedHead, prior.head)}. Closing this one; continue the review on ${prUrl}.`,
+          );
+          yield* pullRequests.act(address, "close");
+          return { outcome: "closed", ancestry } as const;
+        }),
+      );
+      yield* step(
+        `deliver/supersede/${index}/note`,
+        { returns: Schema.Void },
+        addNote(
+          input.taskId,
+          superseded.outcome === "closed"
+            ? `${partLabel} ${continued === undefined ? "opened" : "updated"} ${prUrl} and closed ${prior.url}, which it replaces, with a link to it: ${ancestryText(superseded.ancestry, delivered?.expectedHead ?? "its head", prior.head)}.`
+            : `${partLabel} ${continued === undefined ? "opened" : "updated"} ${prUrl} and did not close ${prior.url}: ${superseded.reason}. If it is still open and ${prUrl} replaces it, close it by hand.`,
+          "factory-task",
+          capturedKey(run.id, `deliver/supersede/${index}`),
+        ),
+      );
+    }
 
     if (issueUrl !== null) {
       yield* step(

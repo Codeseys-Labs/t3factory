@@ -263,7 +263,7 @@ type TaskWorkflow = Parameters<typeof start<FactoryTaskRunInput>>[0];
 
 // `start` reads only the name and version. A workflow file cannot import another for its
 // definition: the loader would register that file's workflows twice.
-export const FACTORY_TASK_VERSION = 14;
+export const FACTORY_TASK_VERSION = 15;
 export const FACTORY_EXPERIMENT_VERSION = 2;
 const workflowRef = (name: string) =>
   ({
@@ -1071,6 +1071,28 @@ export const localWriterHead = (folder: string, branch: string) =>
     ]),
     (head) => (isFullSha(head) ? head : null),
   );
+
+/** Whether commit `newer` descends from `older` in `folder`; `unknown` when git cannot tell. */
+export const localAncestry = (folder: string, older: string | null, newer: string | null) =>
+  older === null || newer === null || !isFullSha(older) || !isFullSha(newer)
+    ? Effect.succeed("unknown" as const)
+    : Effect.match(
+        Effect.tryPromise({
+          try: (signal) =>
+            execFile("git", ["-C", folder, "merge-base", "--is-ancestor", older, newer], {
+              encoding: "utf8",
+              signal,
+              timeout: 10_000,
+            }),
+          // Exit status 1 is git's "not an ancestor"; anything else (a missing commit) is unknown.
+          catch: (cause) =>
+            typeof cause === "object" && cause !== null && "code" in cause && cause.code === 1,
+        }),
+        {
+          onFailure: (diverged) => (diverged ? ("diverged" as const) : ("unknown" as const)),
+          onSuccess: () => "descends" as const,
+        },
+      );
 
 const readRemoteHead = (folder: string, remote: string, target: string, runGit: RunGit) =>
   Effect.tryPromise({

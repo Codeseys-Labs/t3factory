@@ -99,6 +99,7 @@ const decodeTaskSync = Schema.decodeUnknownSync(TaskRecord);
 const decodeCapture = Schema.decodeUnknownEffect(CaptureResult);
 const decodeStart = Schema.decodeUnknownEffect(StartResult);
 const decodeNote = Schema.decodeUnknownEffect(Note);
+const decodeNoteSync = Schema.decodeUnknownSync(Note);
 const decodeIssue = Schema.decodeSync(WorkflowForge.Issue);
 const decodePullRequest = Schema.decodeSync(WorkflowForge.PullRequest);
 const decodeAttempt = Schema.decodeUnknownEffect(FactoryAttempt);
@@ -4590,6 +4591,214 @@ it.each([
                 expect(writers[1]?.thread).toBe(`thread-${writers[0]?.key}`);
                 expect(writers[0]?.launch?.workspace).toMatchObject({ branch });
               }
+            }),
+          ),
+      );
+    } finally {
+      NodeFS.rmSync(folder, { recursive: true, force: true });
+    }
+  },
+);
+
+it.each([
+  "continued",
+  "rewritten",
+  "unknown ancestry",
+  "replaced",
+  "replaced after a push",
+  "replaced from a fork",
+] as const)(
+  "a second attempt that is %s keeps, holds or closes the part's earlier pull request by ancestry",
+  async (delivery) => {
+    const folder = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "factory-continuity-"));
+    try {
+      const git = (...args: string[]) =>
+        NodeChildProcess.execFileSync("git", args, { cwd: folder, encoding: "utf8" }).trim();
+      const hooks = NodePath.join(folder, "hooks");
+      const commit = (message: string) => {
+        git(
+          "-c",
+          "user.name=Factory",
+          "-c",
+          "user.email=factory@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "-c",
+          `core.hooksPath=${hooks}`,
+          "commit",
+          "-qm",
+          message,
+          "--allow-empty",
+        );
+        return git("rev-parse", "HEAD");
+      };
+      git("init", "-q", "-b", "main");
+      NodeFS.mkdirSync(hooks);
+      const base = commit("Initial");
+      const upstream = NodePath.join(folder, "upstream.git");
+      git("init", "-q", "--bare", upstream);
+      git("config", `url.${upstream}.insteadOf`, "https://github.com/factory/pack.git");
+      git("remote", "add", "upstream", "https://github.com/factory/pack.git");
+      git("-c", `core.hooksPath=${hooks}`, "push", "--quiet", "upstream", "HEAD:refs/heads/main");
+      const oldBranch = `factory-task/${TASK_ID}/a1-p1`;
+      const newBranch = `factory-task/${TASK_ID}/a2-p1`;
+      git("switch", "-q", "-c", oldBranch);
+      const published = commit("Attempt 1");
+      git("switch", "-q", "main");
+      const oldUrl = "https://github.com/factory/pack/pull/17";
+      const newUrl = "https://github.com/factory/pack/pull/18";
+      const continues =
+        delivery === "continued" || delivery === "rewritten" || delivery === "unknown ancestry";
+      // A head this repository never saw cannot be compared with the new one.
+      const oldHead = delivery === "unknown ancestry" ? "c".repeat(40) : published;
+      const heads = new Map([[oldUrl, oldHead]]);
+      let newHead = "";
+      const baseline = script({ noPullRequest: true });
+      let acts: World["acts"] = [];
+      await withWorld(
+        {
+          ...baseline,
+          agent: (turn) => {
+            const step = turn.origin.step;
+            if (step === "do") {
+              if (delivery === "continued" || delivery === "unknown ancestry") {
+                git("switch", "-q", oldBranch);
+              } else {
+                git("switch", "-q", "-C", continues ? oldBranch : newBranch, base);
+              }
+              newHead = commit(continues ? "Attempt 2 on the same branch" : "Attempt 2 rebuilt");
+              git("switch", "-q", "main");
+              heads.set(continues ? oldUrl : newUrl, newHead);
+              if (delivery === "replaced after a push") heads.set(oldUrl, "d".repeat(40));
+              return {
+                output: { summary: "Implemented the part.", prUrl: continues ? oldUrl : newUrl },
+              };
+            }
+            if (step.startsWith("review/")) {
+              return { output: { ...reviewReport([]).output, reviewedHead: newHead } };
+            }
+            return baseline.agent(turn);
+          },
+          readPullRequest: (_address, detail) => {
+            const old = detail.url === oldUrl;
+            const headSha = heads.get(detail.url);
+            return Effect.succeed({
+              ...detail,
+              state: acts.some(([address]) => "url" in address && address.url === detail.url)
+                ? "closed"
+                : detail.state,
+              headRepositoryNameWithOwner:
+                old && delivery === "replaced from a fork" ? "someone/pack" : "factory/pack",
+              headBranch: old ? oldBranch : newBranch,
+              baseBranch: "main",
+              ...(headSha === undefined ? {} : { headSha }),
+            });
+          },
+        },
+        (world) =>
+          world.server(
+            Effect.fn("factoryPack.test.continuity")(function* (workflows) {
+              acts = world.acts;
+              yield* seedTarget(workflows, PROJECT, {
+                projectId: PROJECT,
+                workspace: "worktree",
+                workspaceRoot: folder,
+                problem: null,
+              });
+              yield* workflows.storeSet("factory/v1/config", {
+                v: 1,
+                baseRef: "origin/main",
+                mergeNeedsPerson: true,
+              });
+              yield* workflows.storeSet(`factory/v1/attempt/${TASK_ID}/0001`, {
+                v: 1,
+                taskId: TASK_ID,
+                n: 1,
+                key: `task/${TASK_ID}/a1`,
+                workflow: "factory-task",
+                runId: null,
+                requestedBy: "operator",
+                startedAt: AT,
+                prUrls: [oldUrl],
+              });
+              const { runId } = yield* startTask(workflows, null, PROJECT, 2);
+              yield* approvePlan(world, workflows, runId);
+              const child = yield* world.child(workflows, runId, 0);
+              const notes = Effect.map(workflows.stored(`factory/v1/note/${TASK_ID}/`), (rows) =>
+                rows.map((row) => decodeNoteSync(row.value).text),
+              );
+              const superseded = () =>
+                world.prComments.filter(({ body }) => body.startsWith("Superseded by"));
+              if (delivery === "rewritten" || delivery === "unknown ancestry") {
+                const held =
+                  delivery === "rewritten"
+                    ? `${newHead} does not descend from ${oldHead}`
+                    : `could not tell from the local repository whether ${newHead} descends from ${oldHead}`;
+                expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+                  status: "stopped",
+                  detail: expect.stringContaining(held),
+                });
+                expect(yield* notes).toContainEqual(expect.stringContaining(held));
+                expect(
+                  world.turns.filter(
+                    (turn) =>
+                      turn.origin.runId === child.runId && turn.origin.step.startsWith("review/"),
+                  ),
+                ).toEqual([]);
+                expect(world.acts).toEqual([]);
+                expect(world.prComments).toEqual([]);
+                return;
+              }
+              const gate = yield* ask(world, workflows, child.runId, "approve-merge", "merge", [
+                "Merge",
+                "Hold",
+              ]);
+              expect(gate.request).toMatchObject({
+                data: { prUrl: continues ? oldUrl : newUrl, headSha: newHead },
+              });
+              if (delivery === "continued") {
+                expect(yield* notes).toContainEqual(
+                  `Attempt 2, part 1 updated ${oldUrl} in place: its new head ${newHead} descends from ${oldHead}, the head it had when this attempt began, so its review thread continues.`,
+                );
+                expect(world.acts).toEqual([]);
+                expect(superseded()).toEqual([]);
+              } else if (delivery === "replaced") {
+                expect(world.acts.map(([address, action]) => [address, action])).toEqual([
+                  [{ project: PROJECT, url: oldUrl }, "close"],
+                ]);
+                expect(superseded()).toEqual([
+                  {
+                    pullRequest: { project: PROJECT, url: oldUrl },
+                    body: expect.stringContaining(
+                      `Superseded by ${newUrl}, which replaces this pull request for part 1 of task T-${TASK.number} (attempt 2): ${newHead} does not descend from ${oldHead}.`,
+                    ),
+                  },
+                ]);
+                expect(yield* notes).toContainEqual(
+                  `Attempt 2, part 1 opened ${newUrl} and closed ${oldUrl}, which it replaces, with a link to it: ${newHead} does not descend from ${oldHead}.`,
+                );
+              } else {
+                const reason =
+                  delivery === "replaced after a push"
+                    ? `its head moved from ${oldHead} to ${"d".repeat(40)} since this attempt began`
+                    : "its branch is in someone/pack, not factory/pack";
+                expect(world.acts).toEqual([]);
+                expect(superseded()).toEqual([]);
+                expect(yield* notes).toContainEqual(
+                  `Attempt 2, part 1 opened ${newUrl} and did not close ${oldUrl}: ${reason}. If it is still open and ${newUrl} replaces it, close it by hand.`,
+                );
+              }
+              yield* workflows.answer(
+                child.runId,
+                "approve-merge",
+                { choice: "Hold" },
+                { label: "Test person", sessionId: "test-person" },
+              );
+              expect(yield* world.ended(workflows, runId)).toMatchObject({
+                status: "stopped",
+                detail: expect.stringContaining("merge held"),
+              });
+              expect(world.acts.filter(([, action]) => action === "merge")).toEqual([]);
             }),
           ),
       );

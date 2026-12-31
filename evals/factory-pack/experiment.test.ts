@@ -788,6 +788,43 @@ it("charges actual evaluator receipts and keeps a failed run before the next all
     }),
   ));
 
+it("reports the iteration limit when the final planned trial uses the last allowance", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId }) {
+      yield* seal(workflows, runId);
+      const promotion = yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      expect(promotion.request).toMatchObject({
+        data: { stopReason: "iteration-limit", chargedUsdMicros: 225, maxCostUsdMicros: 225 },
+      });
+      const rows = yield* readRows(workflows);
+      expect(rows.map(({ status, accounting }) => [status, accounting.chargedUsdMicros])).toEqual([
+        ["baseline", 75],
+        ["keep", 75],
+        ["discard", 75],
+      ]);
+      const results = (yield* storedArtifacts(workflows)).find(
+        ({ artifact }) => artifact.kind === "results",
+      );
+      expect(inlineText(results?.artifact).trimEnd().split("\n").at(-1)?.split("\t").at(-1)).toBe(
+        "iteration-limit",
+      );
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
+      const done = yield* world.ended(workflows, runId);
+      expect(done.result).toMatchObject({
+        stopReason: "iteration-limit",
+        iterations: 2,
+        chargedUsdMicros: 225,
+      });
+    }),
+    {
+      protocol: {
+        ...COSTED_PROTOCOL,
+        budget: { ...COSTED_PROTOCOL.budget, iterations: 2, maxCostUsdMicros: 225 },
+      },
+      evaluator: EVALUATOR,
+    },
+  ));
+
 it("finishes when an agent keeps the result without asking for promotion again", () =>
   fixture(
     Effect.fn(function* ({ world, workflows, runId }) {
@@ -1088,7 +1125,10 @@ it.each(["eval.mjs", "sealed.txt"])("records an overrun despite evaluator writes
   ),
 );
 
-it("records evaluator tampering as invalid even after a log-write failure", () =>
+it.each([
+  { file: "eval.mjs", problem: "The evaluator changed during measurement." },
+  { file: "sealed.txt", problem: "The evaluator changed tracked files during measurement." },
+])("records writes to $file as invalid after a log-write failure", ({ file, problem }) =>
   fixture(
     Effect.fn(function* ({ world, workflows, runId, repo }) {
       const trialLog = NodePath.join(NodeOS.tmpdir(), "t3factory", runId, "1.log");
@@ -1117,7 +1157,7 @@ it("records evaluator tampering as invalid even after a log-write failure", () =
           accounting: { source: "allowance", chargedUsdMicros: 75 },
         });
         expect(trial?.logTail).toContain("Injected evaluator log-write failure.");
-        expect(trial?.logTail).toContain("The evaluator changed during measurement.");
+        expect(trial?.logTail).toContain(problem);
         expect(git(repo.worktree, "status", "--porcelain")).toBe("");
         yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, PERSON);
         yield* world.ended(workflows, runId);
@@ -1126,10 +1166,11 @@ it("records evaluator tampering as invalid even after a log-write failure", () =
     {
       evaluator: COSTED_EVALUATOR.replace(
         "console.log(JSON.stringify",
-        'if (!baseline) fs.appendFileSync("eval.mjs", "// changed\\n");\nconsole.log(JSON.stringify',
+        `if (!baseline) fs.appendFileSync(${JSON.stringify(file)}, "// changed\\n");\nconsole.log(JSON.stringify`,
       ),
     },
-  ));
+  ),
+);
 
 it("cuts off a running evaluator at the wall-clock deadline and retains the attempted candidate", () =>
   fixture(
@@ -1156,7 +1197,7 @@ it("cuts off a running evaluator at the wall-clock deadline and retains the atte
     {
       protocol: {
         ...COSTED_PROTOCOL,
-        budget: { ...COSTED_PROTOCOL.budget, wallClock: "5 seconds" },
+        budget: { ...COSTED_PROTOCOL.budget, wallClock: "5 seconds", iterations: 1 },
       },
       evaluator: COSTED_EVALUATOR.replace(
         "console.log(JSON.stringify",

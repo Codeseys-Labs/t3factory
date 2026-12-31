@@ -529,11 +529,16 @@ const evaluate = Effect.fn("factoryExperiment.evaluate")(function* (
     Option.isNone(after) || after.value.sha256 !== draft.evaluatorSha256
       ? "The evaluator changed during measurement."
       : null;
+  const integrityProblem =
+    evaluatorProblem ??
+    ((yield* git(root, "status", "--porcelain", "--untracked-files=no")) === ""
+      ? null
+      : "The evaluator changed tracked files during measurement.");
   if (result._tag === "Failure") {
     return {
       ...charged,
-      status: evaluatorProblem === null ? "crash" : "invalid",
-      logTail: [String(result.failure.cause), evaluatorProblem]
+      status: integrityProblem === null ? "crash" : "invalid",
+      logTail: [String(result.failure.cause), integrityProblem]
         .filter(Boolean)
         .join("\n")
         .slice(-LOG_TAIL_MAX),
@@ -572,11 +577,6 @@ ${message}`
           ...(orx.parent === undefined ? {} : { orxParent: orx.parent }),
         }),
   };
-  const integrityProblem =
-    evaluatorProblem ??
-    ((yield* git(root, "status", "--porcelain", "--untracked-files=no")) === ""
-      ? null
-      : "The evaluator changed tracked files during measurement.");
   if (accounted.accounting.chargedUsdMicros > allowance) {
     const message = [integrityProblem, "Evaluator receipt exceeds the sealed allowance."]
       .filter(Boolean)
@@ -974,7 +974,9 @@ export default workflow(
       const settledAt = yield* step(`settled-at/${i}`, { returns: Schema.Number }, currentMillis);
       stopReason =
         row.budgetStop ??
-        budgetAdmission(protocol, charged, deadline, settledAt) ??
+        (i < protocol.budget.iterations
+          ? budgetAdmission(protocol, charged, deadline, settledAt)
+          : null) ??
         (consecutiveCrashes >= 3 ? "consecutive-crashes" : null);
     }
     stopReason ??= "iteration-limit";

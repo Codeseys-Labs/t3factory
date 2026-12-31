@@ -16,7 +16,7 @@ A wrapper in layer 1 or 3 cannot supply a layer 2 guarantee. It cannot stop the 
 
 [#246](https://github.com/Codeseys-Labs/t3factory/pull/246) moved `factory` to upstream `58a4e59962`, the first of seven planned targets. The rest go through December to nightly `9bdbccaac5` and then main `c721598ba4`. Finish them before moving any seam, because upstream removes two files that seams sit in:
 
-- `ClaudeAdapterV2.ts` is `ClaudeAdapter.ts` by the fourth target. Carry over the tool policy, the process reuse guard and the background compaction guard. A bound Orchestrator must skip background copies because they launch with unscoped SDK options and require the disabled `/compact` command.
+- The fourth target moves the Claude seam from `ClaudeAdapterV2.ts` to `ClaudeAdapter.ts`. Keep the tool policy, process reuse guard and scoped launch options together. A bound Orchestrator must skip background copies because they launch with unscoped SDK options and require the disabled `/compact` command.
 - `packages/contracts/src/index.ts` is gone by the fifth, replaced by explicit subpath exports. Its one-line seam becomes one export entry in that package's `package.json`, and every Factory import of the root barrel, tests included, moves to a subpath. Do not recreate the barrel.
 
 A registry built first would be written against both old files and ported twice. A seam path that changes in `factory/seams.json` changes in `FORK_SEAM_PATHS` in the same commit, or the pack stops treating the new file as [protected](./factory.md#risk-tiers).

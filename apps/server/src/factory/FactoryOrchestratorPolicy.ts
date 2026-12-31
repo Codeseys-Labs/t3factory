@@ -1,5 +1,5 @@
 import { FACTORY_ORCHESTRATOR_REFUSAL, type ThreadId } from "@t3tools/contracts";
-import type { ProviderAdapterV2RuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -7,7 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type {
   ClaudeAgentSdkQueryOptions,
   ClaudeRuntimeQueryPolicy,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 
@@ -29,13 +29,13 @@ const sandbox = Schema.Struct({
   factoryOrchestrator: Schema.Literal(true),
   supported: Schema.Boolean,
 });
-export const isFactoryPolicy = (policy: ProviderAdapterV2RuntimePolicy) =>
+export const isFactoryPolicy = (policy: ProviderAdapterRuntimePolicy) =>
   Schema.is(sandbox)(policy.sandboxPolicy);
 const supported = (driver: string | undefined) =>
   driver !== undefined &&
   Object.hasOwn(providers, driver) &&
   providers[driver as keyof typeof providers];
-export const refusal = (policy: ProviderAdapterV2RuntimePolicy) =>
+export const refusal = (policy: ProviderAdapterRuntimePolicy) =>
   Schema.is(sandbox)(policy.sandboxPolicy) && !policy.sandboxPolicy.supported
     ? {
         signal: "factory-orchestrator-refused",
@@ -46,10 +46,10 @@ export const refusal = (policy: ProviderAdapterV2RuntimePolicy) =>
     : undefined;
 
 export const applyBinding = (
-  policy: ProviderAdapterV2RuntimePolicy,
+  policy: ProviderAdapterRuntimePolicy,
   bound: boolean,
   driver: string | undefined,
-): ProviderAdapterV2RuntimePolicy =>
+): ProviderAdapterRuntimePolicy =>
   bound
     ? {
         cwd: policy.cwd,

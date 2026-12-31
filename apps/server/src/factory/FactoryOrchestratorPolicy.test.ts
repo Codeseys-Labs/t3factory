@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { claudeRuntimeQueryPolicyForRuntimePolicy } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { claudeRuntimeQueryPolicyForRuntimePolicy } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { applyBinding, permitsTool } from "./FactoryOrchestratorPolicy.ts";
 
 const normal = { runtimeMode: "full-access", interactionMode: "plan", cwd: "/project" } as const;

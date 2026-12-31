@@ -220,6 +220,11 @@
       "rt is missing from this T3 Code build: the packaged Lin": 1
     }
   },
+  "apps/desktop/src/wsl/wslCliCommand.ts": {
+    "brand": {
+      "echo \"T3 Code has not started its ser": 1
+    }
+  },
   "apps/mobile/src/components/BrandMark.tsx": {
     "brand": {
       "T3 Code": 1
@@ -315,10 +320,25 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/threads/ThreadQueueControl.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/threads/ThreadRouteScreen.tsx": {
+    "brand": {
+      "T3 Code": 2
+    }
+  },
   "apps/mobile/src/features/threads/useFileChipShare.ts": {
     "preserve": {
       "Movies/T3 Code": 1,
       "Pictures/T3 Code": 1
+    }
+  },
+  "apps/mobile/src/features/threads/useStartSideChat.ts": {
+    "brand": {
+      "T3 Code": 1
     }
   },
   "apps/mobile/src/lib/authClientMetadata.ts": {
@@ -356,6 +376,9 @@
   "apps/server/src/auth/McpOAuth.ts": {
     "preserve": {
       "T3 Code": 1
+    },
+    "brand": {
+      "This T3 Code server doesn't recogniz": 1
     }
   },
   "apps/server/src/background/KeepAwake.ts": {
@@ -365,7 +388,22 @@
   },
   "apps/server/src/binCli.ts": {
     "brand": {
-      "Run T3 Code in this terminal and op": 1
+      "Bridge T3 Code's MCP endpoint to stdio": 1,
+      "Call one T3 Code MCP tool from an ACP ag": 1,
+      "Inspect this T3 Code data directory and repa": 1,
+      "Investigate a T3 Code problem on this machine": 1,
+      "Manage the T3 Code background service.": 1,
+      "Run T3 Code in this terminal and op": 1,
+      "Run T3 Code in this terminal withou": 1,
+      "Run T3 Code in this terminal, with": 1,
+      "ing token for a running T3 Code server and print it as": 1,
+      "ironment, or link other T3 Code environments so agents": 1,
+      "p remote access and the T3 Code background service.": 1,
+      "p remote access and the T3 Code background service. Acc": 1,
+      "project in the running T3 Code desktop app.": 1
+    },
+    "mention": {
+      "Send feedback about T3 Code to the T3 team. Set Age": 1
     }
   },
   "apps/server/src/cli/acpMcpBridge.ts": {
@@ -388,15 +426,22 @@
       "lready using every port T3 Code tried. Pass --port or s": 1
     }
   },
+  "apps/server/src/cli/browser.ts": {
+    "brand": {
+      "Opened in T3 Code's browser. If the page": 1
+    }
+  },
   "apps/server/src/cli/config.ts": {
     "brand": {
-      "A T3 Code server is already runni": 1,
-      "Explicit T3 Code data directory; runtime": 1
+      "A T3 Code server is already runni": 1
     }
   },
   "apps/server/src/cli/connect.ts": {
     "brand": {
-      "A T3 Code server is already runni": 1
+      ". Start T3 Code, then retry.": 1,
+      "A T3 Code server is already runni": 1,
+      "No running T3 Code server uses": 1,
+      "d not reach the running T3 Code server.": 1
     }
   },
   "apps/server/src/cli/doctor.ts": {
@@ -414,7 +459,7 @@
   },
   "apps/server/src/cli/feedback.ts": {
     "mention": {
-      "Send feedback about T3 Code to the T3 team. Needs A": 1
+      "Send feedback about T3 Code to the T3 team. Set Age": 1
     }
   },
   "apps/server/src/cli/managedChatGptToken.ts": {
@@ -442,11 +487,16 @@
       "The T3 Code server at": 2
     }
   },
-  "apps/server/src/cli/server.ts": {
+  "apps/server/src/cli/serverCommand.ts": {
     "brand": {
       "Run T3 Code in this terminal withou": 1,
       "Run T3 Code in this terminal, with": 1,
       "ame the folder or start T3 Code from another directory.": 1
+    }
+  },
+  "apps/server/src/cli/serverFlags.ts": {
+    "brand": {
+      "Explicit T3 Code data directory; runtime": 1
     }
   },
   "apps/server/src/cli/service.ts": {
@@ -490,6 +540,7 @@
       "No running T3 Code server uses": 1,
       "This T3 Code server has no": 1,
       "estions. Answer them in T3 Code.": 2,
+      "ot answer. Answer it in T3 Code.": 1,
       "r an answer. Open it in T3 Code to respond.": 1,
       "tool. Update T3 Code, then retry.": 1
     }
@@ -527,6 +578,12 @@
   "apps/server/src/cli/updateProgress.ts": {
     "brand": {
       "Extracting T3 Code...": 1
+    }
+  },
+  "apps/server/src/cli/usage.ts": {
+    "brand": {
+      "sage requires a running T3 Code server. Start t3 or sel": 1,
+      "usage from the running T3 Code server. Check that it i": 1
     }
   },
   "apps/server/src/cloud/ConnectReachability.ts": {
@@ -574,6 +631,11 @@
       "ote updates require the T3 Code background service. Run": 1
     }
   },
+  "apps/server/src/cloud/servicePreflight.ts": {
+    "brand": {
+      ", in a terminal outside T3 Code, stop the service, copy": 1
+    }
+  },
   "apps/server/src/desktopUpdate/DesktopAppUpdate.ts": {
     "brand": {
       "Could not reach the T3 Code desktop app on this mac": 1,
@@ -608,12 +670,13 @@
   },
   "apps/server/src/feedback/FeedbackReport.ts": {
     "preserve": {
-      "k is off. Turn it on in T3 Code under Settings > Labs,": 1
+      "k is off. Turn it on in T3 Code under Settings > Mainte": 1
     }
   },
   "apps/server/src/httpResponseErrorGuard.ts": {
     "brand": {
-      "Starting T3 Code…": 1,
+      "<h1>Starting T3 Code…</h1><p>The app opens w": 1,
+      "a lot of chat history. T3 Code opens when it's done.": 1,
       "ent=\"1\"><title>Starting T3 Code</title><style>:root{col": 1
     }
   },
@@ -678,6 +741,17 @@
       "lity, or anything about T3 Code the user asks you to se": 1
     }
   },
+  "apps/server/src/mcp/toolkits/homeWidgets/handlers.ts": {
+    "preserve": {
+      "e Home Screen, adds the T3 Code widget, and picks this": 1,
+      "le. It updates when the T3 Code app syncs.": 1
+    }
+  },
+  "apps/server/src/mcp/toolkits/homeWidgets/tools.ts": {
+    "preserve": {
+      "'s Home Screen with the T3 Code mobile app. Without `id": 1
+    }
+  },
   "apps/server/src/mcp/toolkits/issues/tools.ts": {
     "preserve": {
       "an issue to a thread so T3 Code shows it beside the thr": 1
@@ -695,7 +769,7 @@
   },
   "apps/server/src/mcp/toolkits/theme/tools.ts": {
     "preserve": {
-      "Read T3 Code's own themes and the gu": 1,
+      "Read T3 Code's own themes, sidebar r": 1,
       "Restyle T3 Code itself, only when the u": 1
     }
   },
@@ -717,8 +791,9 @@
       "ts terminal pane, which T3 Code cannot show. Disable th": 1
     }
   },
-  "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts": {
+  "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts": {
     "brand": {
+      "for this call only. T3 Code couldn't save the proje": 1,
       "that T3 Code can't open.": 1
     }
   },
@@ -751,7 +826,8 @@
   },
   "apps/server/src/orchestration-v2/RestartBackgroundNote.ts": {
     "preserve": {
-      "Note: T3 Code stopped your previous t": 1
+      "Note: T3 Code stopped your previous t": 1,
+      "ng these pull requests. T3 Code will not wake you on th": 1
     }
   },
   "apps/server/src/orchestration-v2/RestartContinuation.ts": {
@@ -819,7 +895,7 @@
   },
   "apps/server/src/peer/handoff/ThreadHandoff.ts": {
     "brand": {
-      "Update T3 Code on the other machine be": 1
+      "Update T3 Code on the other machine be": 2
     }
   },
   "apps/server/src/persistence/DatabaseMaintenance.ts": {
@@ -974,6 +1050,11 @@
       "T3 Code": 1
     }
   },
+  "apps/server/src/provider/acp/AntigravityPromptFailure.ts": {
+    "brand": {
+      "on the machine running T3 Code before retrying.": 1
+    }
+  },
   "apps/server/src/provider/providerCompatibility.ts": {
     "brand": {
       "compatibility with this T3 Code release.": 1,
@@ -1055,6 +1136,7 @@
   "apps/web/index.html": {
     "brand": {
       "<title>T3 Code</title>": 1,
+      "a lot of chat history. T3 Code opens when it's done.": 1,
       "le-touch-icon.png\" alt=\"T3 Code\" />": 1,
       "shell-card\" aria-label=\"T3 Code splash screen\">": 1
     }
@@ -1073,6 +1155,11 @@
   "apps/web/src/components/chat/TimelineAssistantRows.tsx": {
     "brand": {
       "T3 Code": 2
+    }
+  },
+  "apps/web/src/components/chat/TimelineUserMessageRow.tsx": {
+    "brand": {
+      "T3 Code": 1
     }
   },
   "apps/web/src/components/chat/turnDetailAnnouncement.ts": {
@@ -1185,6 +1272,11 @@
       "om nodejs.org), restart T3 Code, then retry.": 1
     }
   },
+  "packages/contracts/src/editor.ts": {
+    "brand": {
+      "cannot open because the T3 Code server runs outside the": 1
+    }
+  },
   "packages/contracts/src/managedPolicy.ts": {
     "brand": {
       "manages T3 Code updates.": 1
@@ -1272,7 +1364,10 @@
       "## T3 Code orchestration Ordinary": 1,
       "asks by name to restyle T3 Code itself means the app th": 1,
       "ays they are working on T3 Code's source, or on a proje": 1,
+      "by name to change what T3 Code's own sidebar thread ro": 1,
+      "heme_set` also arranges T3 Code's own sidebar thread ro": 1,
       "is mode as active until T3 Code supplies a different in": 2,
+      "ked: you are running in T3 Code": 1,
       "nging an MCP server for T3 Code's agents: `t3_mcp_serve": 1
     }
   },
@@ -1361,6 +1456,11 @@
   "packages/provider-opencode/src/server/textGeneration.ts": {
     "preserve": {
       "T3 Code": 1
+    }
+  },
+  "packages/provider-opencode/src/server/usageLimits.ts": {
+    "brand": {
+      "T3 Code could not read the Open": 1
     }
   },
   "packages/provider-opencode/src/server/v2/adapter.ts": {

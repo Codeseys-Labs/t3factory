@@ -277,17 +277,7 @@ describe("P11-2 the unavailable stand-ins", () => {
           PlatformCrypto.layer,
           ServerConfig.layerTest(baseDir, baseDir),
           ServerSettings.layerTest(),
-          Layer.succeed(
-            Net.NetService,
-            Net.NetService.of({
-              canListenOnHost: () => Effect.succeed(true),
-              probeListenOnHost: () => Effect.succeed(true),
-              isPortAvailableOnLoopback: () => Effect.succeed(true),
-              hasListenerOnHost: () => Effect.succeed(false),
-              reserveLoopbackPort: () => Effect.succeed(0),
-              findAvailablePort: () => Effect.succeed(0),
-            }),
-          ),
+          Net.layer,
           Layer.succeed(
             HttpClient.HttpClient,
             HttpClient.make(() => Effect.die(new Error("no request expected"))),

@@ -1790,6 +1790,103 @@ it("withdraws an open retry closure question cleanly without cancelling, and re-
   );
 });
 
+it("keeps an open closure question when a completed task becomes active again mid-tick", () => {
+  const firstIssue = issue("104", { login: "mallory" });
+  const raceIssue = issue("105");
+  let openRows: ReadonlyArray<WorkflowForge.Issue> = [firstIssue, raceIssue];
+  let reactivateDuringRead: Effect.Effect<void> = Effect.void;
+  return withWorld(
+    {
+      ...script(() => openRows),
+      readIssue: (address) =>
+        Effect.gen(function* () {
+          const url = "url" in address ? address.url : "";
+          if (url === firstIssue.url) {
+            yield* reactivateDuringRead;
+            return issueDetailOf(firstIssue, "open");
+          }
+          if (url === raceIssue.url) {
+            return issueDetailOf(raceIssue, "closed");
+          }
+          return yield* new WorkflowForge.WorkflowForgeError({ reason: "not found" });
+        }),
+    },
+    (world) =>
+      world.server(
+        Effect.fnUntraced(function* (workflows) {
+          yield* workflows.storeSet(bindingKey(PROJECT), binding({ authors: ["octo"] }));
+          yield* workflows.storeSet(stampKey(PROJECT), { v: 1, since: SINCE });
+          const captured = decodeTick(
+            (yield* tick(world, workflows, "capture-104-105")).result,
+          ).captured;
+          const raceTaskId = onlyOf(captured.filter((entry) => entry.issueKey === "105")).taskId;
+          const raceAttemptRunId = decodeAttempt(
+            (yield* workflows.stored(`factory/v1/attempt/${raceTaskId}/`))[0]?.value,
+          ).runId;
+          yield* world.question(workflows, raceAttemptRunId);
+          yield* workflows.answer(raceAttemptRunId, "approve-plan", { choice: "Start" });
+          const child = yield* world.child(workflows, raceAttemptRunId, 0);
+          yield* world.question(workflows, child.runId);
+
+          openRows = [firstIssue];
+          yield* tick(world, workflows, "close-105");
+          const closure105 = onlyOf(
+            (yield* workflows.list()).filter((run) => run.workflow === "factory-intake-closure"),
+          );
+          const ask105 = yield* world.question(workflows, closure105.runId);
+
+          yield* workflows.answer(child.runId, "accept", { choice: "Accept" });
+          const done105 = yield* world.ended(workflows, raceAttemptRunId);
+          expect(done105.status).toBe("completed");
+
+          openRows = [];
+          let reactivated = false;
+          reactivateDuringRead = Effect.gen(function* () {
+            if (reactivated) return;
+            reactivated = true;
+            const [stored] = yield* workflows.stored(`factory/v1/task/${raceTaskId}`);
+            if (
+              typeof stored?.value !== "object" ||
+              stored.value === null ||
+              !("rev" in stored.value) ||
+              typeof stored.value.rev !== "number"
+            ) {
+              throw new Error(`Expected stored task ${raceTaskId}`);
+            }
+            const movedAt = DateTime.formatIso(
+              DateTime.add(DateTime.makeUnsafe(done105.endedAt ?? AT), { minutes: 1 }),
+            );
+            yield* workflows.storeSet(`factory/v1/task/${raceTaskId}`, {
+              ...stored.value,
+              rev: stored.value.rev + 1,
+              lane: "ready",
+              laneSetAt: movedAt,
+              updatedAt: movedAt,
+            });
+          }).pipe(Effect.orDie);
+
+          yield* tick(world, workflows, "mid-tick-reactivate-105");
+          expect(reactivated).toBe(true);
+          expect((yield* workflows.get(ask105.runId)).run.endedAt).toBeNull();
+          expect(
+            (yield* workflows.stored(`factory/v1/task/${raceTaskId}`))[0]?.value,
+          ).toMatchObject({
+            lane: "ready",
+            issueClosedAt: expect.stringMatching(ISO),
+          });
+          expect((yield* tick(world, workflows, "after-mid-tick-dedupes")).status).toBe("skipped");
+          expect((yield* workflows.get(ask105.runId)).run.endedAt).toBeNull();
+
+          yield* workflows.answer(ask105.runId, ask105.name, { choice: "Done" });
+          expect((yield* world.ended(workflows, ask105.runId)).result).toEqual({
+            taskId: raceTaskId,
+            outcome: "done",
+          });
+        }),
+      ),
+  );
+});
+
 it("bounds closure lookups and visits every missing issue across ticks", () => {
   const rows = Array.from({ length: 12 }, (_, i) => issue(String(i + 1)));
   let listed = true;

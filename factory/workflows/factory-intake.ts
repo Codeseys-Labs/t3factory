@@ -259,6 +259,8 @@ const RESOLVED_CLOSURE_REASON = "Task already resolved.";
 const RESOLVED_CLOSURE_TAGS = new Set(["outcome:done", "outcome:dropped", "outcome:resolved"]);
 const closureRunKey = (taskId: string, observedAt: string) =>
   `intake-closure/${taskId}/${observedAt}`;
+const resolvedWithdrawalKey = (taskId: string, questionName: string) =>
+  `factory/v1/intake-closure-resolved/${taskId}/${questionName}`;
 const closureSequence = (baseKey: string, key: string) => {
   if (key === baseKey) return 0;
   const suffix = key.startsWith(`${baseKey}/`) ? Number(key.slice(baseKey.length + 1)) : Number.NaN;
@@ -393,7 +395,8 @@ const factoryIntakeClosure = workflow(
         ? [{ label: input.displayKey.trim() || "Issue", url: input.issueUrl }]
         : undefined;
     for (let round = 0; ; round++) {
-      const answer = yield* ask(closureQuestionName(round), {
+      const questionName = closureQuestionName(round);
+      const answer = yield* ask(questionName, {
         title:
           round === 0
             ? `T-${input.number} ${input.title}: ${input.displayKey} closed on the tracker`
@@ -414,8 +417,20 @@ const factoryIntakeClosure = workflow(
         const resolved = yield* step(
           round === 0 ? "withdrawn" : `withdrawn/x${round}`,
           { returns: Schema.Boolean },
-          Effect.flatMap(readTask(input.taskId), (found) =>
-            Option.isNone(found) ? Effect.succeed(false) : isTaskResolved(found.value),
+          store.transaction(
+            Effect.gen(function* () {
+              const marker = store.entry(
+                resolvedWithdrawalKey(input.taskId, questionName),
+                Schema.Boolean,
+              );
+              const byResolution = Option.getOrElse(yield* marker.get, () => false);
+              if (byResolution) {
+                yield* marker.delete;
+                return true;
+              }
+              const found = yield* readTask(input.taskId);
+              return Option.isNone(found) ? false : yield* isTaskResolved(found.value);
+            }),
           ),
         );
         yield* tags([
@@ -506,6 +521,7 @@ const startClosureAsk = Effect.fn("factoryIntake.startClosureAsk")(function* (
 const closePendingAsks = Effect.fn("factoryIntake.closePendingAsks")(function* (
   taskId: string,
   reason: string,
+  forResolution = false,
 ) {
   const pending = yield* runs({
     workflow: factoryIntakeClosure,
@@ -514,8 +530,13 @@ const closePendingAsks = Effect.fn("factoryIntake.closePendingAsks")(function* (
   for (const entry of pending) {
     if (entry.endedAt !== null) continue;
     const name = isClosureQuestionName(entry.detail) ? entry.detail : CLOSURE_QUESTION;
+    const marker = store.entry(resolvedWithdrawalKey(taskId, name), Schema.Boolean);
+    if (forResolution) yield* marker.set(true);
     const withdrawn = yield* withdraw({ run: entry.id, name, reason });
-    if (withdrawn === "not_open") yield* cancel(entry.id, reason);
+    if (withdrawn === "not_open") {
+      if (forResolution) yield* marker.delete;
+      yield* cancel(entry.id, reason);
+    }
   }
 });
 
@@ -559,47 +580,82 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
   let changed = 0;
   for (let index = 0; index < candidates.length; index++) {
     const { key, taskId } = candidates[(startOffset + index) % candidates.length]!;
-    const task = tasksById.get(taskId);
+    let task = tasksById.get(taskId);
     if (task === undefined || task.projectId !== projectId || task.source._tag !== "issue") {
       if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Task no longer open.");
       continue;
     }
     if (task.lane === "done" || task.lane === "dropped") {
-      if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, RESOLVED_CLOSURE_REASON);
-      continue;
+      if (!hasOpenClosure(taskId)) continue;
+      const latest = yield* readTask(taskId);
+      if (
+        Option.isNone(latest) ||
+        latest.value.projectId !== projectId ||
+        latest.value.source._tag !== "issue"
+      ) {
+        yield* closePendingAsks(taskId, "Task no longer open.");
+        continue;
+      }
+      if (yield* isTaskResolved(latest.value)) {
+        yield* closePendingAsks(taskId, RESOLVED_CLOSURE_REASON, true);
+        continue;
+      }
+      task = latest.value;
     }
-    const { url, displayKey } = task.source;
-    const comparable = comparableIssueUrl(url);
+    if (task.source._tag !== "issue") continue;
+    let { url, displayKey } = task.source;
+    let comparable = comparableIssueUrl(url);
     if (open.has(comparable) && task.issueClosedAt === undefined && !hasOpenClosure(taskId)) {
       continue;
     }
-    const completedAt = yield* latestCompletedAttemptEnd(task);
+    let completedAt = yield* latestCompletedAttemptEnd(task);
     if (completedAt !== undefined && task.laneSetAt <= completedAt) {
-      let cleared = false;
-      if (task.issueClosedAt !== undefined) {
-        cleared = yield* store.transaction(
-          Effect.gen(function* () {
-            const latest = yield* readTask(taskId);
-            if (
-              Option.isNone(latest) ||
-              latest.value.rev !== task.rev ||
-              latest.value.lane === "done" ||
-              latest.value.lane === "dropped" ||
-              latest.value.issueClosedAt === undefined ||
-              !(yield* isTaskResolved(latest.value))
-            ) {
-              return false;
-            }
+      if (task.issueClosedAt === undefined && !hasOpenClosure(taskId)) continue;
+      const resolution = yield* store.transaction(
+        Effect.gen(function* () {
+          const latest = yield* readTask(taskId);
+          if (
+            Option.isNone(latest) ||
+            latest.value.projectId !== projectId ||
+            latest.value.source._tag !== "issue"
+          ) {
+            return { state: "deleted" as const };
+          }
+          if (!(yield* isTaskResolved(latest.value))) {
+            return { state: "active" as const, task: latest.value };
+          }
+          let cleared = false;
+          if (
+            latest.value.lane !== "done" &&
+            latest.value.lane !== "dropped" &&
+            latest.value.issueClosedAt !== undefined
+          ) {
             yield* clearResolvedClosureStamp(latest.value);
-            return true;
-          }),
-        );
-        if (cleared) changed++;
+            cleared = true;
+          }
+          return { state: "resolved" as const, cleared };
+        }),
+      );
+      if (resolution.state === "deleted") {
+        if (hasOpenClosure(taskId)) yield* closePendingAsks(taskId, "Task no longer open.");
+        continue;
       }
-      if (cleared || hasOpenClosure(taskId)) {
-        yield* closePendingAsks(taskId, RESOLVED_CLOSURE_REASON);
+      if (resolution.state === "resolved") {
+        if (resolution.cleared) changed++;
+        if (resolution.cleared || hasOpenClosure(taskId)) {
+          yield* closePendingAsks(taskId, RESOLVED_CLOSURE_REASON, true);
+        }
+        continue;
       }
-      continue;
+      task = resolution.task;
+      if (task.source._tag !== "issue") continue;
+      url = task.source.url;
+      displayKey = task.source.displayKey;
+      comparable = comparableIssueUrl(url);
+      if (open.has(comparable) && task.issueClosedAt === undefined && !hasOpenClosure(taskId)) {
+        continue;
+      }
+      completedAt = yield* latestCompletedAttemptEnd(task);
     }
     let closed = false;
     if (!open.has(comparable)) {

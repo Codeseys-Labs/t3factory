@@ -82,6 +82,11 @@ jobs:
             echo "skip=fork PR (secrets are not used on forks)" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          pr_author=$(jq -r .user.login <<<"$pr_json")
+          if [ "$pr_author" = "dependabot[bot]" ]; then
+            echo "skip=Dependabot PR (skipped by policy)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           head=$(jq -r .head.sha <<<"$pr_json")
           base_ref=$(jq -r .base.ref <<<"$pr_json")
           base=$(gh api "repos/$REPO/compare/${base_ref}...${head}" --jq .merge_base_commit.sha)
@@ -114,6 +119,8 @@ jobs:
           opts=(--no-ext-diff --no-textconv --no-renames --no-color --src-prefix=a/ --dst-prefix=b/)
           git -C repo.git diff "${opts[@]}" "$BASE" "$HEAD" -- > work/changes.diff
           git -C repo.git diff "${opts[@]}" --numstat "$BASE" "$HEAD" -- > work/numstat.txt
+          # Files that exist at head, kept outside work/ so the container cannot change the list.
+          git -C repo.git diff "${opts[@]}" --name-only -z --diff-filter=d "$BASE" "$HEAD" -- > head-files.txt
           bytes=$(stat -c %s work/changes.diff); files=$(wc -l < work/numstat.txt)
           skipped=$(awk -F'\t' '$1=="-"{print $3}' work/numstat.txt | paste -sd, -)
           echo "bytes=$bytes" >> "$GITHUB_OUTPUT"; echo "files=$files" >> "$GITHUB_OUTPUT"
@@ -180,9 +187,13 @@ jobs:
           python3 - <<'PY'
           import json, os, re
           from pathlib import Path
+          from urllib.parse import quote
           env = os.environ
           head, base = env["HEAD"], env["BASE"]
           LIMIT = 60000  # GitHub caps comments at 65536 chars
+          def code(text, limit):
+              # A code span keeps `$`, brackets and mentions in untrusted paths literal.
+              return "`" + (re.sub(r"[`\x00-\x1f\x7f\ud800-\udfff]", "", text).strip()[:limit] or "?") + "`"
           lines = ["<!-- pr-agent-review -->", "## PR-Agent review (advisory)", ""]
           if env.get("OK") == "true":
               md = Path("work/review.md").read_text(encoding="utf-8", errors="replace")
@@ -193,7 +204,7 @@ jobs:
               # code like `List<String>` or `#include <x>` survives intact.
               tag = re.compile(r"<(?!/?(details|summary|br|code|pre|strong|em|b|i|table|tr|td|th|thead|tbody)\b)/?[A-Za-z][^>]*>")
               parts = re.split(r"(```.*?```|`[^`\n]*`)", md, flags=re.S)
-              md = "".join(p if i % 2 else tag.sub("", p) for i, p in enumerate(parts))
+              md = "".join(p if i % 2 else tag.sub("", p).replace("<!--", "&lt;!--") for i, p in enumerate(parts))
               md = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", md)
               md = re.sub(r"(?<![\w`])@(?=[A-Za-z0-9])", "@\u200b", md)
               if len(md) > 45000:
@@ -208,19 +219,23 @@ jobs:
               rv = data.get("review")
               issues = rv.get("key_issues_to_review") if isinstance(rv, dict) else []
               if isinstance(issues, list) and issues:
+                  head_files = set(Path("head-files.txt").read_text(encoding="utf-8", errors="replace").split("\0"))
                   lines += ["", "**Findings by location**", ""]
                   for it in issues[:15]:
                       if not isinstance(it, dict):
                           continue
-                      f = re.sub(r"[^\w./+-]", "", str(it.get("relevant_file", "")).strip())[:200]
+                      f = str(it.get("relevant_file", "")).strip()
                       s, e = it.get("start_line"), it.get("end_line")
                       s = s if isinstance(s, int) and not isinstance(s, bool) and s > 0 else None
                       e = e if isinstance(e, int) and not isinstance(e, bool) and e > 0 else None
                       rng = (f"L{s}" + (f"-L{e}" if e and e != s else "")) if s else ""
                       title = re.sub(r"[\[\]<>@`|]", "", str(it.get("issue_header", "")).strip())[:120]
                       sev = re.search(r"\b(Critical|High|Medium|Low)\b", str(it.get("issue_content", ""))[:80], re.I)
-                      link = f"https://github.com/{env['REPO']}/blob/{head}/{f}" + (f"#{rng}" if rng else "")
-                      lines.append(f"- **{sev.group(1).capitalize() if sev else 'Unrated'}** [{f}{':' + rng if rng else ''}]({link}): {title}")
+                      where = code(f, 200) + (f":{rng}" if rng else "")
+                      if f and f in head_files:
+                          url = f"https://github.com/{env['REPO']}/blob/{head}/{quote(f, safe='/')}" + (f"#{rng}" if rng else "")
+                          where = f"[{where}]({url})"
+                      lines.append(f"- **{sev.group(1).capitalize() if sev else 'Unrated'}** {where}: {title}")
               usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
               cov = data.get("coverage") if isinstance(data.get("coverage"), dict) else {}
               _nr, _pr = cov.get("files_not_reviewed"), cov.get("files_partially_reviewed")
@@ -232,10 +247,9 @@ jobs:
                         f"{env['FILES']} file(s), coverage {status} · {env.get('SECONDS_TAKEN','?')} s · "
                         f"{usage.get('total_tokens','?')} tokens · [run]({env['RUN_URL']})</sub>"]
               if partial:
-                  names = [re.sub(r"[^\w./+-]", "", str(p))[:200] for p in partial]
-                  lines.append(f"<sub>Not fully reviewed: {', '.join(names)[:500]}</sub>")
+                  lines.append(f"<sub>Not fully reviewed: {code(', '.join(map(str, partial)), 500)}</sub>")
               if env.get("SKIPPED"):
-                  lines.append(f"<sub>Binary files skipped: {re.sub(r'[^\w./+,-]', '', env['SKIPPED'])[:500]}</sub>")
+                  lines.append(f"<sub>Binary files skipped: {code(env['SKIPPED'], 500)}</sub>")
               lines.append("<sub>Advisory only: no findings is not a clean bill of health. Re-run: add the `pr-agent-review` label, or run the workflow manually.</sub>")
           else:
               lines += [f"Review not produced for `{(head or 'this PR')[:10]}`: {env.get('REASON') or 'unknown error'}.",
@@ -260,6 +274,10 @@ jobs:
     if: always() && needs.review.outputs.pr != '' && needs.review.result != 'cancelled'
     runs-on: ${{ vars.CI_AUX_GITHUB_HOSTED == 'true' && 'ubuntu-24.04' || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 3
+    # Serialized so overlapping runs cannot both find no sticky comment and post two.
+    concurrency:
+      group: pr-agent-comment-${{ needs.review.outputs.pr }}
+      cancel-in-progress: false
     permissions:
       pull-requests: write
     steps:

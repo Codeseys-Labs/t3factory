@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { it, expect } from "@effect/vitest";
 import {
-  ClaudeSettings,
   ThreadId,
   ProjectId,
   RunId,
@@ -12,7 +11,8 @@ import {
   MessageId,
   NodeId,
   ProviderSessionId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SecureRandom from "effect/crypto/SecureRandom";

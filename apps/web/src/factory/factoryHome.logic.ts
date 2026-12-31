@@ -1,5 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId, ServerLifecycleWelcomePayload } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerLifecycleWelcomePayload } from "@t3tools/contracts/server";
 
 export const DEFAULT_HOME = "work";
 

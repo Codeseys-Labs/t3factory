@@ -1,12 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  type FactoryTaskSummary,
-  type ProjectId,
-  type WorkflowQuestion,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+import { EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
+import type { WorkflowQuestion, WorkflowRun } from "@t3tools/contracts/workflow";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { part, plural, Plural, T, useGT, Var } from "gt-react";
 import { BotIcon, KanbanIcon, NetworkIcon, PlusIcon, RssIcon } from "lucide-react";

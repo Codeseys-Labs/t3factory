@@ -1,4 +1,4 @@
-import type { FactoryProxyStatus as Status } from "@t3tools/contracts";
+import type { FactoryProxyStatus as Status } from "@t3tools/contracts/factory";
 import * as Redacted from "effect/Redacted";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -10,9 +10,9 @@ import {
   FactoryReceipt,
   FactoryReviewRound,
   FactoryTask,
-  PullRequestDetail,
-  type WorkflowRunsSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { WorkflowRunsSnapshot } from "@t3tools/contracts/workflow";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

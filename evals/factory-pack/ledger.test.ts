@@ -1,12 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The evaluation uses real files and subprocesses in a temporary workspace.
 import * as NodeCrypto from "node:crypto";
 
-import {
-  FactoryReviewRound,
-  type FactoryReviewFinding,
-  type PullRequestDetail,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+import { FactoryReviewRound, type FactoryReviewFinding } from "@t3tools/contracts/factory";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { WorkflowRun } from "@t3tools/contracts/workflow";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import { type ProjectId, type ThreadId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import type { unhandled } from "effect/Types";
 import * as Fiber from "effect/Fiber";

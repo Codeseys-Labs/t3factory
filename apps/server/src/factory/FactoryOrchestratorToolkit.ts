@@ -1,10 +1,10 @@
 import {
-  OrchestratorMcpFailure,
   FactoryOrchestratorWorkflowInput,
   FactoryOrchestratorRepositoryInput,
   FactoryOrchestratorRelationshipInput,
   FactoryOrchestratorOpinionInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { Tool, Toolkit, McpSchema } from "effect/ai";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Schema from "effect/Schema";

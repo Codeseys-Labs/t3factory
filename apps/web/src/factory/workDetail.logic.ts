@@ -2,7 +2,7 @@ import type {
   FactoryReviewFinding,
   FactoryReviewRound,
   FactoryTaskSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 
 import type { WorkCard } from "./workBoard.logic";
 

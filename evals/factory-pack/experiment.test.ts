@@ -5,7 +5,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { FactoryArtifact, FactoryReceipt, FactoryTask } from "@t3tools/contracts";
+import { FactoryArtifact, FactoryReceipt, FactoryTask } from "@t3tools/contracts/factory";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

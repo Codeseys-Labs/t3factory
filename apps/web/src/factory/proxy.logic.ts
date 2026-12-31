@@ -2,7 +2,7 @@ import {
   FACTORY_PROXY_KEY_PATTERN,
   type FactoryProxyInstallInput,
   type FactoryProxyStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 import * as Redacted from "effect/Redacted";
 
 type ProxyCommand = "install" | "start" | "stop" | "uninstall";

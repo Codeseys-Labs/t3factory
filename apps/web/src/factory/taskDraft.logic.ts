@@ -1,4 +1,4 @@
-import type { FactoryTask, FactoryTaskPatch } from "@t3tools/contracts";
+import type { FactoryTask, FactoryTaskPatch } from "@t3tools/contracts/factory";
 
 /** The task fields a person edits as text. */
 export type TaskDraftField = "title" | "description" | "assignee";

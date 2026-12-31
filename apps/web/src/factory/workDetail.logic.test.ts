@@ -2,8 +2,8 @@ import type {
   FactoryReviewFinding,
   FactoryReviewRound,
   FactoryTaskSummary,
-  WorkflowRun,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import type { WorkflowRun } from "@t3tools/contracts/workflow";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveWorkCards } from "./workBoard.logic";

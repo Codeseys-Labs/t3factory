@@ -5,15 +5,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   FactorySignalCandidate,
   FactorySignalFailure,
   FactorySignalFeed,
   FactorySignalFeedView,
   FactoryTaskSummary,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 import { msg, Plural, T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 

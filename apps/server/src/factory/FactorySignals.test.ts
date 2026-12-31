@@ -2,9 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   FACTORY_CLIENT_GUARDED_RPC_SCOPES,
   FACTORY_RPC_AGGREGATES,
   FACTORY_RPC_READ_SCOPES,
@@ -13,8 +13,7 @@ import {
   type FactorySignalFeed,
   type FactorySignalFeedState,
   type FactoryTaskError,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,5 @@
-import { FACTORY_ORCHESTRATOR_REFUSAL, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { FACTORY_ORCHESTRATOR_REFUSAL } from "@t3tools/contracts/factory";
 import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

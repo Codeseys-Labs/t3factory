@@ -1,4 +1,5 @@
-import type { FactoryTaskSummary, WorkflowQuestion, WorkflowRun } from "@t3tools/contracts";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
+import type { WorkflowQuestion, WorkflowRun } from "@t3tools/contracts/workflow";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -10,17 +10,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   applyFactoryTasksUpdate,
-  type EnvironmentId,
   FACTORY_WS_METHODS,
   type FactoryProxyRefusal,
   type FactoryProxyStatus,
   type FactorySignalCandidate,
   type FactoryTasksSnapshot,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
 import * as Option from "effect/Option";

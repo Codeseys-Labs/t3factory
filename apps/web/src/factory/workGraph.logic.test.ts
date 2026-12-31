@@ -1,4 +1,4 @@
-import type { FactoryTaskSummary } from "@t3tools/contracts";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { WorkCard } from "./workBoard.logic";

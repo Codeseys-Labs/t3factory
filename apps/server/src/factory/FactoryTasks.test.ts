@@ -1,24 +1,21 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  CommandId,
-  type FactoryArtifact,
-  type FactoryAttempt,
-  type FactoryNote,
-  type FactoryReceipt,
-  type FactoryReviewRound,
-  type FactoryTask,
-  type FactoryTaskCreateInput,
-  type FactoryTaskError,
-  type FactoryTaskPatch,
-  type FactoryTasksUpdate,
-  ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  ThreadId,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+import { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  FactoryArtifact,
+  FactoryAttempt,
+  FactoryNote,
+  FactoryReceipt,
+  FactoryReviewRound,
+  FactoryTask,
+  FactoryTaskCreateInput,
+  FactoryTaskError,
+  FactoryTaskPatch,
+  FactoryTasksUpdate,
+} from "@t3tools/contracts/factory";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { WorkflowRun } from "@t3tools/contracts/workflow";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -42,7 +39,7 @@ import * as OrchestratorPolicy from "./FactoryOrchestratorPolicy.ts";
 import { ProviderSessionManagerV2 } from "../orchestration-v2/ProviderSessionManager.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import * as ProviderRegistry from "../provider/ProviderInstanceRegistry.ts";
-import type { OrchestrationV2AppThread } from "@t3tools/contracts";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ProcessRunner from "../processRunner.ts";

@@ -1,6 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { managedCapabilityDenial, type ManagedPolicySummary } from "@t3tools/contracts";
+import {
+  managedCapabilityDenial,
+  type ManagedPolicySummary,
+} from "@t3tools/contracts/managedPolicy";
 import { managedPolicyPath, readManagedPolicyFile } from "@t3tools/shared/managedPolicyFile";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as Effect from "effect/Effect";

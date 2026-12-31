@@ -355,7 +355,7 @@ Give each environment its own hostname and serve it at the root (`https://<host>
 ### Docker Compose or systemd with Caddy
 
 - **Docker Compose.** From `factory/self-host/`, copy `.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Pre-create `./state` and `./projects` inside `factory/self-host/` owned by `10001:10001` (`chmod 700 state`), then run `docker compose up -d` from that directory. The Compose file mounts `./managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
-- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects`, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and edit `factory/self-host/Caddyfile` to replace `{$T3_HOST:t3.example.net}` with your hostname (or set `T3_HOST` in the Caddy service environment) and use `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
+- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects` owned by `t3:t3` so the service can write project checkouts there, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and edit `factory/self-host/Caddyfile` to replace `{$T3_HOST:t3.example.net}` with your hostname (or set `T3_HOST` in the Caddy service environment) and use `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
 
 ### Managed policy and verification
 
@@ -389,7 +389,7 @@ sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 pair --base-dir /var/li
 
 ### Backups and fencing
 
-Back up the entire base directory together (`./state` for Compose, `/var/lib/t3factory` for systemd — including `userdata`, `statev2.sqlite` and its WAL files, `secrets`, `environment-id`, recovery state, and `workflows`) while the server is stopped or with SQLite-aware snapshots. Project checkouts live separately (`./projects` for Compose, `/srv/t3/projects` for systemd): back up that directory as well, or push any unpushed work to your Git remotes first if you plan to restore checkouts from Git. Never run two active copies of one environment identity at the same time: stop and fence the old instance before promoting a restored home, and re-pair devices if a rollback could restore revoked sessions.
+Back up the entire base directory together (`./state` for Compose, `/var/lib/t3factory` for systemd — including `userdata`, `statev2.sqlite` and its WAL files, `secrets`, `environment-id`, recovery state, and `workflows`) only while the server is stopped. A live copy can capture `statev2.sqlite` and `secrets` at different moments, leaving a restored peer link missing its token file and requiring it to be linked again. Project checkouts live separately (`./projects` for Compose, `/srv/t3/projects` for systemd): back up that directory as well, or push any unpushed work to your Git remotes first if you plan to restore checkouts from Git. Never run two active copies of one environment identity at the same time: stop and fence the old instance before promoting a restored home, and re-pair devices if a rollback could restore revoked sessions.
 
 ### Scope
 

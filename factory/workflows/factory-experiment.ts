@@ -34,6 +34,7 @@ const Sha256 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
 const EVALUATOR_MAX_BYTES = 25 * 1024 * 1024;
 const LOG_TAIL_MAX = 8192;
 const MAX_ITERATIONS = 20;
+const MAX_SAFE_COST = BigInt(Number.MAX_SAFE_INTEGER);
 const UsageCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const CostUsdMicros = UsageCount.check(
   Schema.isLessThanOrEqualTo(Math.floor(Number.MAX_SAFE_INTEGER / (MAX_ITERATIONS + 1))),
@@ -46,7 +47,7 @@ const Usage = Schema.Struct({
 });
 // An evaluator (including a future orx wrapper) can emit this receipt on its final stdout line.
 const EvaluatorReceipt = Schema.Struct({
-  costUsdMicros: CostUsdMicros,
+  costUsdMicros: UsageCount,
   usage: Schema.optionalKey(Usage),
 });
 const BudgetStop = Schema.Literals(["wall-clock-limit", "cost-limit", "cost-overrun"]);
@@ -56,7 +57,7 @@ const StopReason = Schema.Union([
 ]);
 const Accounting = Schema.Struct({
   source: Schema.Literals(["not-run", "allowance", "receipt"]),
-  chargedUsdMicros: CostUsdMicros,
+  chargedUsdMicros: UsageCount,
   evaluatorMillis: Schema.NullOr(UsageCount),
   usage: Schema.NullOr(Usage),
 });
@@ -111,7 +112,11 @@ const Protocol = Schema.Struct({
     measureTimeout: boundedDuration(1, 60 * 60 * 1000),
     maxCostUsdMicros: CostUsdMicros,
     maxMeasurementCostUsdMicros: CostUsdMicros,
-  }),
+  }).check(
+    Schema.makeFilter((budget) => budget.maxMeasurementCostUsdMicros <= budget.maxCostUsdMicros, {
+      expected: "the per-measurement allowance to be at most the experiment cost cap",
+    }),
+  ),
   orx: Schema.optionalKey(Schema.Boolean),
 });
 const ROOT = Schema.Struct({ root: Schema.String });
@@ -482,10 +487,10 @@ const persistedInline = Effect.fn("factoryExperiment.writeInline")(function* (
 });
 
 type Protocol = typeof Protocol.Type;
-const budgetAdmission = (protocol: Protocol, charged: number, deadline: number, clock: number) => {
+const budgetAdmission = (protocol: Protocol, charged: bigint, deadline: number, clock: number) => {
   if (clock >= deadline) return "wall-clock-limit";
-  if (protocol.budget.maxMeasurementCostUsdMicros > protocol.budget.maxCostUsdMicros - charged)
-    return "cost-limit";
+  const { maxMeasurementCostUsdMicros, maxCostUsdMicros } = protocol.budget;
+  if (charged + BigInt(maxMeasurementCostUsdMicros) > BigInt(maxCostUsdMicros)) return "cost-limit";
   return null;
 };
 
@@ -698,7 +703,10 @@ export default workflow(
       resultsSha: Sha256,
       promotedTaskId: Schema.NullOr(Schema.String),
       stopReason: StopReason,
-      chargedUsdMicros: UsageCount,
+      chargedUsdMicros: Schema.Union([
+        UsageCount,
+        Schema.String.check(Schema.isPattern(/^[1-9]\d*$/)),
+      ]),
     }),
   },
   Effect.fn("factory-experiment.run")(function* (input, run) {
@@ -817,7 +825,7 @@ export default workflow(
       at: encodeIso(fromEpoch(sealedAt)),
     };
     yield* tags(taskTags(taskId, input.projectId, "doing"));
-    const firstStop = budgetAdmission(protocol, 0, deadline, sealedAt);
+    const firstStop = budgetAdmission(protocol, 0n, deadline, sealedAt);
     const first =
       firstStop === null
         ? yield* measure(root, protocol, runId, firstDraft, null, deadline, baselineIgnored)
@@ -837,7 +845,7 @@ export default workflow(
     );
     const rows: ExperimentRow[] = [first];
     let bestRow = first;
-    let chargedUsdMicros = first.accounting.chargedUsdMicros;
+    let charged = BigInt(first.accounting.chargedUsdMicros);
     let consecutiveCrashes = 0;
     let stopReason: typeof StopReason.Type | null =
       first.budgetStop ?? (first.status === "baseline" ? null : "baseline-failed");
@@ -852,7 +860,7 @@ export default workflow(
         { limit: config.concurrency },
         Effect.gen(function* () {
           const clock = yield* step(`clock/${i}`, { returns: Schema.Number }, currentMillis);
-          const stop = budgetAdmission(protocol, chargedUsdMicros, deadline, clock);
+          const stop = budgetAdmission(protocol, charged, deadline, clock);
           if (stop !== null) return { stop } as const;
           const candidate = yield* agent.try(`candidate/${i}`, {
             thread: baseline.thread,
@@ -970,16 +978,18 @@ export default workflow(
         }),
       );
       rows.push(row);
-      chargedUsdMicros += row.accounting.chargedUsdMicros;
+      charged += BigInt(row.accounting.chargedUsdMicros);
       if (row.status === "keep") bestRow = row;
       consecutiveCrashes = row.status === "crash" ? consecutiveCrashes + 1 : 0;
       const settledAt = yield* step(`settled-at/${i}`, { returns: Schema.Number }, currentMillis);
       stopReason =
         row.budgetStop ??
-        budgetAdmission(protocol, chargedUsdMicros, deadline, settledAt) ??
+        budgetAdmission(protocol, charged, deadline, settledAt) ??
         (consecutiveCrashes >= 3 ? "consecutive-crashes" : null);
     }
     stopReason ??= "iteration-limit";
+    // An overrun receipt plus earlier charges can exceed JSON's exact integer range.
+    const chargedUsdMicros = charged <= MAX_SAFE_COST ? Number(charged) : charged.toString();
     const { resultsSha, preview } = yield* step(
       "results",
       { returns: Results },
@@ -1049,7 +1059,11 @@ export default workflow(
       },
     } as const;
     let answer = yield* ask("promote", question);
-    if (Option.isSome(answer) && answer.value.answeredBySession === undefined)
+    if (
+      Option.isSome(answer) &&
+      answer.value.choice !== "Keep as result" &&
+      answer.value.answeredBySession === undefined
+    )
       answer = yield* ask("promote/person", question);
     let promotedTaskId: string | null = null;
     if (

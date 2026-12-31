@@ -641,14 +641,31 @@ const fixture = <E>(
   }) => Effect.Effect<void, E>,
   options: {
     protocol?: typeof COSTED_PROTOCOL;
+    firstProposal?: typeof COSTED_PROTOCOL;
     evaluator?: string;
     candidates?: typeof CANDIDATES;
   } = {},
 ) =>
   withRepo((repo) => {
     const commits = new Map<string, string>();
+    const script = experiment(
+      repo,
+      commits,
+      options.protocol ?? COSTED_PROTOCOL,
+      options.candidates,
+    );
+    let firstProposal = options.firstProposal;
     return withWorld(
-      experiment(repo, commits, options.protocol ?? COSTED_PROTOCOL, options.candidates),
+      {
+        ...script,
+        agent: (turn) => {
+          if (turn.origin.step !== "protocol" || firstProposal === undefined)
+            return script.agent(turn);
+          const output = firstProposal;
+          firstProposal = undefined;
+          return { output };
+        },
+      },
       (world) =>
         world.server(
           Effect.fn("factoryExperiment.test.fixture")(function* (workflows) {
@@ -771,38 +788,75 @@ it("charges actual evaluator receipts and keeps a failed run before the next all
     }),
   ));
 
-it.each([
-  { reason: "cost-limit", budget: { maxCostUsdMicros: 74 } },
-  { reason: "wall-clock-limit", budget: { wallClock: "0 millis" } },
-])(
-  "records a baseline blocked by $reason without running it or offering promotion",
-  ({ reason, budget }) =>
-    fixture(
-      Effect.fn(function* ({ world, workflows, runId, repo }) {
-        yield* seal(workflows, runId);
-        expect(yield* world.ended(workflows, runId, true)).toMatchObject({
-          status: "stopped",
-          detail: reason,
-        });
-        expect(yield* readRows(workflows)).toMatchObject([
-          {
-            status: "budget",
-            budgetStop: reason,
-            metric: null,
-            accounting: { source: "not-run", chargedUsdMicros: 0 },
-            logSha256: null,
-          },
-        ]);
-        expect(world.turns.map((turn) => turn.origin.step)).toEqual(["protocol", "baseline"]);
-        const results = (yield* storedArtifacts(workflows)).find(
-          ({ artifact }) => artifact.kind === "results",
-        );
-        expect(inlineText(results?.artifact)).toContain(reason);
-        expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
-      }),
-      { protocol: { ...COSTED_PROTOCOL, budget: { ...COSTED_PROTOCOL.budget, ...budget } } },
-    ),
-);
+it("finishes when an agent keeps the result without asking for promotion again", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId }) {
+      yield* seal(workflows, runId);
+      yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
+      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, { label: "Agent" });
+      const done = yield* world.ended(workflows, runId, true);
+      expect(done.result).toMatchObject({ outcome: "kept", promotedTaskId: null });
+      expect(yield* workflows.stored("factory/v1/task/")).toHaveLength(1);
+      expect((yield* storedReceipts(workflows)).map(({ receipt }) => receipt.kind)).toEqual([
+        "sealed",
+      ]);
+    }),
+    { protocol: { ...COSTED_PROTOCOL, budget: { ...COSTED_PROTOCOL.budget, iterations: 1 } } },
+  ));
+
+it("rejects an oversized measurement allowance before asking to seal the protocol", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId }) {
+      expect(world.turns.map((turn) => turn.origin.step)).toEqual(["protocol", "protocol"]);
+      expect(world.turns.at(-1)?.prompt).toContain(
+        "the per-measurement allowance to be at most the experiment cost cap",
+      );
+      const approval = yield* ask(world, workflows, runId, "approve-protocol", ["Seal", "Drop"]);
+      expect(approval.request).toMatchObject({ data: { budget: COSTED_PROTOCOL.budget } });
+      expect(yield* readRows(workflows)).toEqual([]);
+      expect(yield* storedReceipts(workflows)).toEqual([]);
+      yield* workflows.answer(runId, "approve-protocol", { choice: "Drop" }, PERSON);
+      yield* world.ended(workflows, runId);
+    }),
+    {
+      firstProposal: {
+        ...COSTED_PROTOCOL,
+        budget: { ...COSTED_PROTOCOL.budget, maxCostUsdMicros: 74 },
+      },
+    },
+  ));
+
+it("records a baseline blocked by the wall clock without running it or offering promotion", () =>
+  fixture(
+    Effect.fn(function* ({ world, workflows, runId, repo }) {
+      yield* seal(workflows, runId);
+      expect(yield* world.ended(workflows, runId, true)).toMatchObject({
+        status: "stopped",
+        detail: "wall-clock-limit",
+      });
+      expect(yield* readRows(workflows)).toMatchObject([
+        {
+          status: "budget",
+          budgetStop: "wall-clock-limit",
+          metric: null,
+          accounting: { source: "not-run", chargedUsdMicros: 0 },
+          logSha256: null,
+        },
+      ]);
+      expect(world.turns.map((turn) => turn.origin.step)).toEqual(["protocol", "baseline"]);
+      const results = (yield* storedArtifacts(workflows)).find(
+        ({ artifact }) => artifact.kind === "results",
+      );
+      expect(inlineText(results?.artifact)).toContain("wall-clock-limit");
+      expect(git(repo.worktree, "rev-parse", "HEAD")).toBe(repo.baseline);
+    }),
+    {
+      protocol: {
+        ...COSTED_PROTOCOL,
+        budget: { ...COSTED_PROTOCOL.budget, wallClock: "0 millis" },
+      },
+    },
+  ));
 
 it.each([
   {
@@ -827,6 +881,21 @@ it.each([
       status: "budget",
       metric: null,
       accounting: { source: "receipt", chargedUsdMicros: 80 },
+    },
+  },
+  {
+    label: "a receipt larger than the protocol cost bound",
+    reservation: false,
+    evaluator: COSTED_EVALUATOR.replace(
+      "metric === 0.7 ? 30",
+      "metric === 0.7 ? Number.MAX_SAFE_INTEGER",
+    ),
+    totalCost: "9007199254741031",
+    reason: "cost-overrun",
+    trial: {
+      status: "budget",
+      metric: null,
+      accounting: { source: "receipt", chargedUsdMicros: Number.MAX_SAFE_INTEGER },
     },
   },
   {

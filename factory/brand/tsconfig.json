@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "paths": {
+      "react": ["../../apps/web/node_modules/@types/react"],
+      "react/*": ["../../apps/web/node_modules/@types/react/*"],
+      "react-native": ["../../apps/mobile/node_modules/react-native/types_generated/index.d.ts"],
+      "react-native-svg": ["../../apps/mobile/node_modules/react-native-svg"],
+      "uniwind": ["../../apps/mobile/node_modules/uniwind/dist/module/index.d.ts"]
+    }
+  },
+  "include": ["modules/**/*.tsx"]
+}

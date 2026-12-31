@@ -69,6 +69,7 @@ import { layer as threadViewersLayer } from "../orchestration-v2/ThreadViewers.t
 import { WorkspaceFolders } from "../workspace/WorkspaceFolders.ts";
 
 const registrationServices = Layer.mergeAll(
+  // oxlint-disable t3code/no-mock-soup-in-tests -- The existing MCP registration test supplies inert dependencies for unrelated tools while exercising the production HTTP layer.
   Layer.mock(HandoffImport)({}),
   Layer.mock(McpSignIn)({}),
   Layer.mock(ThreadHandoff)({}),
@@ -118,6 +119,7 @@ const registrationServices = Layer.mergeAll(
   Layer.mock(ThreadManagementService)({}),
   Layer.mock(ThreadSearch)({}),
   Layer.mock(VcsStatusBroadcaster)({}),
+  // oxlint-enable t3code/no-mock-soup-in-tests
 );
 
 const project = ProjectId.make("project");
@@ -150,16 +152,20 @@ it.effect(
           Layer.mergeAll(
             registrationServices,
             Layer.succeed(SqlClient.SqlClient, sql),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Resolve the fixture scope without creating a real client session.
             Layer.mock(McpSessionRegistry)({
               resolve: () => Effect.succeed({ ...scope, thread: scope.thread! }),
             }),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Provide only the thread needed for the access check.
             Layer.mock(ProjectionStoreV2)({
               getThreadShell: () =>
                 Effect.succeed({ projectId: project, worktreePath: "/fixture" } as NonNullable<
                   Effect.Success<ReturnType<ProjectionStoreV2["Service"]["getThreadShell"]>>
                 >),
             }),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- The MCP registration path must not read live projects.
             Layer.mock(ProjectStoreV2)({}),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Intercept tool subprocesses in the HTTP fixture.
             Layer.mock(ProcessRunner)({
               run: () =>
                 Effect.succeed({
@@ -173,7 +179,9 @@ it.effect(
                   stderrInvalidUtf8: false,
                 }),
             }),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Registration must not call a real generator.
             Layer.mock(TextGenerators)({}),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Registration must not deliver milestones.
             Layer.mock(MilestoneHub)({}),
             settingsLayer(),
             layerBrowserApiCors,

@@ -37,6 +37,18 @@
       "T3 Code is an open-source deskt": 1
     }
   },
+  "apps/desktop/scripts/dev-app-cleanup.ts": {
+    "brand": {
+      "lectron] could not stop T3 Code (Dev) pid": 1
+    }
+  },
+  "apps/desktop/scripts/dev-electron.mjs": {
+    "brand": {
+      "? `; T3 Code (Dev) pid ${holders.joi": 1,
+      "`T3 Code (Dev) ${reason} ${quick": 1,
+      "log(`T3 Code (Dev) ${reason}${holder": 1
+    }
+  },
   "apps/desktop/scripts/electron-launcher.mjs": {
     "preserve": {
       "\"T3 Code captures the active win": 1,
@@ -223,6 +235,11 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/connection/WelcomeRouteScreen.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
   "apps/mobile/src/features/diagnostics/crash-log-model.ts": {
     "brand": {
       "T3 Code": 1
@@ -275,7 +292,7 @@
   },
   "apps/mobile/src/features/settings/VoiceModelSection.tsx": {
     "brand": {
-      "T3 Code": 1
+      "T3 Code": 2
     }
   },
   "apps/mobile/src/features/showcase/showcaseAgentActivity.ts": {
@@ -385,6 +402,7 @@
   "apps/server/src/cli/doctor.ts": {
     "brand": {
       "Inspect this T3 Code data directory and repa": 1,
+      "T3 Code is using default settin": 1,
       "Warning: after this, a T3 Code version before 0.1.0 st": 1
     }
   },
@@ -427,7 +445,8 @@
   "apps/server/src/cli/server.ts": {
     "brand": {
       "Run T3 Code in this terminal withou": 1,
-      "Run T3 Code in this terminal, with": 1
+      "Run T3 Code in this terminal, with": 1,
+      "ame the folder or start T3 Code from another directory.": 1
     }
   },
   "apps/server/src/cli/service.ts": {
@@ -470,6 +489,7 @@
       "No T3 Code project matches '": 1,
       "No running T3 Code server uses": 1,
       "This T3 Code server has no": 1,
+      "estions. Answer them in T3 Code.": 2,
       "r an answer. Open it in T3 Code to respond.": 1,
       "tool. Update T3 Code, then retry.": 1
     }
@@ -606,7 +626,8 @@
     "preserve": {
       "T3 Code MCP": 1,
       "T3 Code MCP bridge request fail": 1,
-      "T3 Code MCP endpoint responded": 2
+      "T3 Code MCP endpoint responded": 2,
+      "is command reaches only T3 Code's own tools; tools of o": 1
     }
   },
   "apps/server/src/mcp/McpClientOAuth.ts": {
@@ -701,6 +722,17 @@
       "that T3 Code can't open.": 1
     }
   },
+  "apps/server/src/orchestration-v2/Adapters/CodexFakeClient.ts": {
+    "preserve": {
+      "T3 Code/0.200.0 (Linux 6.8.0; x": 1,
+      "ux 6.8.0; x86_64) test (T3 Code; 0.1.0)": 1
+    }
+  },
+  "apps/server/src/orchestration-v2/Adapters/claudePreparedCompaction.ts": {
+    "preserve": {
+      "T3 Code (background compaction)": 1
+    }
+  },
   "apps/server/src/orchestration-v2/Orchestrator.ts": {
     "brand": {
       "T3 Code could not confirm that": 1
@@ -715,6 +747,11 @@
     "preserve": {
       ") because the T3 Code server cannot use the h": 1,
       "T3 Code stopped watching pull r": 2
+    }
+  },
+  "apps/server/src/orchestration-v2/RestartBackgroundNote.ts": {
+    "preserve": {
+      "Note: T3 Code stopped your previous t": 1
     }
   },
   "apps/server/src/orchestration-v2/RestartContinuation.ts": {
@@ -768,6 +805,7 @@
   },
   "apps/server/src/peer/PeerThreadRelay.ts": {
     "brand": {
+      "ff. If it runs an older T3 Code version, update it or t": 1,
       "runs a T3 Code version that does not s": 1
     }
   },
@@ -775,7 +813,13 @@
     "preserve": {
       "T3 Code": 2,
       "T3 Code handoff": 1,
+      "T3 Code handoff branches": 1,
       "T3 Code handoff index": 1
+    }
+  },
+  "apps/server/src/peer/handoff/ThreadHandoff.ts": {
+    "brand": {
+      "Update T3 Code on the other machine be": 1
     }
   },
   "apps/server/src/persistence/DatabaseMaintenance.ts": {
@@ -788,7 +832,13 @@
   },
   "apps/server/src/persistence/DatabaseStorage.ts": {
     "brand": {
-      "Stop T3 Code on this machine, then r": 1
+      "Stop T3 Code on this machine, then r": 1,
+      "tabase changed. Restart T3 Code and try again.": 1
+    }
+  },
+  "apps/server/src/persistence/Migrations.ts": {
+    "brand": {
+      "This T3 Code build does not support": 1
     }
   },
   "apps/server/src/persistence/Sqlite.ts": {
@@ -798,6 +848,12 @@
       "ace them with a backup. T3 Code creates a new database": 1,
       "start. To recover, quit T3 Code, then move that file an": 1,
       "t a SQLite database, so T3 Code cannot start. To recove": 1
+    }
+  },
+  "apps/server/src/persistence/databaseMigrationHead.ts": {
+    "brand": {
+      "committed changes. Quit T3 Code and preserve the -wal a": 1,
+      "to a missing file. Quit T3 Code and preserve the -wal a": 1
     }
   },
   "apps/server/src/policy/policyTemplates.ts": {
@@ -898,6 +954,11 @@
       "llowlisted editors, not T3 Code.": 1
     }
   },
+  "apps/server/src/provider/Drivers/CodexManagedProvider.ts": {
+    "brand": {
+      "T3 Code cannot show limits for": 1
+    }
+  },
   "apps/server/src/provider/ProviderAuthService.ts": {
     "brand": {
       "not support sign-in in T3 Code.": 1
@@ -936,7 +997,8 @@
   "apps/server/src/serverOwnership.ts": {
     "brand": {
       "A T3 Code background service set": 1,
-      "A T3 Code server already owns": 1
+      "A T3 Code server already owns": 1,
+      "The T3 Code background service for": 1
     }
   },
   "apps/server/src/serverRuntimeStartup.ts": {
@@ -1175,7 +1237,8 @@
   },
   "packages/provider-acp/src/server/adapter.ts": {
     "brand": {
-      ", so T3 Code stopped the turn and re": 1
+      ", so T3 Code stopped the turn and re": 1,
+      "t connect over HTTP, so T3 Code left them out of this s": 1
     }
   },
   "packages/provider-acp/src/server/mcpOverAcpBridge.ts": {
@@ -1203,10 +1266,12 @@
   "packages/provider-core/src/server/orchestrationInstructions.ts": {
     "preserve": {
       "## T3 Code browser When browser w": 1,
-      "## T3 Code devices When a task ne": 1,
+      "## T3 Code devices For an iOS Sim": 1,
       "## T3 Code interaction mode: Defau": 1,
       "## T3 Code interaction mode: Plan": 1,
       "## T3 Code orchestration Ordinary": 1,
+      "asks by name to restyle T3 Code itself means the app th": 1,
+      "ays they are working on T3 Code's source, or on a proje": 1,
       "is mode as active until T3 Code supplies a different in": 2,
       "nging an MCP server for T3 Code's agents: `t3_mcp_serve": 1
     }
@@ -1322,14 +1387,16 @@
   },
   "packages/provider-pi/src/server/adapter.ts": {
     "brand": {
-      "T3 Code's Pi extension did not": 1
+      "T3 Code's Pi extension did not": 2
     }
   },
   "packages/provider-pi/src/server/mcpExtensionSource.ts": {
     "preserve": {
+      ": \"Hand Pi a compaction T3 Code prepared on a copy of t": 1,
       ": \"Set the service tier T3 Code sends with provider req": 1,
       "i's launch arguments in T3 Code settings; to keep them": 1,
-      "olName} was declined in T3 Code.` }; } }); con": 1
+      "olName} was declined in T3 Code.` }; } }); con": 1,
+      "where Pi compacts, for T3 Code's background compaction": 1
     }
   },
   "packages/provider-pi/src/server/mcpInjection.ts": {
@@ -1420,6 +1487,16 @@
   "packages/source-control-gitcafe/src/server/GitCafePullRequestProvider.ts": {
     "brand": {
       "from T3 Code.": 1
+    }
+  },
+  "packages/source-control-github/src/server/GitHubCredentials.ts": {
+    "brand": {
+      "T3 Code used": 1,
+      "T3 Code used its": 1,
+      "T3 Code used the server's envir": 1,
+      "T3 Code used the token saved in": 1,
+      "Until then T3 Code's own features stay bro": 1,
+      "s installed. Change how T3 Code signs in under": 1
     }
   },
   "packages/source-control-github/src/server/githubStackRebase.ts": {

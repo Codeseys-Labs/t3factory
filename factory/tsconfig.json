@@ -1,0 +1,4 @@
+{
+  "extends": "../evals/tsconfig.json",
+  "include": ["workflows/**/*.ts", "../evals/workflow-authoring/fixtures/globals.d.ts"]
+}

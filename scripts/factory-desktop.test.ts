@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The rendered module is imported from a temporary file.
+// oxlint-disable effecttsgo/node-builtin-import -- The rendered module is imported from a temporary file.
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";

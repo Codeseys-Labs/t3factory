@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- The workflow loader provides no platform services for the experiment subprocess or its deadline.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -178,14 +179,21 @@ const encodeIso = Schema.encodeSync(Schema.DateTimeUtcFromString);
 const fromEpoch = Schema.decodeSync(Schema.DateTimeUtcFromMillis);
 const currentMillis = Effect.clockWith((clock) => clock.currentTimeMillis);
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
+class ExperimentError extends Schema.TaggedError<ExperimentError>()("ExperimentError", {
+  message: Schema.String,
+  cause: Schema.Defect(),
+}) {}
+const tryExperiment = <A>(message: string, run: () => Promise<A>) =>
+  Effect.tryPromise({ try: run, catch: (cause) => new ExperimentError({ message, cause }) });
 const git = (root: string, ...args: ReadonlyArray<string>) =>
-  Effect.tryPromise(() =>
+  tryExperiment("Experiment Git command failed", () =>
     execFile("git", ["-C", root, ...args], {
       encoding: "utf8",
       maxBuffer: 16 * 1024 * 1024,
     }),
   ).pipe(Effect.map(({ stdout }) => stdout));
-const realpath = (path: string) => Effect.tryPromise(() => NodeFSP.realpath(path));
+const realpath = (path: string) =>
+  tryExperiment("Cannot resolve experiment path", () => NodeFSP.realpath(path));
 const evaluatorFile = Effect.fn("factoryExperiment.evaluatorFile")(function* (
   root: string,
   path: string,
@@ -333,7 +341,7 @@ const command = (
   logPath: string,
   allowance: number,
 ) =>
-  Effect.tryPromise(async () => {
+  tryExperiment("Experiment process failed", async () => {
     await NodeFSP.mkdir(NodePath.dirname(logPath), { recursive: true });
     const started = NodeProcess.hrtime.bigint();
     const child = NodeChildProcess.spawn(file, argv, {

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalErrorInEffectFailure:off globalErrorInEffectCatch:off -- Fixtures hash with Node crypto, stand-in tar answers with plain text, and stubs die with plain Errors.
+// oxlint-disable effecttsgo/node-builtin-import -- The proxy fixtures use Node crypto to hash archive contents.
 // The world the FactoryProxy tests run in: a temp home, stand-in pins and bodies,
 // recording seams at the contract's surfaces (Host, spawner, settings, secrets).
 // No vitest import; probes drive this module directly with plain node.

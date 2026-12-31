@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The workflow loader provides no file system service for the brief artifacts.
 // A knowledge task as durable work: an agent writes a brief from a frozen copy of the request, a
 // critic may check it, a person accepts the exact file by its sha256, and it may go on the issue.
 import * as NodeCrypto from "node:crypto";
@@ -265,7 +266,7 @@ const posted = (listing: Listing, marker: string, expected: string) => {
   const marked = listing.comments.filter((comment) => comment.body.includes(marker));
   const intact = marked.find((comment) => comment.body.replaceAll("\r\n", "\n").trim() === want);
   if (intact !== undefined) return { kind: "found", comment: intact } as const;
-  return { kind: marked.length === 0 ? "none" : "edited" } as const;
+  return marked.length === 0 ? ({ kind: "none" } as const) : ({ kind: "edited" } as const);
 };
 
 /**
@@ -544,174 +545,172 @@ export default workflow(
     }
 
     const accepted = { path: brief.written.path, sha256: brief.file.sha256 };
-    const deliver = (issueUrl: string) =>
-      Effect.gen(function* () {
-        const { path, sha256 } = accepted;
-        const issue = { project, url: issueUrl };
-        const body = yield* step(
-          "deliver/body",
-          { returns: Body },
-          Effect.gen(function* () {
-            const read = yield* Effect.match(readBrief(path), {
-              onFailure: (reason) => ({ outcome: "changed", reason }) as const,
-              onSuccess: (file) =>
-                file.sha256 === sha256
-                  ? ({ outcome: "ready", text: file.text } as const)
-                  : ({
-                      outcome: "changed",
-                      reason: `${path} changed after it was accepted.`,
-                    } as const),
+    const deliver = Effect.fn("factoryBrief.deliver")(function* (issueUrl: string) {
+      const { path, sha256 } = accepted;
+      const issue = { project, url: issueUrl };
+      const body = yield* step(
+        "deliver/body",
+        { returns: Body },
+        Effect.gen(function* () {
+          const read = yield* Effect.match(readBrief(path), {
+            onFailure: (reason) => ({ outcome: "changed", reason }) as const,
+            onSuccess: (file) =>
+              file.sha256 === sha256
+                ? ({ outcome: "ready", text: file.text } as const)
+                : ({
+                    outcome: "changed",
+                    reason: `${path} changed after it was accepted.`,
+                  } as const),
+          });
+          if (read.outcome === "changed") {
+            yield* receipt({
+              sha256,
+              kind: "rejected",
+              by: "pack",
+              detail: { reason: read.reason.slice(0, REASON_MAX) },
             });
-            if (read.outcome === "changed") {
-              yield* receipt({
-                sha256,
-                kind: "rejected",
-                by: "pack",
-                detail: { reason: read.reason.slice(0, REASON_MAX) },
-              });
-              return read;
+            return read;
+          }
+          if (read.text.length > COMMENT_MAX) {
+            yield* receipt({
+              sha256,
+              kind: "uncertain",
+              by: "pack",
+              detail: { reason: "too large" },
+            });
+            return { outcome: "too-large" } as const;
+          }
+          return read;
+        }),
+      );
+      if (body.outcome === "changed") return yield* stop(`brief cannot be posted: ${body.reason}`);
+      if (body.outcome === "too-large") return "uncertain" as const;
+      const intent = yield* step(
+        "deliver/intent",
+        { returns: Schema.NullOr(Intent) },
+        recordIntent(
+          input.taskId,
+          sha256,
+          `<!-- t3factory:delivery task=${input.taskId} attempt=${input.attempt} sha256=${sha256} -->`,
+        ),
+      );
+      if (intent === null) return "delivered" as const;
+      const comment = `${body.text.trimEnd()}\n\n${intent.marker}`;
+      const delivered = (found: ListedComment) =>
+        receipt({
+          sha256,
+          kind: "delivered",
+          by: "pack",
+          detail: { commentId: found.id, ...(found.url === null ? {} : { url: found.url }) },
+        });
+      const sendKey = (slot: string) =>
+        `${PREFIX}brief-send/${input.taskId}/${String(input.attempt).padStart(4, "0")}/${slot}`;
+      // The claim is stored before the post, so a step run again after a crash never posts twice.
+      const send = Effect.fnUntraced(function* (slot: string) {
+        yield* store.entry(sendKey(slot), SendClaim).set({ intentAt: intent.intentAt, sha256 });
+        yield* issues.comment(issue, comment);
+      });
+      const first = yield* step.try(
+        "deliver/post",
+        { returns: Posted },
+        Effect.gen(function* () {
+          const listing = yield* issues.read(issue);
+          const seen = classify(listing, intent.marker, comment, intent.intentAt);
+          if (seen.kind === "found") {
+            yield* delivered(seen.comment);
+            return "delivered" as const;
+          }
+          if (yield* isStored(sendKey("0"))) return "posted" as const;
+          if (seen.kind !== "absent") {
+            yield* receipt({
+              sha256,
+              kind: "uncertain",
+              by: "pack",
+              detail: { reason: UNSURE[seen.kind] },
+            });
+            return "ask" as const;
+          }
+          yield* send("0");
+          return "posted" as const;
+        }),
+      );
+      let sent: typeof Posted.Type = first.outcome === "done" ? first.value : "posted";
+      let missing =
+        first.outcome === "done"
+          ? "posted, but the comment is not on the issue"
+          : `the post may have failed: ${first.reason}`;
+      const verify = (name: string, last: boolean) =>
+        step(
+          name,
+          { returns: Schema.Boolean },
+          Effect.gen(function* () {
+            const seen = posted(yield* issues.read(issue), intent.marker, comment);
+            if (seen.kind === "found") {
+              yield* delivered(seen.comment);
+              return true;
             }
-            if (read.text.length > COMMENT_MAX) {
+            if (last) {
               yield* receipt({
                 sha256,
                 kind: "uncertain",
                 by: "pack",
-                detail: { reason: "too large" },
+                detail: {
+                  reason: (seen.kind === "edited" ? UNSURE.edited : missing).slice(0, REASON_MAX),
+                },
               });
-              return { outcome: "too-large" } as const;
             }
-            return read;
+            return false;
           }),
         );
-        if (body.outcome === "changed")
-          return yield* stop(`brief cannot be posted: ${body.reason}`);
-        if (body.outcome === "too-large") return "uncertain" as const;
-        const intent = yield* step(
-          "deliver/intent",
-          { returns: Schema.NullOr(Intent) },
-          recordIntent(
-            input.taskId,
-            sha256,
-            `<!-- t3factory:delivery task=${input.taskId} attempt=${input.attempt} sha256=${sha256} -->`,
-          ),
-        );
-        if (intent === null) return "delivered" as const;
-        const comment = `${body.text.trimEnd()}\n\n${intent.marker}`;
-        const delivered = (found: ListedComment) =>
-          receipt({
-            sha256,
-            kind: "delivered",
-            by: "pack",
-            detail: { commentId: found.id, ...(found.url === null ? {} : { url: found.url }) },
-          });
-        const sendKey = (slot: string) =>
-          `${PREFIX}brief-send/${input.taskId}/${String(input.attempt).padStart(4, "0")}/${slot}`;
-        // The claim is stored before the post, so a step run again after a crash never posts twice.
-        const send = Effect.fnUntraced(function* (slot: string) {
-          yield* store.entry(sendKey(slot), SendClaim).set({ intentAt: intent.intentAt, sha256 });
-          yield* issues.comment(issue, comment);
+      // A tracker may list a new comment late, so a miss is read once more.
+      const confirmed = Effect.fnUntraced(function* (suffix: string) {
+        if (yield* verify(`deliver/verify${suffix}`, false)) return true;
+        yield* sleep(`deliver/sleep${suffix}`, "30 seconds");
+        return yield* verify(`deliver/verify-again${suffix}`, true);
+      });
+
+      for (let n = 1; ; n++) {
+        const suffix = n === 1 ? "" : `/x${n - 1}`;
+        if (sent === "delivered") return "delivered" as const;
+        if (sent === "posted" && (yield* confirmed(suffix))) {
+          return "delivered" as const;
+        }
+        const check = yield* ask(`deliver-check${suffix}`, {
+          title: `Is the brief for T-${input.number} posted on ${issueUrl}?`,
+          kind: "deliver",
+          choices: ["Post again", "It is posted", "Skip"],
+          data: { issueUrl, path, sha256, marker: intent.marker },
         });
-        const first = yield* step.try(
-          "deliver/post",
+        if (Option.isNone(check) || check.value.choice === "Skip") return "uncertain" as const;
+        if (check.value.choice === "It is posted") {
+          const by = check.value.answeredBySession === undefined ? "agent" : "person";
+          yield* step(
+            `deliver/confirmed${suffix}`,
+            { returns: Schema.Void },
+            receipt({ sha256, kind: "delivered", by }),
+          );
+          return "delivered" as const;
+        }
+        const again = yield* step.try(
+          `deliver/again/x${n}`,
           { returns: Posted },
           Effect.gen(function* () {
-            const listing = yield* issues.read(issue);
-            const seen = classify(listing, intent.marker, comment, intent.intentAt);
+            const seen = posted(yield* issues.read(issue), intent.marker, comment);
             if (seen.kind === "found") {
               yield* delivered(seen.comment);
               return "delivered" as const;
             }
-            if (yield* isStored(sendKey("0"))) return "posted" as const;
-            if (seen.kind !== "absent") {
-              yield* receipt({
-                sha256,
-                kind: "uncertain",
-                by: "pack",
-                detail: { reason: UNSURE[seen.kind] },
-              });
-              return "ask" as const;
-            }
-            yield* send("0");
+            if (!(yield* isStored(sendKey(`${n}`)))) yield* send(`${n}`);
             return "posted" as const;
           }),
         );
-        let sent: typeof Posted.Type = first.outcome === "done" ? first.value : "posted";
-        let missing =
-          first.outcome === "done"
-            ? "posted, but the comment is not on the issue"
-            : `the post may have failed: ${first.reason}`;
-        const verify = (name: string, last: boolean) =>
-          step(
-            name,
-            { returns: Schema.Boolean },
-            Effect.gen(function* () {
-              const seen = posted(yield* issues.read(issue), intent.marker, comment);
-              if (seen.kind === "found") {
-                yield* delivered(seen.comment);
-                return true;
-              }
-              if (last) {
-                yield* receipt({
-                  sha256,
-                  kind: "uncertain",
-                  by: "pack",
-                  detail: {
-                    reason: (seen.kind === "edited" ? UNSURE.edited : missing).slice(0, REASON_MAX),
-                  },
-                });
-              }
-              return false;
-            }),
-          );
-        // A tracker may list a new comment late, so a miss is read once more.
-        const confirmed = Effect.fnUntraced(function* (suffix: string) {
-          if (yield* verify(`deliver/verify${suffix}`, false)) return true;
-          yield* sleep(`deliver/sleep${suffix}`, "30 seconds");
-          return yield* verify(`deliver/verify-again${suffix}`, true);
-        });
-
-        for (let n = 1; ; n++) {
-          const suffix = n === 1 ? "" : `/x${n - 1}`;
-          if (sent === "delivered") return "delivered" as const;
-          if (sent === "posted" && (yield* confirmed(suffix))) {
-            return "delivered" as const;
-          }
-          const check = yield* ask(`deliver-check${suffix}`, {
-            title: `Is the brief for T-${input.number} posted on ${issueUrl}?`,
-            kind: "deliver",
-            choices: ["Post again", "It is posted", "Skip"],
-            data: { issueUrl, path, sha256, marker: intent.marker },
-          });
-          if (Option.isNone(check) || check.value.choice === "Skip") return "uncertain" as const;
-          if (check.value.choice === "It is posted") {
-            const by = check.value.answeredBySession === undefined ? "agent" : "person";
-            yield* step(
-              `deliver/confirmed${suffix}`,
-              { returns: Schema.Void },
-              receipt({ sha256, kind: "delivered", by }),
-            );
-            return "delivered" as const;
-          }
-          const again = yield* step.try(
-            `deliver/again/x${n}`,
-            { returns: Posted },
-            Effect.gen(function* () {
-              const seen = posted(yield* issues.read(issue), intent.marker, comment);
-              if (seen.kind === "found") {
-                yield* delivered(seen.comment);
-                return "delivered" as const;
-              }
-              if (!(yield* isStored(sendKey(`${n}`)))) yield* send(`${n}`);
-              return "posted" as const;
-            }),
-          );
-          sent = again.outcome === "done" ? again.value : "posted";
-          missing =
-            again.outcome === "done"
-              ? "posted again, but the comment is not on the issue"
-              : `the post may have failed: ${again.reason}`;
-        }
-      });
+        sent = again.outcome === "done" ? again.value : "posted";
+        missing =
+          again.outcome === "done"
+            ? "posted again, but the comment is not on the issue"
+            : `the post may have failed: ${again.reason}`;
+      }
+    });
     const outcome =
       deliverTo === null
         ? ("accepted" as const)

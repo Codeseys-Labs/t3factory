@@ -33,11 +33,10 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
 
-      - name: Setup Vite+
+      - name: Set up Vite+ and install dependencies
         uses: ./.github/actions/setup-ci-deps
-
-      - name: Install dependencies
-        run: vp i --frozen-lockfile
+        with:
+          install-args: --frozen-lockfile
 
       - name: Fetch upstream mirror branch
         run: git fetch origin main
@@ -54,8 +53,8 @@ jobs:
       - name: Check build-time branding
         run: node scripts/factory-brand.ts check
 
-      - name: Typecheck
-        run: vp run --filter @t3tools/contracts --filter @t3tools/client-runtime --filter @t3tools/mobile --filter t3 --filter @t3tools/web --filter @t3tools/scripts --filter @t3tools/evals typecheck
+      - name: Check types and lint
+        run: vp exec effect-tsgo vp check --no-fmt packages/contracts packages/client-runtime apps/mobile apps/server apps/web scripts evals
 
       - name: Test factory
         run: vp test run apps/server/src/factory scripts/factory- evals/factory-pack

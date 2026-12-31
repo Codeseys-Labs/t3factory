@@ -42,6 +42,18 @@ it("keeps upstream text exactly when there are no fork keys", async () => {
   assert.isTrue(await checkCatalogText(upstream, upstream, []));
 });
 
+it("wraps long upstream arrays without changing Polish text or placeholder order", async () => {
+  const upstream =
+    '{\n  "f463760dbdf1e4fa": ["Zaktualizuj ręcznie T3 Code do wersji ", ["version"], " na tym komputerze."]\n}\n';
+  const merged = await mergeCatalogText(upstream, { extra: "Dalej" });
+  assert.include(merged, '"f463760dbdf1e4fa": [\n');
+  assert.deepStrictEqual(JSON.parse(merged), { ...JSON.parse(upstream), extra: "Dalej" });
+  assert.isTrue(await checkCatalogText(upstream, merged, ["extra"]));
+  assert.isFalse(
+    await checkCatalogText(upstream, merged.replace("ręcznie", "automatycznie"), ["extra"]),
+  );
+});
+
 it("appends entries to an empty catalog", async () => {
   const merged = await mergeCatalogText("{}\n", { a: "A" });
   assert.deepStrictEqual(JSON.parse(merged), { a: "A" });

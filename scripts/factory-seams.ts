@@ -387,7 +387,7 @@ const readSeamConfig = Effect.fn("factorySeams.readSeamConfig")(function* (repos
 });
 
 export const checkFactorySeams = Effect.fn("factorySeams.checkFactorySeams")(function* (
-  base: string | undefined = undefined,
+  base?: string,
 ) {
   const cwd = process.cwd();
   const repositoryRoot = (yield* runGit(cwd, ["rev-parse", "--show-toplevel"])).trim();

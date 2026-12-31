@@ -293,6 +293,7 @@ const CapturePayload = Schema.Struct({
   kind: Schema.optionalKey(Schema.String),
 });
 
+const encodeFindings = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const Problem = Schema.Struct({ problem: Schema.String });
 
 const Captured = Schema.Union([
@@ -562,7 +563,7 @@ const factoryTaskPart = workflow(
       recovered = true;
       done = delivery;
     }
-    const remoteWriter = yield* Effect.gen(function* () {
+    const resolveRemoteWriter = Effect.gen(function* () {
       if (writer === null) return null;
       const name =
         tried.outcome === "done" ? "do" : tried.thread === undefined ? "do/again" : "do/continue";
@@ -584,6 +585,7 @@ const factoryTaskPart = workflow(
         expectedHead: report.headSha,
       };
     });
+    const remoteWriter = yield* resolveRemoteWriter;
     const { summary, prUrl: reported } = done.value;
     const stats = {
       tier: null,
@@ -1257,7 +1259,7 @@ const factoryTaskPart = workflow(
               ...(range === null
                 ? []
                 : ["If you cannot read the pinned comparison, do not refute any finding."]),
-              JSON.stringify(
+              encodeFindings(
                 blocking.map(({ id, path, line, claim, evidence }) => ({
                   id,
                   path,
@@ -1345,7 +1347,7 @@ const factoryTaskPart = workflow(
       const before = yield* readHead(`fix-before/${at}`);
       const name = `fix/${at}`;
       const afterName = `fix-after/${at}`;
-      const after = yield* Effect.gen(function* () {
+      const runFix = Effect.gen(function* () {
         if (remoteWriter === null) {
           yield* held(
             agent(name, {
@@ -1401,6 +1403,7 @@ const factoryTaskPart = workflow(
         remoteWriter.expectedHead = expected;
         return confirmed;
       });
+      const after = yield* runFix;
       if (before === null || after === null || after !== before) {
         stats.fixRounds++;
         return undefined;
@@ -1741,8 +1744,9 @@ const factoryTask = workflow(
           )
         : [];
     // All at once: each part takes a place in the task's pool only while one of its agents works.
-    const children = yield* Effect.all(
-      plan.value.parts.map((part, i) =>
+    const children = yield* Effect.forEach(
+      plan.value.parts,
+      (part, i) =>
         Effect.map(
           invoke(`part-${i}`, factoryTaskPart, {
             taskId: input.taskId,
@@ -1761,7 +1765,6 @@ const factoryTask = workflow(
           }),
           (ended) => ({ title: part.title, ended }),
         ),
-      ),
       { concurrency: "unbounded" },
     );
     const parts = children.map(({ title, ended }) =>
@@ -1853,7 +1856,9 @@ const factoryCapture = workflow(
           capturedKey(run.id, "capture"),
         ),
         (created) =>
-          "problem" in created ? created : { taskId: created.task.id, number: created.task.number },
+          created.problem !== undefined
+            ? { problem: created.problem }
+            : { taskId: created.task.id, number: created.task.number },
       ),
     );
     if ("problem" in captured) return { problem: captured.problem };

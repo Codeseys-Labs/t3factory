@@ -69,8 +69,8 @@
     },
     {
       "path": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
-      "maxAdded": 8,
-      "why": "Install scoped SDK options and replace a live process when the boundary changes; remove when adapters accept a tool-only policy."
+      "maxAdded": 9,
+      "why": "Scope SDK options, replace the process on policy changes and skip unscoped background copies. Remove when adapters enforce a tool-only policy across launches."
     },
     {
       "path": "apps/server/src/mcp/McpHttpServer.ts",

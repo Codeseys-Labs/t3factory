@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date-in-effect -- The rollup window is relative to the scheduled tick, independent of the current clock.
 import { Metrics, Outcome, rollup } from "./lib/metrics.ts";
 import { readAll } from "./lib/records.ts";
 

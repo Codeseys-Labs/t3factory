@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - The brand transform is plain synchronous Node.
+// oxlint-disable effecttsgo/node-builtin-import -- The brand transform is plain synchronous Node.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";

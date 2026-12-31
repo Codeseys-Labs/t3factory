@@ -25,6 +25,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import {
+  ClaudeAgentSdkQueryRunnerError,
   makeClaudeAdapterV2,
   CLAUDE_DEFAULT_INSTANCE_ID,
   type ClaudeAgentSdkQueryOptions,
@@ -33,10 +34,18 @@ import { applyBinding } from "./FactoryOrchestratorPolicy.ts";
 
 const settings = Schema.decodeSync(ClaudeSettings)({});
 
-it.effect("reopens Claude across bind and unbind, including provider-initiated continuations", () =>
+it.effect("isolates bound Claude turns, continuations and compaction", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "factory-claude-" });
+    const path = yield* Path.Path;
+    const project = path.join(cwd, "projects", "fixture");
+    yield* fileSystem.makeDirectory(project, { recursive: true });
+    yield* fileSystem.writeFileString(
+      path.join(project, "factory-native.jsonl"),
+      '{"type":"assistant","uuid":"00000000-0000-4000-8000-000000000001","parentUuid":null,"sessionId":"factory-native","message":{"role":"assistant","content":[],"stop_reason":"end_turn"}}\n',
+    );
+    const forks: string[] = [];
     const opens: ClaudeAgentSdkQueryOptions[] = [];
     const closes: number[] = [];
     const queries: Queue.Queue<SDKMessage>[] = [];
@@ -44,9 +53,9 @@ it.effect("reopens Claude across bind and unbind, including provider-initiated c
     const adapter = yield* makeClaudeAdapterV2({
       instanceId: CLAUDE_DEFAULT_INSTANCE_ID,
       settings,
-      environment: {},
+      environment: { CLAUDE_CONFIG_DIR: cwd },
       fileSystem,
-      path: yield* Path.Path,
+      path,
       attachmentsDir: cwd,
       idAllocator: yield* IdAllocator.IdAllocatorV2,
       random: yield* SecureRandom.SecureRandom,
@@ -85,7 +94,12 @@ it.effect("reopens Claude across bind and unbind, including provider-initiated c
               interrupt: Effect.void,
             };
           }),
-        forkSession: () => Effect.die("unused"),
+        forkSession: ({ sessionId }) => {
+          forks.push(sessionId);
+          return Effect.fail(
+            new ClaudeAgentSdkQueryRunnerError({ method: "forkSession", cause: "stop at fork" }),
+          );
+        },
         subagentLaunchToolUseId: () => Effect.succeed(null),
         subagentModel: () => Effect.succeed(null),
         assertComplete: Effect.void,
@@ -181,6 +195,14 @@ it.effect("reopens Claude across bind and unbind, including provider-initiated c
         if (event.type === "provider_turn.updated" && event.providerTurn.status === "completed")
           break;
       }
+      const before = forks.length;
+      const prepare = session.prepareCompaction!({ providerThread, modelSelection });
+      if (bound) {
+        expect(yield* prepare).toBeNull();
+      } else {
+        yield* Effect.flip(prepare);
+      }
+      expect(forks.slice(before)).toEqual(bound ? [] : ["factory-native"]);
     }
     expect(opens.map((o) => o.permissionMode)).toEqual([
       "bypassPermissions",
@@ -196,11 +218,8 @@ it.effect("reopens Claude across bind and unbind, including provider-initiated c
     expect(closes).toEqual([1, 2]);
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(
-        IdAllocator.layer,
-        McpProviderSessions.layer,
-        NodeServices.layer,
-        NodeCrypto.layer,
+      Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer).pipe(
+        Layer.provideMerge(NodeCrypto.layer),
       ),
     ),
   ),

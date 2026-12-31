@@ -1,5 +1,5 @@
 // A test of an eval script, which works on plain file paths.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- The evaluation harness runs local fixtures directly in Node.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

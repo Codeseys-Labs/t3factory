@@ -386,12 +386,14 @@ export interface World {
 // A stand-in handle for a `tar`/`netstat`/`lsof` run: fixed pid, scripted stdout, no-op kill.
 export const scriptedHandle = (reply: ScriptedReply) => {
   const output = encoder.encode(reply.stdout ?? "");
+  const exitCode =
+    reply.hang === true
+      ? Effect.never
+      : Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode ?? 0));
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(9000),
-    exitCode:
-      reply.hang === true
-        ? Effect.never
-        : Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode ?? 0)),
+    exitCode,
+    exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
     isRunning: Effect.succeed(reply.hang === true),
     kill: () => Effect.void,
     stdin: Sink.drain,
@@ -692,6 +694,7 @@ const makeWorld = Effect.fn("FactoryProxy.testkit.makeWorld")(function* (
     const made = ChildProcessSpawner.makeHandle({
       pid: ChildProcessSpawner.ProcessId(script.pid),
       exitCode: Deferred.await(exit),
+      exitStatus: Effect.map(Deferred.await(exit), (code) => ({ _tag: "Exited", code })),
       isRunning: Effect.sync(() => !state.exited),
       kill: () =>
         Effect.sync(() => {

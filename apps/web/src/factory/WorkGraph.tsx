@@ -43,10 +43,7 @@ export function WorkGraph({
     <div className="flex min-h-0 flex-1 flex-col">
       {shown.length === cards.length ? null : (
         <p role="status" className="shrink-0 border-b px-4 py-1.5 text-xs text-muted-foreground">
-          {gt("The graph shows the newest {shown} of {count} tasks. Filter to see the rest.", {
-            shown: shown.length,
-            count: cards.length,
-          })}
+          {gt`The graph shows the newest ${{ shown: shown.length }} of ${{ count: cards.length }} tasks. Filter to see the rest.`}
         </p>
       )}
       <div className="min-h-0 flex-1">
@@ -72,9 +69,7 @@ export function WorkGraph({
             {layout.nodes.map((node) => {
               const ownLabel = m(WORK_COLUMN_LABELS[node.card.column]);
               const column =
-                node.card.rolledUp === true
-                  ? gt("{column}, from children", { column: ownLabel })
-                  : ownLabel;
+                node.card.rolledUp === true ? gt`${{ column: ownLabel }}, from children` : ownLabel;
               const blockers = node.card.openBlockers
                 .map((id) => numbers.get(id))
                 .filter((number) => number !== undefined);
@@ -89,17 +84,8 @@ export function WorkGraph({
                   height={node.height}
                   label={
                     blockers.length === 0
-                      ? gt("{task} {title}, {column}", {
-                          task,
-                          title: node.card.task.title,
-                          column,
-                        })
-                      : gt("{task} {title}, {column}, blocked by {blockers}", {
-                          task,
-                          title: node.card.task.title,
-                          column,
-                          blockers: blockers.join(", "),
-                        })
+                      ? gt`${{ task }} ${{ title: node.card.task.title }}, ${{ column }}`
+                      : gt`${{ task }} ${{ title: node.card.task.title }}, ${{ column }}, blocked by ${{ blockers: blockers.join(", ") }}`
                   }
                   column={column}
                   current={node.id === selectedTaskId}

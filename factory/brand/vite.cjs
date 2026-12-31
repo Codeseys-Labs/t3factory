@@ -22,17 +22,21 @@ module.exports = function factoryBrand() {
       publicDir = config.publicDir;
       outDir = path.resolve(config.root, config.build.outDir);
     },
-    transform(code, id) {
-      const [filename, query = ""] = id.split("?");
-      const file = brand.relative(filename);
-      if (file.startsWith("..") || file.includes("node_modules/")) return null;
-      if (/(?:^|&)(?:raw|url)\b/.test(query)) return null;
-      const problems = [];
-      const next = file.endsWith(".json")
-        ? brand.catalog(file, code)
-        : brand.source(file, code, "web", problems);
-      for (const problem of problems) this.warn(problem);
-      return next === undefined ? null : { code: next, map: null };
+    // GT compiles tagged templates in a pre hook. Brand the source before it does.
+    transform: {
+      order: "pre",
+      handler(code, id) {
+        const [filename, query = ""] = id.split("?");
+        const file = brand.relative(filename);
+        if (file.startsWith("..") || file.includes("node_modules/")) return null;
+        if (/(?:^|&)(?:raw|url)\b/.test(query)) return null;
+        const problems = [];
+        const next = file.endsWith(".json")
+          ? brand.catalog(file, code)
+          : brand.source(file, code, "web", problems);
+        for (const problem of problems) this.warn(problem);
+        return next === undefined ? null : { code: next, map: null };
+      },
     },
     // After upstream's own plugins: vite.config.ts writes the title from a name no transform reads.
     transformIndexHtml: {

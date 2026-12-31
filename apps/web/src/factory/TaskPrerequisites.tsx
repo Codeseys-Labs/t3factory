@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { type Msg, part, plural, msg, T, useGT, useMessages } from "gt-react";
 
 import { cn } from "../lib/utils";
 import { Badge } from "../components/ui/badge";
@@ -7,11 +7,11 @@ import { taskNumber } from "./WorkBoard";
 import type { DirectRelations, RelationEdge, RelationStatus } from "./workDetail.logic";
 import type { WorkSearch } from "./WorkPage";
 
-const STATUS_LABELS: Record<RelationStatus, string> = {
-  open: msg("Not done", { $context: "a related task is not finished yet" }),
-  completed: msg("Done", { $context: "a related task is finished" }),
-  dropped: msg("Dropped", { $context: "a related task is no longer to be done" }),
-  unknown: msg("Unknown", { $context: "the state of a related task this page cannot see" }),
+const STATUS_LABELS: Record<RelationStatus, string | Msg> = {
+  open: msg({ context: "a related task is not finished yet" })`Not done`,
+  completed: msg({ context: "a related task is finished" })`Done`,
+  dropped: msg({ context: "a related task is no longer to be done" })`Dropped`,
+  unknown: msg({ context: "the state of a related task this page cannot see" })`Unknown`,
 };
 
 const STATUS_VARIANTS = {
@@ -85,10 +85,9 @@ export function TaskPrerequisites({
           </ul>
           {group.omitted === 0 ? null : (
             <p className="text-xs text-muted-foreground">
-              {gt("{count, plural, one {{count} more not shown} other {{count} more not shown}}", {
-                count: group.omitted,
-                $context: "related tasks left out of a list that is too long",
-              })}
+              {gt({
+                context: "related tasks left out of a list that is too long",
+              })`${plural({ count: group.omitted }, { one: part`${{ count: group.omitted }} more not shown`, other: part`${{ count: group.omitted }} more not shown` })}`}
             </p>
           )}
         </div>

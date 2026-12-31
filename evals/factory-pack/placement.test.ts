@@ -1,6 +1,7 @@
 import type { PullRequestDetail } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Clock from "effect/Clock";
 import { expect, it } from "vite-plus/test";
 
 import { type AgentResult, isProjectPath } from "../../apps/server/src/workflows/WorkflowAgents.ts";
@@ -1402,6 +1403,20 @@ it.each([
   "T16 a resume after review/0's time is up asks E to stop that turn: $label",
   ({ interrupt, resumes, detail }) => {
     const lost = "The link to the linked environment dropped mid-turn.";
+    // Move the review past its deadline without delaying the engine's own timers.
+    const clock = Clock.Clock.defaultValue();
+    let elapsed = 0;
+    const millis = () => clock.currentTimeMillisUnsafe() + elapsed;
+    const nanos = () => clock.currentTimeNanosUnsafe() + BigInt(elapsed) * 1_000_000n;
+    const reviewClock: Clock.Clock = {
+      currentTimeMillisUnsafe: millis,
+      currentTimeMillis: Effect.sync(millis),
+      currentTimeNanosUnsafe: nanos,
+      currentTimeNanos: Effect.sync(nanos),
+      monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+      monotonicTimeNanos: clock.monotonicTimeNanos,
+      sleep: (duration) => clock.sleep(duration),
+    };
     return withWorld(
       {
         ...scenario(),
@@ -1411,40 +1426,43 @@ it.each([
         interrupt: () => (typeof interrupt === "string" ? interrupt : { error: interrupt.error }),
       },
       (world) =>
-        world.server(
-          Effect.fn("factoryPack.placement.timeUp")(function* (workflows) {
-            // AMBIGUOUS: the contract gives no way to let the time run out without waiting; read as a
-            // step timeout of one millisecond, which every unheld turn beats and the held one cannot.
-            const { runId } = yield* start(workflows, {
-              global: { stepTimeout: "1 millis" },
-              readOnlyOn: READ_ONLY_ON,
-            });
-            const child = yield* world.child(workflows, runId, 0);
-            const first = yield* settled(workflows, child.runId);
-            expect(first.status).toBe("paused");
-            expect(first.detail).toContain(lost);
-            expect(world.interrupts).toEqual([]);
-            yield* workflows.resume(child.runId);
-            const second = yield* workflows.waitFor(
-              child.runId,
-              (run) =>
-                (run.status === "paused" && run.detail !== first.detail) || run.endedAt !== null,
-            );
-            expect(second.status).toBe("paused");
-            expect(second.detail).toContain(detail);
-            expect(second.resumesAt !== null).toBe(resumes);
-            const review = onlyLaunch(world.startAttempts, child.runId, "review/0");
-            expect(world.interrupts.length).toBeGreaterThan(0);
-            for (const target of world.interrupts) {
-              expect(target).toEqual({
-                threadId: `thread-${review.key}`,
-                environment: E,
-                turnId: review.key,
+        world
+          .server(
+            Effect.fn("factoryPack.placement.timeUp")(function* (workflows) {
+              const { runId } = yield* start(workflows, {
+                global: { stepTimeout: "1 minute" },
+                readOnlyOn: READ_ONLY_ON,
               });
-            }
-            expect(world.turns.filter((turn) => turn.origin.step === "review/0")).toEqual([review]);
-          }),
-        ),
+              const child = yield* world.child(workflows, runId, 0);
+              const first = yield* settled(workflows, child.runId);
+              expect(first.status).toBe("paused");
+              expect(first.detail).toContain(lost);
+              expect(world.interrupts).toEqual([]);
+              elapsed = 60_000;
+              yield* workflows.resume(child.runId);
+              const second = yield* workflows.waitFor(
+                child.runId,
+                (run) =>
+                  (run.status === "paused" && run.detail !== first.detail) || run.endedAt !== null,
+              );
+              expect(second.status).toBe("paused");
+              expect(second.detail).toContain(detail);
+              expect(second.resumesAt !== null).toBe(resumes);
+              const review = onlyLaunch(world.startAttempts, child.runId, "review/0");
+              expect(world.interrupts.length).toBeGreaterThan(0);
+              for (const target of world.interrupts) {
+                expect(target).toEqual({
+                  threadId: `thread-${review.key}`,
+                  environment: E,
+                  turnId: review.key,
+                });
+              }
+              expect(world.turns.filter((turn) => turn.origin.step === "review/0")).toEqual([
+                review,
+              ]);
+            }),
+          )
+          .pipe(Effect.provideService(Clock.Clock, reviewClock)),
     );
   },
 );

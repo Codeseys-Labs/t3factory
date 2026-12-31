@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { type Msg, part as branch, plural, msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { Badge } from "../components/ui/badge";
@@ -6,14 +6,10 @@ import { Button } from "../components/ui/button";
 import { RelativeLabel } from "../components/workflows/WorkflowRunFeed";
 import type { FindingView, PartReviewView, ReviewRoundView } from "./workDetail.logic";
 
-const VERDICT_LABELS: Record<ReviewRoundView["verdict"], string> = {
-  approve: msg("Approved", { $context: "a review round found nothing that blocks the merge" }),
-  changes: msg("Changes asked", {
-    $context: "a review round found something that blocks the merge",
-  }),
-  stale: msg("Head moved", {
-    $context: "a review round read a pull request head that then changed",
-  }),
+const VERDICT_LABELS: Record<ReviewRoundView["verdict"], string | Msg> = {
+  approve: msg({ context: "a review round found nothing that blocks the merge" })`Approved`,
+  changes: msg({ context: "a review round found something that blocks the merge" })`Changes asked`,
+  stale: msg({ context: "a review round read a pull request head that then changed" })`Head moved`,
 };
 
 const VERDICT_VARIANTS = {
@@ -22,11 +18,11 @@ const VERDICT_VARIANTS = {
   stale: "warning",
 } as const satisfies Record<ReviewRoundView["verdict"], string>;
 
-const SEVERITY_LABELS: Record<FindingView["severity"], string> = {
-  blocker: msg("Blocker", { $context: "severity of a review finding: stops the merge" }),
-  major: msg("Major", { $context: "severity of a review finding: stops the merge" }),
-  minor: msg("Minor", { $context: "severity of a review finding: does not stop the merge" }),
-  nit: msg("Nit", { $context: "severity of a review finding: a small style remark" }),
+const SEVERITY_LABELS: Record<FindingView["severity"], string | Msg> = {
+  blocker: msg({ context: "severity of a review finding: stops the merge" })`Blocker`,
+  major: msg({ context: "severity of a review finding: stops the merge" })`Major`,
+  minor: msg({ context: "severity of a review finding: does not stop the merge" })`Minor`,
+  nit: msg({ context: "severity of a review finding: a small style remark" })`Nit`,
 };
 
 const SEVERITY_VARIANTS = {
@@ -36,21 +32,21 @@ const SEVERITY_VARIANTS = {
   nit: "outline",
 } as const satisfies Record<FindingView["severity"], string>;
 
-const STATUS_LABELS: Record<FindingView["status"], string> = {
-  open: msg("Open", { $context: "a review finding still stands" }),
-  refuted: msg("Refuted", { $context: "a review finding was shown to be false" }),
+const STATUS_LABELS: Record<FindingView["status"], string | Msg> = {
+  open: msg({ context: "a review finding still stands" })`Open`,
+  refuted: msg({ context: "a review finding was shown to be false" })`Refuted`,
 };
 
-const DISPROOF_LABELS: Record<FindingView["disproof"]["outcome"], string> = {
-  survived: msg("Survived the disprove step", {
-    $context: "an agent tried to show a review finding false and could not",
-  }),
-  refuted: msg("Refuted by the disprove step", {
-    $context: "an agent showed a review finding to be false",
-  }),
-  "not-run": msg("The disprove step did not run", {
-    $context: "no agent tried to show this blocking review finding false",
-  }),
+const DISPROOF_LABELS: Record<FindingView["disproof"]["outcome"], string | Msg> = {
+  survived: msg({
+    context: "an agent tried to show a review finding false and could not",
+  })`Survived the disprove step`,
+  refuted: msg({
+    context: "an agent showed a review finding to be false",
+  })`Refuted by the disprove step`,
+  "not-run": msg({
+    context: "no agent tried to show this blocking review finding false",
+  })`The disprove step did not run`,
 };
 
 /** An attempt's review rounds by part: each part's latest verdict, then its rounds on request. */
@@ -79,21 +75,18 @@ function PartReview({ part }: { readonly part: PartReviewView }) {
     <li className="flex min-w-0 flex-col gap-1.5">
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
         <span className="font-medium text-foreground">
-          {gt("Part {n}", { n, $context: "one of the parts a task's plan split it into" })}
+          {gt({ context: "one of the parts a task's plan split it into" })`Part ${{ n }}`}
         </span>
         <Badge size="sm" variant={VERDICT_VARIANTS[verdict]}>
           {m(VERDICT_LABELS[verdict])}
         </Badge>
         <span className="tabular-nums">
-          {gt("{count, plural, one {{count} blocking finding} other {{count} blocking findings}}", {
-            count: part.blocking,
-          })}
+          {gt`${plural({ count: part.blocking }, { one: branch`${{ count: part.blocking }} blocking finding`, other: branch`${{ count: part.blocking }} blocking findings` })}`}
         </span>
         <span className="tabular-nums">
-          {gt("{count, plural, one {{count} refuted} other {{count} refuted}}", {
-            count: part.refuted,
-            $context: "how many review findings were shown to be false",
-          })}
+          {gt({
+            context: "how many review findings were shown to be false",
+          })`${plural({ count: part.refuted }, { one: branch`${{ count: part.refuted }} refuted`, other: branch`${{ count: part.refuted }} refuted` })}`}
         </span>
         <span className="min-w-0 flex-1" />
         <Button
@@ -101,7 +94,7 @@ function PartReview({ part }: { readonly part: PartReviewView }) {
           variant="ghost"
           aria-expanded={open}
           aria-label={
-            open ? gt("Hide findings for part {n}", { n }) : gt("Show findings for part {n}", { n })
+            open ? gt`Hide findings for part ${{ n }}` : gt`Show findings for part ${{ n }}`
           }
           onClick={() => setOpen(!open)}
         >
@@ -131,10 +124,9 @@ function ReviewRound({ round }: { readonly round: ReviewRoundView }) {
     <li className="flex min-w-0 flex-col gap-1.5">
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
         <span className="font-medium text-foreground">
-          {gt("Round {at}", {
-            at: round.at,
-            $context: "a review round, named by its address such as 0, x1 or 0/again",
-          })}
+          {gt({
+            context: "a review round, named by its address such as 0, x1 or 0/again",
+          })`Round ${{ at: round.at }}`}
         </span>
         <Badge size="sm" variant={VERDICT_VARIANTS[round.verdict]}>
           {m(VERDICT_LABELS[round.verdict])}
@@ -147,10 +139,8 @@ function ReviewRound({ round }: { readonly round: ReviewRoundView }) {
       {round.verdict !== "stale" ? null : (
         <p className="text-muted-foreground">
           {head === null
-            ? gt("Reviewed at a head that then moved. Its findings decide nothing.")
-            : gt("Reviewed at {head}, a head that then moved. Its findings decide nothing.", {
-                head,
-              })}
+            ? gt`Reviewed at a head that then moved. Its findings decide nothing.`
+            : gt`Reviewed at ${{ head }}, a head that then moved. Its findings decide nothing.`}
         </p>
       )}
       {round.findings.length === 0 ? (

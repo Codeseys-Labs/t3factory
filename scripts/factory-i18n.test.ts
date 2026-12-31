@@ -23,42 +23,42 @@ it("prunes keys adopted upstream while retaining other overlay entries", () => {
 
 it.each(["\n", ""])(
   "appends sorted keys while preserving upstream content with final newline %j",
-  (ending) => {
+  async (ending) => {
     const upstream = `{\n  "old": "Original"\n}${ending}`;
     const entries = { z: 'Quote " slash \\', a: "日本語 {count}" };
-    const merged = mergeCatalogText(upstream, entries);
+    const merged = await mergeCatalogText(upstream, entries);
     assert.isTrue(merged.startsWith('{\n  "old": "Original",\n'));
     assert.isTrue(merged.endsWith(`}${ending}`));
     assert.deepStrictEqual(JSON.parse(merged), { old: "Original", a: entries.a, z: entries.z });
     assert.deepStrictEqual(Object.keys(JSON.parse(merged)), ["old", "a", "z"]);
-    assert.equal(mergeCatalogText(upstream, entries), merged);
-    assert.isTrue(checkCatalogText(upstream, merged, ["a", "z"]));
+    assert.equal(await mergeCatalogText(upstream, entries), merged);
+    assert.isTrue(await checkCatalogText(upstream, merged, ["a", "z"]));
   },
 );
 
-it("keeps upstream text exactly when there are no fork keys", () => {
+it("keeps upstream text exactly when there are no fork keys", async () => {
   const upstream = '{\r\n  "old": "Original"\r\n}\r\n';
-  assert.equal(mergeCatalogText(upstream, {}), upstream);
-  assert.isTrue(checkCatalogText(upstream, upstream, []));
+  assert.equal(await mergeCatalogText(upstream, {}), upstream);
+  assert.isTrue(await checkCatalogText(upstream, upstream, []));
 });
 
-it("appends entries to an empty catalog", () => {
-  const merged = mergeCatalogText("{}\n", { a: "A" });
+it("appends entries to an empty catalog", async () => {
+  const merged = await mergeCatalogText("{}\n", { a: "A" });
   assert.deepStrictEqual(JSON.parse(merged), { a: "A" });
   assert.equal(merged, '{\n  "a": "A"\n}\n');
 });
 
-it("rejects reordered upstream entries, missing fork keys, and an unsorted fork tail", () => {
+it("rejects reordered upstream entries, missing fork keys, and an unsorted fork tail", async () => {
   const upstream = '{\n  "first": "1",\n  "second": "2"\n}\n';
   const reordered = '{\n  "second": "2",\n  "first": "1",\n  "a": "A",\n  "z": "Z"\n}\n';
   const missing = '{\n  "first": "1",\n  "second": "2",\n  "a": "A"\n}\n';
   const unsorted = '{\n  "first": "1",\n  "second": "2",\n  "z": "Z",\n  "a": "A"\n}\n';
-  assert.isFalse(checkCatalogText(upstream, reordered, ["a", "z"]));
-  assert.isFalse(checkCatalogText(upstream, missing, ["a", "z"]));
-  assert.isFalse(checkCatalogText(upstream, unsorted, ["a", "z"]));
+  assert.isFalse(await checkCatalogText(upstream, reordered, ["a", "z"]));
+  assert.isFalse(await checkCatalogText(upstream, missing, ["a", "z"]));
+  assert.isFalse(await checkCatalogText(upstream, unsorted, ["a", "z"]));
 });
 
-it("formats mixed string and JSX array entries like the upstream catalogs", () => {
+it("formats mixed string and JSX array entries like the upstream catalogs", async () => {
   const upstream = '{\n  "old": "Original"\n}\n';
   const jsx = [
     "Clone ",
@@ -66,7 +66,7 @@ it("formats mixed string and JSX array entries like the upstream catalogs", () =
     " and bring the local files git does not track.",
   ];
   const entries = { z: "Plain text", a679fa27ddfabfd5: jsx };
-  const merged = mergeCatalogText(upstream, entries);
+  const merged = await mergeCatalogText(upstream, entries);
   assert.equal(
     merged,
     `{
@@ -85,7 +85,7 @@ it("formats mixed string and JSX array entries like the upstream catalogs", () =
 `,
   );
   assert.deepStrictEqual(JSON.parse(merged), { old: "Original", ...entries });
-  assert.isTrue(checkCatalogText(upstream, merged, ["a679fa27ddfabfd5", "z"]));
+  assert.isTrue(await checkCatalogText(upstream, merged, ["a679fa27ddfabfd5", "z"]));
 });
 
 const valueSlot = { i: 1, k: "_gt_value_1", v: "v" };
@@ -146,6 +146,30 @@ it.each([
     english: "{count, plural, one {# file} other {# files}}",
     translation: "{count, plural, other {# ファイル}}",
     expected: true,
+  },
+  {
+    name: "GT 12 renamed value",
+    english: ["Read ", ["date"]],
+    translation: [["time"], " gelesen"],
+    expected: false,
+  },
+  {
+    name: "GT 12 localized plural",
+    english: [["count", "plural", { one: [["count"], " task"], other: [["count"], " tasks"] }]],
+    translation: [["count", "plural", { other: [["count"], " 件"] }]],
+    expected: true,
+  },
+  {
+    name: "GT 12 missing variable in an extra plural category",
+    english: [["count", "plural", { other: [["count"], " tasks"] }]],
+    translation: [["count", "plural", { few: "zadania", other: [["count"], " zadań"] }]],
+    expected: false,
+  },
+  {
+    name: "GT 12 missing fallback",
+    english: [["count", "plural", { other: [["count"], " tasks"] }]],
+    translation: [["count", "plural", { one: [["count"], " zadanie"] }]],
+    expected: false,
   },
   { name: "string to array", english: "text", translation: ["texte"], expected: false },
 ])("$name", ({ english, translation, expected }) => {

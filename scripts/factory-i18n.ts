@@ -11,22 +11,24 @@ import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { format } from "vite-plus/fmt";
+
 type Catalog = Readonly<Record<string, Schema.Json>>;
 const CatalogJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
 const decodeCatalog = Schema.decodeUnknownEffect(CatalogJson);
 const apps = ["web", "mobile", "desktop"] as const;
 type App = (typeof apps)[number];
 
-const formatValue = (value: Schema.Json | undefined, indent: string, newline: string): string =>
-  (JSON.stringify(value, null, 2) ?? "null").replaceAll("\n", `${newline}${indent}`);
 const displayValue = (value: Schema.Json | undefined): string =>
   JSON.stringify(value) ?? "undefined";
 
-const formatSource = (source: Catalog): string => {
-  const lines = Object.keys(source)
+const formatSource = async (source: Catalog) => {
+  const entries = Object.keys(source)
     .sort()
-    .map((key) => `  ${JSON.stringify(key)}: ${formatValue(source[key], "  ", "\n")}`);
-  return lines.length ? `{\n${lines.join(",\n")}\n}\n` : "{}\n";
+    .map((key) => JSON.stringify(key) + ": " + JSON.stringify(source[key], null, 2));
+  const { code, errors } = await format("catalog.json", "{\n" + entries.join(",\n") + "\n}");
+  if (errors.length) throw new Error("Invalid Factory catalog");
+  return code;
 };
 
 export const jsonEqual = (
@@ -85,7 +87,21 @@ const translationParts = (value: Schema.Json | undefined) => {
         }
       }
     } else if (Array.isArray(part)) {
-      for (const child of part) visit(child);
+      for (const child of part) {
+        // GT 12 encodes a named value as [name] and a choice as [name, kind, branches].
+        if (Array.isArray(child) && typeof child[0] === "string") {
+          const [name, kind, branches] = child;
+          if (child.length === 1) {
+            slots.push({ identity: [name], branches: undefined, namedBranches: false });
+            continue;
+          }
+          if ((kind === "plural" || kind === "select") && isJsonObject(branches)) {
+            slots.push({ identity: [name, kind], branches, namedBranches: kind === "select" });
+            continue;
+          }
+        }
+        visit(child);
+      }
     } else if (part !== null && typeof part === "object") {
       const data = Reflect.get(part, "d");
       const branches = isJsonObject(data) && isJsonObject(data.b) ? data.b : undefined;
@@ -123,6 +139,7 @@ const matchingSlots = (
       const targetNames = Object.keys(translated);
       if (
         targetNames.length === 0 ||
+        (Object.hasOwn(original, "other") && !Object.hasOwn(translated, "other")) ||
         (first.namedBranches &&
           (sourceNames.length !== targetNames.length ||
             sourceNames.some((name) => !Object.hasOwn(translated, name))))
@@ -175,7 +192,7 @@ export const forkKeys = (upstreamEn: Catalog, generatedEn: Catalog): string[] =>
 export const pruneAdoptedOverlayKeys = (overlay: Catalog, upstreamEn: Catalog): Catalog =>
   Object.fromEntries(Object.entries(overlay).filter(([key]) => !Object.hasOwn(upstreamEn, key)));
 
-export const mergeCatalogText = (upstreamText: string, entries: Catalog): string => {
+export const mergeCatalogText = async (upstreamText: string, entries: Catalog): Promise<string> => {
   const keys = Object.keys(entries).sort();
   if (keys.length === 0) return upstreamText;
   const end = upstreamText.lastIndexOf("}");
@@ -185,21 +202,16 @@ export const mergeCatalogText = (upstreamText: string, entries: Catalog): string
   const body = before.slice(0, last);
   const trailing = before.slice(last);
   const newline = upstreamText.includes("\r\n") ? "\r\n" : "\n";
-  const indent = upstreamText.match(/(?:^|\n)([ \t]+)"/)?.[1] ?? "  ";
-  const separator = upstreamText.match(/"\s*:(\s*)"/)?.[1] ?? " ";
-  const lines = keys.map(
-    (key) =>
-      `${indent}${JSON.stringify(key)}:${separator}${formatValue(entries[key], indent, newline)}`,
-  );
+  const lines = (await formatSource(entries)).trim().slice(1, -1).replaceAll("\n", newline);
   const hasEntries = body.trim() !== "{";
-  return `${body}${hasEntries ? "," : ""}${newline}${lines.join(`,${newline}`)}${trailing || newline}${upstreamText.slice(end)}`;
+  return `${body}${hasEntries ? "," : ""}${lines.trimEnd()}${trailing || newline}${upstreamText.slice(end)}`;
 };
 
-export const checkCatalogText = (
+export const checkCatalogText = async (
   upstreamText: string,
   currentText: string,
   keys: ReadonlyArray<string>,
-): boolean => {
+): Promise<boolean> => {
   try {
     const current: unknown = JSON.parse(currentText);
     if (typeof current !== "object" || current === null || Array.isArray(current)) return false;
@@ -208,7 +220,7 @@ export const checkCatalogText = (
       if (!Object.hasOwn(current, key)) return false;
       entries[key] = Reflect.get(current, key);
     }
-    return mergeCatalogText(upstreamText, entries) === currentText;
+    return (await mergeCatalogText(upstreamText, entries)) === currentText;
   } catch {
     return false;
   }
@@ -275,7 +287,7 @@ const run = Effect.fn("factoryI18n.run")(function* (
     const sourcePath = path.join(overlayDir, "source.json");
     if (mode === "merge") {
       yield* fs.makeDirectory(overlayDir, { recursive: true });
-      yield* fs.writeFileString(sourcePath, formatSource(source));
+      yield* fs.writeFileString(sourcePath, yield* Effect.promise(() => formatSource(source)));
     } else {
       const actualSource = (yield* fs.exists(sourcePath))
         ? yield* readCatalog(yield* fs.readFileString(sourcePath), sourcePath)
@@ -300,7 +312,7 @@ const run = Effect.fn("factoryI18n.run")(function* (
       if (mode === "merge") {
         const pruned = pruneAdoptedOverlayKeys(overlay, upstreamEn);
         if (Object.keys(pruned).length !== Object.keys(overlay).length) {
-          yield* fs.writeFileString(overlayPath, formatSource(pruned));
+          yield* fs.writeFileString(overlayPath, yield* Effect.promise(() => formatSource(pruned)));
         }
       }
       for (const key of Object.keys(overlay)) {
@@ -347,11 +359,11 @@ const run = Effect.fn("factoryI18n.run")(function* (
         }
         yield* fs.writeFileString(
           path.join(root, relative),
-          mergeCatalogText(upstreamText, entries),
+          yield* Effect.promise(() => mergeCatalogText(upstreamText, entries)),
         );
         yield* Console.log(`${app}/${locale}: ${missing.length} untranslated`);
       } else {
-        if (!checkCatalogText(upstreamText, currentText, keys)) {
+        if (!(yield* Effect.promise(() => checkCatalogText(upstreamText, currentText, keys)))) {
           yield* Console.error(`${relative}: catalog is not upstream plus sorted fork keys`);
           problems++;
         }

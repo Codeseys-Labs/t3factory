@@ -2,7 +2,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, FactoryTaskSummary } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { KanbanIcon } from "lucide-react";
 import { useEffect } from "react";
 
@@ -116,10 +116,9 @@ export function useFactoryWorkSidebarItem(onOpen: () => void) {
           <KanbanIcon />
           <Badge aria-hidden size="sm" className="absolute -end-0.5 -top-0.5">
             {atLeast
-              ? gt("{count}+", {
-                  count,
-                  $context: "a small badge: at least this many items need the user",
-                })
+              ? gt({
+                  context: "a small badge: at least this many items need the user",
+                })`${{ count }}+`
               : count}
           </Badge>
         </>
@@ -127,20 +126,14 @@ export function useFactoryWorkSidebarItem(onOpen: () => void) {
     label:
       count === 0
         ? atLeast
-          ? gt("Work, some environments could not be counted", {
-              $context:
+          ? gt({
+              context:
                 "sidebar link to the board of tasks; how many items need the user is unknown",
-            })
-          : gt("Work", { $context: "sidebar link to the board of tasks" })
+            })`Work, some environments could not be counted`
+          : gt({ context: "sidebar link to the board of tasks" })`Work`
         : atLeast
-          ? gt(
-              "{count, plural, one {Work, at least {count} item needs you} other {Work, at least {count} items need you}}",
-              { count },
-            )
-          : gt(
-              "{count, plural, one {Work, {count} item needs you} other {Work, {count} items need you}}",
-              { count },
-            ),
+          ? gt`${plural({ count }, { one: part`Work, at least ${{ count }} item needs you`, other: part`Work, at least ${{ count }} items need you` })}`
+          : gt`${plural({ count }, { one: part`Work, ${{ count }} item needs you`, other: part`Work, ${{ count }} items need you` })}`,
     onClick: () => {
       onOpen();
       void navigate({ to: "/work", search: environmentId === null ? {} : { env: environmentId } });

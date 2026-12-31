@@ -8,7 +8,7 @@ import {
   type WorkflowRun,
 } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Plural, T, useGT, Var } from "gt-react";
+import { part, plural, Plural, T, useGT, Var } from "gt-react";
 import { BotIcon, KanbanIcon, NetworkIcon, PlusIcon, RssIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -288,7 +288,7 @@ export function WorkPage() {
         defaults.defaultModelSelection ??
         resolveProjectDefaultProviderModelSelection(server.providers, server.settings, projectId);
       if (!modelSelection) {
-        toastManager.add({ type: "error", title: gt("Choose a model for this project first.") });
+        toastManager.add({ type: "error", title: gt`Choose a model for this project first.` });
         return;
       }
       threadId = newThreadId();
@@ -297,7 +297,7 @@ export function WorkPage() {
         input: {
           threadId,
           projectId,
-          title: gt("Orchestrator"),
+          title: gt`Orchestrator`,
           modelSelection,
           runtimeMode: defaults.defaultRuntimeMode,
           interactionMode: "default",
@@ -351,12 +351,9 @@ export function WorkPage() {
                 <Var>{snapshot.damaged}</Var> task record could not be read.
               </>
             }
-            other={
-              <>
-                <Var>{snapshot.damaged}</Var> task records could not be read.
-              </>
-            }
-          />
+          >
+            <Var>{snapshot.damaged}</Var> task records could not be read.
+          </Plural>
         </T>
       ),
     });
@@ -400,24 +397,22 @@ export function WorkPage() {
   const body =
     away !== null ? (
       <WorkEmpty
-        title={gt("{name} is not connected", { name: away })}
-        description={gt(
-          "Its tasks show again when it reconnects. Pick another environment to see its tasks.",
-        )}
+        title={gt`${{ name: away }} is not connected`}
+        description={gt`Its tasks show again when it reconnects. Pick another environment to see its tasks.`}
       />
     ) : environmentId === null ? (
       <WorkEmpty
-        title={gt("No environment connected")}
-        description={gt("Connect an environment to see its tasks.")}
+        title={gt`No environment connected`}
+        description={gt`Connect an environment to see its tasks.`}
       />
     ) : live.error !== null ? (
-      <WorkEmpty title={gt("This server has no Work support")} description={live.error} />
+      <WorkEmpty title={gt`This server has no Work support`} description={live.error} />
     ) : snapshot === null ? (
       <p className="p-6 text-sm text-muted-foreground" role="status">
         <T>Loading tasks…</T>
       </p>
     ) : cards.length === 0 ? (
-      <WorkEmpty title={gt("No tasks yet")} description={gt("Add the first one with New task.")} />
+      <WorkEmpty title={gt`No tasks yet`} description={gt`Add the first one with New task.`} />
     ) : view === "list" ? (
       <WorkList
         cards={visible}
@@ -459,7 +454,7 @@ export function WorkPage() {
             reserveNativeControls={!panelOpen}
             className="border-b max-sm:gap-2"
           >
-            <WorkspaceBreadcrumb ariaLabel={gt("Work breadcrumb")} className="flex-1">
+            <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`} className="flex-1">
               <WorkspaceBreadcrumbItem current>
                 <h1 ref={workHeading} tabIndex={-1} className="truncate">
                   <T context="page title: the board of tasks">Work</T>
@@ -481,7 +476,7 @@ export function WorkPage() {
                   <SelectTrigger
                     size="sm"
                     className="min-w-0"
-                    aria-label={gt("Environment", { $context: "a T3 Code server to pick" })}
+                    aria-label={gt({ context: "a T3 Code server to pick" })`Environment`}
                   >
                     <SelectValue>
                       {away ??
@@ -506,10 +501,7 @@ export function WorkPage() {
                 variant="outline"
                 aria-label={
                   waitingSignals > 0
-                    ? gt(
-                        "{n, plural, one {Signals, {n} item waiting} other {Signals, {n} items waiting}}",
-                        { n: waitingSignals },
-                      )
+                    ? gt`${plural({ n: waitingSignals }, { one: part`Signals, ${{ n: waitingSignals }} item waiting`, other: part`Signals, ${{ n: waitingSignals }} items waiting` })}`
                     : undefined
                 }
                 onClick={() => setSignalsOn(environmentId)}
@@ -573,7 +565,7 @@ export function WorkPage() {
           {ready ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
               <ToggleGroup
-                aria-label={gt("Show tasks as")}
+                aria-label={gt`Show tasks as`}
                 value={[view]}
                 onValueChange={(next) => {
                   const value = next[0];
@@ -604,13 +596,13 @@ export function WorkPage() {
                 >
                   <SelectTrigger
                     size="sm"
-                    aria-label={gt("Project", { $context: "picker that filters tasks by project" })}
+                    aria-label={gt({ context: "picker that filters tasks by project" })`Project`}
                   >
                     <SelectValue>
                       {projectFilter === undefined
-                        ? gt("All projects")
+                        ? gt`All projects`
                         : projectFilter === null
-                          ? gt("No project")
+                          ? gt`No project`
                           : (listedProject?.title ?? projectFilter)}
                     </SelectValue>
                   </SelectTrigger>
@@ -634,8 +626,8 @@ export function WorkPage() {
                   type="search"
                   size="sm"
                   value={text}
-                  placeholder={gt("Filter by title or T-number")}
-                  aria-label={gt("Filter tasks")}
+                  placeholder={gt`Filter by title or T-number`}
+                  aria-label={gt`Filter tasks`}
                   onChange={(event) => setText(event.currentTarget.value)}
                 />
               </div>
@@ -656,7 +648,7 @@ export function WorkPage() {
                   checked={home === "work"}
                   onCheckedChange={(checked) => setHome(checked ? "work" : "thread")}
                 />
-                {gt("Start on the Work board")}
+                {gt`Start on the Work board`}
               </Label>
               {listedProject === null ? null : (
                 <Button
@@ -686,7 +678,7 @@ export function WorkPage() {
                     })
                   }
                 >
-                  {gt("Unbind Orchestrator")}
+                  {gt`Unbind Orchestrator`}
                 </Button>
               ) : null}
             </div>
@@ -704,7 +696,7 @@ export function WorkPage() {
         </div>
         {environmentId === null || openTaskId === null ? null : (
           <aside
-            aria-label={gt("Task", { $context: "the open task beside the board" })}
+            aria-label={gt({ context: "the open task beside the board" })`Task`}
             className="min-h-0 w-full max-w-full shrink-0 bg-background md:w-104 md:border-s"
           >
             <TaskPanel

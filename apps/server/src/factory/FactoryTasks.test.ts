@@ -274,7 +274,12 @@ const fakeWorkflows = (): FakeWorkflows => {
     get: (runId) =>
       Effect.suspend(() => {
         gets.push(runId);
-        return Effect.map(answers.get(runId), (run) => ({ run, steps: [], references: [] }));
+        return Effect.map(answers.get(runId), (run) => ({
+          run,
+          steps: [],
+          references: [],
+          questions: [],
+        }));
       }),
   });
   return { service, starts, gets, answers };

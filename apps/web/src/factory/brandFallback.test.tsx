@@ -15,12 +15,12 @@ const read = (file: string) => NodeFS.readFileSync(`${toolRoot}/${file}`, "utf8"
 
 // The two ways upstream writes this page's title and the sidebar's label, as the build emits them.
 async function builtTitle() {
-  const file = "apps/web/src/components/onboarding/WelcomePage.tsx";
-  const template = /<T _hash="[0-9a-f]+">Welcome to T3 Factory<\/T>/.exec(
+  const file = "apps/web/src/components/chat/QueuedRunsControl.tsx";
+  const template = /<T _hash="[0-9a-f]+">Sent by T3 Factory<\/T>/.exec(
     brand.source(file, read(file), "web")!,
   )![0];
   const sidebar = "apps/web/src/components/sidebar/SidebarChrome.tsx";
-  const label = /gt\("T3 Factory home", \{[^}]*\}\)/.exec(
+  const label = /gt\(\{[^}]*\}\)`T3 Factory home`/.exec(
     brand.source(sidebar, read(sidebar), "web")!,
   )![0];
   const { code } = await transformWithOxc(
@@ -46,7 +46,7 @@ async function render(translations: Record<string, unknown>) {
 
 describe("build-time branding in a German client", () => {
   it("shows T3 Factory when it falls back to the English source", async () => {
-    expect(await render({})).toBe('<h1 aria-label="T3 Factory home">Welcome to T3 Factory</h1>');
+    expect(await render({})).toBe('<h1 aria-label="T3 Factory home">Sent by T3 Factory</h1>');
   });
 
   it("finds the German translation under upstream's key, renamed", async () => {
@@ -54,6 +54,6 @@ describe("build-time branding in a German client", () => {
     const markup = await render(JSON.parse(brand.catalog(file, read(file))!));
     expect(markup).toContain("T3 Factory");
     expect(markup).not.toContain("T3 Code");
-    expect(markup).not.toContain("Welcome");
+    expect(markup).not.toContain("Sent by");
   });
 });

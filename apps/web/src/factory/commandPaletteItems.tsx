@@ -33,7 +33,7 @@ export function useFactoryCommandPaletteItems(
       kind: "action",
       value: "action:work",
       searchTerms: ["work", "tasks", "board", "kanban", "factory"],
-      title: gt("Open work"),
+      title: gt`Open work`,
       icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/work" });
@@ -43,14 +43,14 @@ export function useFactoryCommandPaletteItems(
       kind: "action",
       value: "action:factory-home",
       searchTerms: ["home", "start", "work", "board", "thread", "factory"],
-      title: home === "work" ? gt("Start on a new thread") : gt("Start on the Work board"),
+      title: home === "work" ? gt`Start on a new thread` : gt`Start on the Work board`,
       icon: <HouseIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         setHome(home === "work" ? "thread" : "work");
       },
     },
   ];
-  if (attention !== null) {
+  if (attention?.environmentId) {
     const { environmentId } = attention;
     const openTask = async (taskId: string) => {
       await navigate({ to: "/work", search: { env: environmentId, task: taskId } });
@@ -61,7 +61,7 @@ export function useFactoryCommandPaletteItems(
         kind: "action",
         value: "action:work-next",
         searchTerms: ["needs you", "next", "approve", "question", "work", "tasks", "factory"],
-        title: gt("Next item needing me"),
+        title: gt`Next item needing me`,
         description: `T-${next.taskNumber} ${next.taskTitle}`,
         icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
         run: () => {
@@ -81,13 +81,13 @@ export function useFactoryCommandPaletteItems(
         kind: "submenu",
         value: "action:work-task",
         searchTerms: ["task", "t-", "number", "work", "factory"],
-        title: gt("Go to task..."),
+        title: gt`Go to task...`,
         icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
         addonIcon: <KanbanIcon className={ADDON_ICON_CLASS} />,
         groups: [
           {
             value: "work-tasks",
-            label: gt("Tasks", { $context: "command palette group: the tasks on the work board" }),
+            label: gt({ context: "command palette group: the tasks on the work board" })`Tasks`,
             items: attention.tasks.map((task) => ({
               kind: "action" as const,
               value: `action:work-task:${task.id}`,
@@ -107,7 +107,7 @@ export function useFactoryCommandPaletteItems(
         kind: "action",
         value: "action:work-orchestrator",
         searchTerms: ["orchestrator", "factory", "work", "tasks"],
-        title: gt("Make this thread the project's Orchestrator"),
+        title: gt`Make this thread the project's Orchestrator`,
         icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
         run: () => makeThreadOrchestrator(),
       },
@@ -115,7 +115,7 @@ export function useFactoryCommandPaletteItems(
         kind: "action",
         value: "action:work-unbind-orchestrator",
         searchTerms: ["unbind", "orchestrator", "work"],
-        title: gt("Unbind Orchestrator"),
+        title: gt`Unbind Orchestrator`,
         icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
         run: () => makeThreadOrchestrator(true),
       },

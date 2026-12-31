@@ -11,7 +11,7 @@
       "why": "The phone app on offer is upstream's."
     },
     {
-      "hash": "0f7c08d8284fee68",
+      "hash": "a561dea696a57dbd",
       "english": "T3 Code app for iPhone and Android",
       "why": "The phone app on offer is upstream's."
     },
@@ -21,32 +21,32 @@
       "why": "The phone app on offer is upstream's."
     },
     {
-      "hash": "a76da92cec318964",
+      "hash": "dd3a8796f47ecdb8",
       "english": "Enjoying T3 Code?",
       "why": "The prompt asks for a star on upstream's repository."
     },
     {
-      "hash": "eaaab38a83bf32cf",
+      "hash": "db949852ac5b4c41",
       "english": "It really helps T3 Code grow.",
       "why": "The prompt asks for a star on upstream's repository."
     },
     {
-      "hash": "09b4af0d2181cbbb",
+      "hash": "d9faaa2e9a656592",
       "english": "Drop T3 Code or VS Code .json files",
       "why": "T3 Code theme files are upstream's format, which the fork reads."
     },
     {
-      "hash": "54576be78e68ef2e",
+      "hash": "61012ca3fada17ac",
       "english": "The T3 Code GNOME extension lets you capture other windows and bring them into your draft. Sign out once after installing.",
       "why": "The GNOME extension keeps upstream's name and UUID."
     },
     {
-      "hash": "badde72b8abcf6f1",
+      "hash": "d68983a388835743",
       "english": "Enable T3 Code SnapShots to start capturing windows.",
       "why": "The GNOME extension keeps upstream's name and UUID."
     },
     {
-      "hash": "ccf65aac5ca40975",
+      "hash": "b699ae86604091ff",
       "english": "Check T3 Code SnapShots in GNOME Extensions, then try again.",
       "why": "The GNOME extension keeps upstream's name and UUID."
     }
@@ -90,7 +90,7 @@
     },
     {
       "file": "apps/web/src/components/settings/SettingsPanels.tsx",
-      "find": "          description={\n            telemetryOff === undefined\n              ? gt(\n                  \"How we handle your data, including the pseudonymous product usage data T3 Code collects.\",\n                )\n              : gt(\"How we handle your data. {telemetryOff}\", { telemetryOff })\n          }\n",
+      "find": "          description={\n            telemetryOff === undefined\n              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`\n              : gt`How we handle your data. ${{ telemetryOff }}`\n          }\n",
       "replace": "          description={`${gt(__msg:privacy-policy__)} ${telemetryOff ?? gt(__msg:usage-data__)}`}\n",
       "why": "The linked policy is T3 Tools' and the packaged app sends no usage data."
     },
@@ -174,14 +174,14 @@
     },
     {
       "file": "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.tsx",
-      "find": "        {gt(\n          \"When the app connects to a computer through {product}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.\",\n          { product: \"T3 Connect\" },\n        )}\n",
+      "find": "        {gt`When the app connects to a computer through ${{ product: \"T3 Connect\" }}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}\n",
       "replace": "        {gt(__msg:diagnostics-connect__)}\n",
       "why": "A configured relay or trace token does not say who runs the service it reaches."
     },
     {
       "file": "apps/mobile/src/features/cloud/ConnectOnboardingRouteScreen.tsx",
-      "find": "\"Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.\"",
-      "replace": "__msg:diagnostics-onboarding__",
+      "find": "gt`Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.`",
+      "replace": "gt(__msg:diagnostics-onboarding__)",
       "why": "A configured relay or trace token does not say who runs the service it reaches."
     }
   ]

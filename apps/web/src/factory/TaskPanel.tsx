@@ -28,7 +28,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { msg, Plural, T, useGT, useMessages, Var } from "gt-react";
+import { type Msg, msg, Plural, T, useGT, useMessages, Var } from "gt-react";
 import { PlayIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -86,25 +86,23 @@ const decodePlan = Schema.decodeUnknownOption(
 );
 const decodePlanConfig = Schema.decodeUnknownOption(Schema.Struct({ askPlan: Schema.Boolean }));
 
-const ARTIFACT_KIND_LABELS: Record<FactoryArtifact["kind"], string> = {
-  deliverable: msg("Deliverable", { $context: "kind of artifact: what a task hands over" }),
-  brief: msg("Brief", { $context: "kind of artifact: a written brief" }),
-  protocol: msg("Protocol", { $context: "kind of artifact: how an experiment is run" }),
-  evaluator: msg("Evaluator", { $context: "kind of artifact: what scores an experiment" }),
-  results: msg("Results", { $context: "kind of artifact: what an experiment found" }),
-  file: msg("File", { $context: "kind of artifact: a file a task produced" }),
+const ARTIFACT_KIND_LABELS: Record<FactoryArtifact["kind"], string | Msg> = {
+  deliverable: msg({ context: "kind of artifact: what a task hands over" })`Deliverable`,
+  brief: msg({ context: "kind of artifact: a written brief" })`Brief`,
+  protocol: msg({ context: "kind of artifact: how an experiment is run" })`Protocol`,
+  evaluator: msg({ context: "kind of artifact: what scores an experiment" })`Evaluator`,
+  results: msg({ context: "kind of artifact: what an experiment found" })`Results`,
+  file: msg({ context: "kind of artifact: a file a task produced" })`File`,
 };
 
-const RECEIPT_LABELS: Record<FactoryReceipt["kind"], string> = {
-  sealed: msg("Sealed", { $context: "receipt: an artifact's content was fixed by its hash" }),
-  critiqued: msg("Critiqued", { $context: "receipt: an artifact was reviewed critically" }),
-  accepted: msg("Accepted", { $context: "receipt: an artifact was accepted" }),
-  rejected: msg("Rejected", { $context: "receipt: an artifact was rejected" }),
-  delivered: msg("Delivered", { $context: "receipt: an artifact was delivered to its issue" }),
-  uncertain: msg("Uncertain", {
-    $context: "receipt: whether an artifact was delivered is unknown",
-  }),
-  promoted: msg("Promoted", { $context: "receipt: an artifact became a new task" }),
+const RECEIPT_LABELS: Record<FactoryReceipt["kind"], string | Msg> = {
+  sealed: msg({ context: "receipt: an artifact's content was fixed by its hash" })`Sealed`,
+  critiqued: msg({ context: "receipt: an artifact was reviewed critically" })`Critiqued`,
+  accepted: msg({ context: "receipt: an artifact was accepted" })`Accepted`,
+  rejected: msg({ context: "receipt: an artifact was rejected" })`Rejected`,
+  delivered: msg({ context: "receipt: an artifact was delivered to its issue" })`Delivered`,
+  uncertain: msg({ context: "receipt: whether an artifact was delivered is unknown" })`Uncertain`,
+  promoted: msg({ context: "receipt: an artifact became a new task" })`Promoted`,
 };
 
 const RECEIPT_VARIANTS = {
@@ -117,27 +115,27 @@ const RECEIPT_VARIANTS = {
   promoted: "secondary",
 } as const satisfies Record<FactoryReceipt["kind"], string>;
 
-const LANES: ReadonlyArray<{ readonly value: FactoryTaskLane; readonly label: string }> = [
-  { value: "backlog", label: msg("Backlog", { $context: "task lane: not yet ready" }) },
-  { value: "ready", label: msg("Ready", { $context: "task lane: ready to start" }) },
-  { value: "doing", label: msg("Doing", { $context: "task lane: under way" }) },
-  { value: "review", label: msg("Review", { $context: "task lane: in review" }) },
-  { value: "done", label: msg("Done", { $context: "task lane: finished" }) },
+const LANES: ReadonlyArray<{ readonly value: FactoryTaskLane; readonly label: string | Msg }> = [
+  { value: "backlog", label: msg({ context: "task lane: not yet ready" })`Backlog` },
+  { value: "ready", label: msg({ context: "task lane: ready to start" })`Ready` },
+  { value: "doing", label: msg({ context: "task lane: under way" })`Doing` },
+  { value: "review", label: msg({ context: "task lane: in review" })`Review` },
+  { value: "done", label: msg({ context: "task lane: finished" })`Done` },
   {
     value: "dropped",
-    label: msg("Dropped", { $context: "task lane: no longer to be done, off the board" }),
+    label: msg({ context: "task lane: no longer to be done, off the board" })`Dropped`,
   },
 ];
 
-const CHANGE_LABELS: Record<TaskChange, string> = {
-  title: msg("Title", { $context: "a field of a task that changed elsewhere" }),
-  description: msg("Description", { $context: "a field of a task that changed elsewhere" }),
-  assignee: msg("Assignee", { $context: "a field of a task that changed elsewhere" }),
-  lane: msg("Lane", { $context: "a field of a task that changed elsewhere" }),
-  parent: msg("Part of", { $context: "a task's parent, which changed elsewhere" }),
-  blockers: msg("Blocked by", { $context: "a task's blockers, which changed elsewhere" }),
-  model: msg("Model", { $context: "a field of a task that changed elsewhere" }),
-  project: msg("Project", { $context: "a field of a task that changed elsewhere" }),
+const CHANGE_LABELS: Record<TaskChange, string | Msg> = {
+  title: msg({ context: "a field of a task that changed elsewhere" })`Title`,
+  description: msg({ context: "a field of a task that changed elsewhere" })`Description`,
+  assignee: msg({ context: "a field of a task that changed elsewhere" })`Assignee`,
+  lane: msg({ context: "a field of a task that changed elsewhere" })`Lane`,
+  parent: msg({ context: "a task's parent, which changed elsewhere" })`Part of`,
+  blockers: msg({ context: "a task's blockers, which changed elsewhere" })`Blocked by`,
+  model: msg({ context: "a field of a task that changed elsewhere" })`Model`,
+  project: msg({ context: "a field of a task that changed elsewhere" })`Project`,
 };
 
 const NO_PARENT = "";
@@ -169,7 +167,7 @@ export function StartFailure({ error }: { readonly error: unknown }) {
         // The server names the unavailable folder or the prerequisite that holds this start.
         error.message
       ) : (
-        (errorDisplayMessage(error, m) ?? gt("Could not start the task."))
+        (errorDisplayMessage(error, m) ?? gt`Could not start the task.`)
       )}
     </p>
   );
@@ -273,7 +271,7 @@ export function TaskPanel({
           {label}
         </h2>
         {card === null ? null : <WorkBadges badges={card.badges} />}
-        <Button size="icon-sm" variant="ghost" aria-label={gt("Close the task")} onClick={onClose}>
+        <Button size="icon-sm" variant="ghost" aria-label={gt`Close the task`} onClick={onClose}>
           <XIcon />
         </Button>
       </div>
@@ -368,13 +366,13 @@ export function TaskPanel({
       detail.refresh();
       setProblem({
         control,
-        message: gt("This task changed elsewhere and was reloaded. Try again."),
+        message: gt`This task changed elsewhere and was reloaded. Try again.`,
       });
       return null;
     }
     setProblem({
       control,
-      message: errorDisplayMessage(error, m) ?? gt("Could not save the task."),
+      message: errorDisplayMessage(error, m) ?? gt`Could not save the task.`,
     });
     return null;
   };
@@ -402,9 +400,9 @@ export function TaskPanel({
     if (isAtomCommandInterrupted(result)) return;
     toastManager.add({
       type: "error",
-      title: gt("Could not put {task} back", { task: taskNumber(dropped) }),
+      title: gt`Could not put ${{ task: taskNumber(dropped) }} back`,
       description:
-        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
     });
   };
   const moveLane = async (value: string | null) => {
@@ -416,9 +414,9 @@ export function TaskPanel({
     toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: gt("{task} was dropped", { task: taskNumber(saved) }),
+        title: gt`${{ task: taskNumber(saved) }} was dropped`,
         actionProps: {
-          children: gt("Undo", { $context: "verb, puts a dropped task back in its lane" }),
+          children: gt({ context: "verb, puts a dropped task back in its lane" })`Undo`,
           onClick: () => void undoDrop(saved, previous),
         },
       }),
@@ -454,14 +452,14 @@ export function TaskPanel({
       case "title":
         return theirs.title;
       case "assignee":
-        return theirs.assignee ?? gt("Nobody", { $context: "a task with no assignee" });
+        return theirs.assignee ?? gt({ context: "a task with no assignee" })`Nobody`;
       case "lane": {
         const label = LANES.find((candidate) => candidate.value === theirs.lane)?.label;
         return label === undefined ? theirs.lane : m(label);
       }
       case "parent":
         return theirs.parentId === null
-          ? gt("None", { $context: "a task that is part of no other" })
+          ? gt({ context: "a task that is part of no other" })`None`
           : nameOf(theirs.parentId);
       default:
         return null;
@@ -532,10 +530,7 @@ export function TaskPanel({
           )}
           {latest.source._tag === "signal" ? (
             <p className="text-xs text-muted-foreground">
-              {gt(
-                "Admitted from a followed feed at revision {revision}. The item itself is in Signals.",
-                { revision: latest.source.revision },
-              )}
+              {gt`Admitted from a followed feed at revision ${{ revision: latest.source.revision }}. The item itself is in Signals.`}
             </p>
           ) : null}
           <form
@@ -578,7 +573,7 @@ export function TaskPanel({
                 id={`${id}-assignee`}
                 value={assignee}
                 maxLength={100}
-                placeholder={gt("Nobody", { $context: "a task with no assignee" })}
+                placeholder={gt({ context: "a task with no assignee" })`Nobody`}
                 disabled={!canUpdate}
                 onChange={(event) => edit("assignee", event.currentTarget.value)}
               />
@@ -608,7 +603,7 @@ export function TaskPanel({
               </span>
               <Select value={kind} onValueChange={changeKind} disabled={locked}>
                 <SelectTrigger
-                  aria-label={gt("Kind", { $context: "picker for what kind of work a task is" })}
+                  aria-label={gt({ context: "picker for what kind of work a task is" })`Kind`}
                 >
                   <SelectValue>{m(TASK_KIND_LABELS[kind])}</SelectValue>
                 </SelectTrigger>
@@ -631,7 +626,7 @@ export function TaskPanel({
                 onValueChange={(value) => void moveLane(value)}
                 disabled={locked}
               >
-                <SelectTrigger aria-label={gt("Lane", { $context: "picker that moves a task" })}>
+                <SelectTrigger aria-label={gt({ context: "picker that moves a task" })`Lane`}>
                   <SelectValue>{laneLabel === undefined ? base.lane : m(laneLabel)}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
@@ -676,13 +671,11 @@ export function TaskPanel({
                 disabled={locked}
               >
                 <SelectTrigger
-                  aria-label={gt("Part of", {
-                    $context: "picker for the task this one is part of",
-                  })}
+                  aria-label={gt({ context: "picker for the task this one is part of" })`Part of`}
                 >
                   <SelectValue>
                     {base.parentId === null
-                      ? gt("None", { $context: "a task that is part of no other" })
+                      ? gt({ context: "a task that is part of no other" })`None`
                       : nameOf(base.parentId)}
                   </SelectValue>
                 </SelectTrigger>
@@ -721,13 +714,11 @@ export function TaskPanel({
                 disabled={locked}
               >
                 <SelectTrigger
-                  aria-label={gt("Blocked by", {
-                    $context: "picker for the tasks this one waits on",
-                  })}
+                  aria-label={gt({ context: "picker for the tasks this one waits on" })`Blocked by`}
                 >
                   <SelectValue>
                     {blockers.length === 0
-                      ? gt("None", { $context: "a task that waits on no other" })
+                      ? gt({ context: "a task that waits on no other" })`None`
                       : blockers.map(nameOf).join(", ")}
                   </SelectValue>
                 </SelectTrigger>
@@ -852,8 +843,8 @@ export function TaskPanel({
                 value={draft.note}
                 rows={2}
                 maxLength={4000}
-                placeholder={gt("Add a note")}
-                aria-label={gt("Note", { $context: "field: a note to add to the task" })}
+                placeholder={gt`Add a note`}
+                aria-label={gt({ context: "field: a note to add to the task" })`Note`}
                 disabled={!canUpdate}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
@@ -1027,12 +1018,9 @@ function AttemptRow({
                         <Var>{liveParts}</Var> part under way
                       </>
                     }
-                    other={
-                      <>
-                        <Var>{liveParts}</Var> parts under way
-                      </>
-                    }
-                  />
+                  >
+                    <Var>{liveParts}</Var> parts under way
+                  </Plural>
                 </T>
               </span>
             )}

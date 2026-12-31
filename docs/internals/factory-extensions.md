@@ -35,11 +35,7 @@ The merge is promoted only when its tree and the stack's are identical. Explain 
 
 ## One registry behind the seams
 
-Seams today name individual Factory modules, so each feature touches upstream again. Three typed descriptors replace that. They are separate because server code must not import React and web code must not import server services:
-
-- `T3ExtensionContract` in contracts: RPCs, their scopes and trace labels, and the store key prefixes an extension owns.
-- `FactoryRuntimeExtension` in the server: services, RPC handlers, MCP tools, policy, settings secrets and pack files.
-- `FactoryWebExtension` in the web app: sidebar, palette, home and Work page slots.
+Seams today name individual Factory modules, so each feature touches upstream again. Three typed descriptors replace that: `T3ExtensionContract` in contracts, `FactoryRuntimeExtension` in the server and `FactoryWebExtension` in the web app. They are separate because server code must not import React and web code must not import server services. The types say what each may contribute.
 
 The 17 seams shrink from 91 added lines to between 40 and 42, about 55% less. The spread is the MCP refusal choice below and whether the seam passes the protocol list. After that, [#210](https://github.com/Codeseys-Labs/t3factory/issues/210), the settings form in [#252](https://github.com/Codeseys-Labs/t3factory/issues/252), [#220](https://github.com/Codeseys-Labs/t3factory/issues/220), [#222](https://github.com/Codeseys-Labs/t3factory/issues/222) and a user's own extension register in Factory-owned files and edit nothing upstream.
 
@@ -60,7 +56,7 @@ One choice waits for evidence. Refusing a tool call in global MCP middleware sav
 
 [#224](https://github.com/Codeseys-Labs/t3factory/issues/224) lists what Factory lacks from upstream. The items below are numbered as in that list. It is shorter than it looks, because the pull request service already does part of the work:
 
-- **Merge at an expected head (item 6).** The service and the GitHub adapter accept `expectedHeadSha`. The workflow API does not forward it, on upstream main either, and its read can still come from the 60-second cache. What is missing is that option and a read that bypasses the cache.
+- **Merge at an expected head (item 6).** The service and the GitHub adapter accept `expectedHeadSha`. The workflow API does not forward it, on upstream main either, and its read can still come from a cache. What is missing is that option and a read that bypasses the cache.
 - **Editing a pull request body (raised under item 3).** Updating the body exists as a service call, and as a REST `PATCH` on upstream main. Only the workflow method is missing. It is not a compare-and-set, so unattended edits are limited to bodies Factory alone writes. Comment receipts and paging are still absent.
 - **Pending requests after a stop (item 8).** Interrupting a run already cancels its pending requests. Reproduce the gap on the synced tree before patching anything.
 
@@ -128,10 +124,9 @@ Each step ships alone and leaves the fork working if the next never lands.
 1. **Remaining sync targets**, one merge each, promoted on tree parity. No feature work in the same pull request.
 2. **Layer 1**, contracts first, then server, MCP and web. Move existing features behind the registry before adding any. Done when the caps are lowered and a second, stub extension registers with no upstream edit.
 3. **Layer 3 SDK and vendor manifest version 2.** Move the model proxy onto them without changing its behavior. Done when a packaged app installs it.
-4. **First extensions**, in this order because each proves more of the SDK:
-   - the phase A self-hosting kit, which depends on none of the steps above and can ship at any time;
-   - the CLIProxyAPI management page and opt-in XERJ code search ([#220](https://github.com/Codeseys-Labs/t3factory/issues/220));
-   - remote sandboxes ([#218](https://github.com/Codeseys-Labs/t3factory/issues/218)), which add transfer, receipts and leased credentials;
-   - phase B libp2p ([#254](https://github.com/Codeseys-Labs/t3factory/issues/254)), last, because it alone waits on a layer 2 decision.
+4. **First extensions.** The issues own their scope and priority; what matters here is what each waits for:
+   - the phase A self-hosting kit ([#254](https://github.com/Codeseys-Labs/t3factory/issues/254)) waits for none of the steps above and can ship at any time;
+   - the CLIProxyAPI and XERJ work ([#220](https://github.com/Codeseys-Labs/t3factory/issues/220)) and remote sandboxes ([#218](https://github.com/Codeseys-Labs/t3factory/issues/218)) wait for steps 2 and 3, and not for each other;
+   - phase B libp2p ([#254](https://github.com/Codeseys-Labs/t3factory/issues/254)) also waits for a layer 2 decision.
 
 Layer 2 items run beside steps 2 to 4, each behind its own proof on the synced tree. An encrypted link is not proof of delivery between machines; that stays with [#248](https://github.com/Codeseys-Labs/t3factory/issues/248).

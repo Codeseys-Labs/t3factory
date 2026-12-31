@@ -17005,6 +17005,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             // only once the turn settles without compacting, using Claude's latest complete cut.
             const turn = live.lastTurn;
             if (
+              live.queryPolicy === FactoryOrchestrator.claudePolicy ||
               turn === null ||
               !(yield* Deferred.await(turn.canPrepareCompaction).pipe(
                 Effect.timeout(CLAUDE_BACKGROUND_COMPACTION_TIMEOUT),

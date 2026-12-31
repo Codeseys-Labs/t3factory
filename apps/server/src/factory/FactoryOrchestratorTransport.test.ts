@@ -25,11 +25,13 @@ import { AssetSigner } from "../assets/AssetSigner.ts";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { DeviceService } from "../device/DeviceService.ts";
 import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
+import { HomeWidgetService } from "../homeWidgets.ts";
 import { GitManager } from "../git/GitManager.ts";
 import { GitWorkflowService } from "../git/GitWorkflowService.ts";
 import { TaskFolders } from "../workspace/TaskFolders.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
 import { HostResources } from "../resourceTelemetry/HostResources.ts";
+import { PullRequestSyncReactor } from "../orchestration-v2/PullRequestSyncReactor.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { ProviderAdapterRegistryV2 } from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import { ThreadIssueService } from "../orchestration-v2/ThreadIssueService.ts";
@@ -105,7 +107,12 @@ const registrationServices = Layer.mergeAll(
   Layer.mock(ProviderAdapterRegistryV2)({}),
   Layer.mock(ProviderRegistry)({}),
   Layer.mock(PullRequestReviewGuideService)({}),
-  Layer.mock(PullRequestService)({ servesProject: () => Effect.succeed(true) }),
+  Layer.mock(PullRequestService)({
+    servesProject: () => Effect.succeed(true),
+    pollsChecks: () => false,
+  }),
+  Layer.mock(PullRequestSyncReactor)({}),
+  Layer.mock(HomeWidgetService)({}),
   Layer.mock(GitManager)({}),
   Layer.mock(RemoteDelegation)({}),
   Layer.mock(ScheduledTaskService)({}),

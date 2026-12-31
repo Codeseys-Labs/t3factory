@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Reads the sources the build would rename.
 import * as NodeFS from "node:fs";
-import { GTProvider, initializeGT, T, useGT } from "gt-react";
+import * as NodeModule from "node:module";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { transformWithOxc } from "vite-plus";
@@ -8,7 +8,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createBrand, toolRoot } from "../../../../factory/brand/transform.cjs";
 
-// Node resolves GT's server entry, which has its own setup call.
+// The unit project aliases gt-react to a source-only stub. Exercise the server renderer with the real catalog.
+const { GTProvider, initializeGT, T, useGT } = NodeModule.createRequire(import.meta.url)(
+  "gt-react",
+) as typeof import("gt-react");
 initializeGT({ defaultLocale: "en", locales: ["en", "de"] });
 const brand = createBrand();
 const read = (file: string) => NodeFS.readFileSync(`${toolRoot}/${file}`, "utf8");

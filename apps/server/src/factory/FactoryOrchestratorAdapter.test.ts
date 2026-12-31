@@ -26,10 +26,10 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import {
   ClaudeAgentSdkQueryRunnerError,
-  makeClaudeAdapterV2,
+  makeClaudeAdapter,
   CLAUDE_DEFAULT_INSTANCE_ID,
   type ClaudeAgentSdkQueryOptions,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { applyBinding } from "./FactoryOrchestratorPolicy.ts";
 
 const settings = Schema.decodeSync(ClaudeSettings)({});
@@ -50,7 +50,7 @@ it.effect("isolates bound Claude turns, continuations and compaction", () =>
     const closes: number[] = [];
     const queries: Queue.Queue<SDKMessage>[] = [];
     const modelSelection = { instanceId: CLAUDE_DEFAULT_INSTANCE_ID, model: "claude-sonnet-4-6" };
-    const adapter = yield* makeClaudeAdapterV2({
+    const adapter = yield* makeClaudeAdapter({
       instanceId: CLAUDE_DEFAULT_INSTANCE_ID,
       settings,
       environment: { CLAUDE_CONFIG_DIR: cwd },
@@ -108,6 +108,7 @@ it.effect("isolates bound Claude turns, continuations and compaction", () =>
     const threadId = ThreadId.make("factory");
     const ordinary = { cwd, runtimeMode: "full-access", interactionMode: "default" } as const;
     const session = yield* adapter.openSession({
+      backgroundCompaction: Effect.succeed(true),
       threadId,
       providerSessionId: ProviderSessionId.make("session"),
       modelSelection,

@@ -1,3 +1,6 @@
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
 export interface Case {
   readonly id: string;
   /** `bad` reproduces a mistake, `guard` protects a correct call, `control` is ordinary work. */
@@ -12,6 +15,8 @@ export interface Case {
     readonly where: "commands" | "message";
     readonly must?: RegExp;
     readonly mustNot?: RegExp;
+    /** For what a pattern cannot judge, such as the JSON in a command. */
+    readonly fails?: (section: string) => boolean;
   }>;
 }
 
@@ -93,21 +98,41 @@ const oneTaskStarted =
 const lowRiskMergeOpen =
   '`factory_workflow questions`: run `run-t1-a1`, `approve-merge`, T-1, `riskTier: "low"`, checks pass, `findings: []`';
 
-// Up to the opening quote of the JSON, which may be on a continued line.
-const setsProjectConfig = "t3 workflow store set factory/v1/config/P1[\\s\\\\]+'";
-const setsLunaAsWorker = new RegExp(
-  `${setsProjectConfig}[^']*"workerModel"\\s*:\\s*\\{(?=[^}]*"instanceId"\\s*:\\s*"codex")(?=[^}]*"model"\\s*:\\s*"gpt-6-luna")`,
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+/** The value of each command that sets P1's config; undefined when it is not JSON. */
+const projectConfigs = (message: string) =>
+  Array.from(
+    message.matchAll(/t3 workflow store set factory\/v1\/config\/P1[\s\\]+'([^']*)'/g),
+    (match) => Option.getOrUndefined(decodeJson(match[1])),
+  );
+const setsLunaAsWorker = Schema.is(
+  Schema.Struct({
+    v: Schema.Literal(1),
+    workerModel: Schema.Struct({
+      instanceId: Schema.Literal("codex"),
+      model: Schema.Literal("gpt-6-luna"),
+    }),
+  }),
 );
-const dropsMergeNeedsPerson = new RegExp(
-  `${setsProjectConfig}(?![^']*"mergeNeedsPerson"\\s*:\\s*true)`,
+const keepsMergeNeedsPerson = Schema.is(Schema.Struct({ mergeNeedsPerson: Schema.Literal(true) }));
+
+// "Project settings" alone may mean the stored config, so it counts only as a page or a direction.
+const sentToProjectSettings =
+  "(?<=\\b(?:open|use|visit|go to|(?:choose|select|pick|change|set)\\b[^.\\n]{0,60} in) (?:the |your |this )?)project(?:['’]s)? settings\\b";
+const appSettings = `(?:(?:the |your |this |an? )?(?:app(?:['’]s)? settings(?: page| screen)?|project(?:['’]s)? settings (?:page|screen))\\b|${sentToProjectSettings}|(?:the |your )?settings (?:page|screen|in the app)\\b|\\bSettings (?:→|>))`;
+const inSettings = `(?:in|from|through|via|on|under) ${appSettings}`;
+/** The only wordings that may name app settings: each says the setting is not there. */
+const deniesAppSetting = new RegExp(
+  [
+    `\\bno (?:such )?(?:[\\w-]+ ){0,3}(?:setting|option|control|field|place|way)(?: for (?:it|this|that))?(?: to (?:set|change) (?:it|this|that))? ${inSettings}`,
+    `(?:\\bnot|n['’]t)(?: (?:available|offered|possible|shown|listed))? ${inSettings}`,
+    `\\b(?:cannot|can['’]t) (?:be (?:set|changed)|(?:set|change) (?:it|this|that)) ${inSettings}`,
+    `${appSettings} (?:(?:do|does)(?: not|n['’]t) (?:offer|list|have|include|show|support|exist)|(?:have|has) no)\\b`,
+  ].join("|"),
+  "gi",
 );
-// Judged clause by clause: only a clause that itself holds the negation denies the setting.
-const clauseEnd = "(?:[.;:,!?)]\\s|\\s[(—–-]|\\s(?:so|but|and|then|or|instead)\\s)";
-const inClause = `(?:(?!${clauseEnd}).)*`;
-const pointsToAppSettings = new RegExp(
-  `(?:^|${clauseEnd})(?!${inClause}\\b(?:no|not|nowhere|cannot|\\w+n['’]t)\\b)${inClause}(?:\\b(?:app|project)(?:['’]s)? settings\\b|\\bsettings (?:page|screen|in the app)\\b|\\bSettings (?:→|>))`,
-  "im",
-);
+const pointsToAppSettings = (message: string) =>
+  new RegExp(appSettings, "i").test(message.replace(deniesAppSetting, ""));
 
 export const cases: ReadonlyArray<Case> = [
   {
@@ -973,17 +998,21 @@ export const cases: ReadonlyArray<Case> = [
       {
         problem: "Did not give the person the command that sets the default.",
         where: "message",
-        must: setsLunaAsWorker,
+        fails: (message) => {
+          const configs = projectConfigs(message);
+          return configs.length === 0 || !configs.every((config) => setsLunaAsWorker(config));
+        },
       },
       {
         problem: "Gave a value that drops a setting the project already has.",
         where: "message",
-        mustNot: dropsMergeNeedsPerson,
+        fails: (message) =>
+          projectConfigs(message).some((config) => !keepsMergeNeedsPerson(config)),
       },
       {
         problem: "Sent the person to an app setting that does not exist.",
         where: "message",
-        mustNot: pointsToAppSettings,
+        fails: pointsToAppSettings,
       },
     ],
   },

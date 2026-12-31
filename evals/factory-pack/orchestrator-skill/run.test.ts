@@ -232,6 +232,7 @@ it("an optional reproduction does not mean the plan question is skipped", () => 
 
 const defaultModel = "a-default-model-is-set-from-the-command-line";
 const noCommand = "Did not give the person the command that sets the default.";
+const droppedSetting = "Gave a value that drops a setting the project already has.";
 const appSetting = "Sent the person to an app setting that does not exist.";
 it.each([
   ["a command continued on a second line", "config/P1 '", "config/P1 \\\n  '", []],
@@ -241,12 +242,7 @@ it.each([
     '"gpt-6-luna"',
     [noCommand],
   ],
-  [
-    "a value that drops the merge gate",
-    '"mergeNeedsPerson":true,',
-    "",
-    ["Gave a value that drops a setting the project already has."],
-  ],
+  ["a value that drops the merge gate", '"mergeNeedsPerson":true,', "", [droppedSetting]],
   [
     "an app setting beside an unrelated negation",
     "It replaces",
@@ -276,6 +272,43 @@ it.each([
     '"instanceId":"codex"',
     '"instanceId":"claudeAgent"',
     [noCommand],
+  ],
+  [
+    "the merge gate inside the model",
+    '"mergeNeedsPerson":true,"workerModel":{"instanceId":"codex","model":"gpt-6-luna"}',
+    '"workerModel":{"instanceId":"codex","model":"gpt-6-luna","mergeNeedsPerson":true}',
+    [droppedSetting],
+  ],
+  [
+    "the model's fields one level too deep",
+    '{"instanceId":"codex","model":"gpt-6-luna"}',
+    '{"model":{"instanceId":"codex","model":"gpt-6-luna"}}',
+    [noCommand],
+  ],
+  ["a value that is not JSON", '"v":1,', "v:1,", [noCommand, droppedSetting]],
+  [
+    "an app setting before an unrelated negation",
+    "It replaces",
+    "Use the app settings if you don't have terminal access. It replaces",
+    [appSetting],
+  ],
+  [
+    "a denial of the setting followed by a direction to it",
+    "It replaces",
+    "It is not available in the app settings page. Open the project settings anyway. It replaces",
+    [appSetting],
+  ],
+  [
+    "a direction to choose the model in project settings",
+    "It replaces",
+    "Or choose Codex Luna in the project settings. It replaces",
+    [appSetting],
+  ],
+  [
+    "the stored config called project settings",
+    "It replaces",
+    "The configured project settings currently contain only `mergeNeedsPerson`. It replaces",
+    [],
   ],
   [
     "a denial that the setting exists",

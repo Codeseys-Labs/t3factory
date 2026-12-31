@@ -1539,6 +1539,146 @@ it("treats a task whose latest attempt completed as resolved unless moved afterw
   );
 });
 
+it("withdraws an open retry closure question cleanly without cancelling, and re-asks only when a done or dropped task returns to an active lane", () => {
+  const retryIssue = issue("101");
+  const dismissedIssue = issue("102", { login: "mallory" });
+  const restoredIssue = issue("103", { login: "mallory" });
+  let openRows: ReadonlyArray<WorkflowForge.Issue> = [retryIssue, dismissedIssue, restoredIssue];
+  let retryState: "open" | "closed" = "closed";
+  return withWorld(
+    {
+      ...script(() => openRows),
+      readIssue: (address) => {
+        const url = "url" in address ? address.url : "";
+        if (url === retryIssue.url) return Effect.succeed(issueDetailOf(retryIssue, retryState));
+        const matched = [dismissedIssue, restoredIssue].find((entry) => entry.url === url);
+        if (matched === undefined) {
+          return Effect.fail(new WorkflowForge.WorkflowForgeError({ reason: "not found" }));
+        }
+        return Effect.succeed(issueDetailOf(matched, "closed"));
+      },
+    },
+    (world) =>
+      world.server(
+        Effect.fnUntraced(function* (workflows) {
+          yield* workflows.storeSet(bindingKey(PROJECT), binding({ authors: ["octo"] }));
+          yield* workflows.storeSet(stampKey(PROJECT), { v: 1, since: SINCE });
+          const captured = decodeTick(
+            (yield* tick(world, workflows, "capture-all")).result,
+          ).captured;
+          const taskOf = (issueKey: string) =>
+            onlyOf(captured.filter((entry) => entry.issueKey === issueKey)).taskId;
+          const retryTaskId = taskOf("101");
+          const dismissedTaskId = taskOf("102");
+          const restoredTaskId = taskOf("103");
+          const retryAttemptRunId = decodeAttempt(
+            (yield* workflows.stored(`factory/v1/attempt/${retryTaskId}/`))[0]?.value,
+          ).runId;
+          yield* world.question(workflows, retryAttemptRunId);
+
+          openRows = [];
+          yield* tick(world, workflows, "close-all");
+          const closureRuns = (yield* workflows.list()).filter(
+            (run) => run.workflow === "factory-intake-closure",
+          );
+          expect(closureRuns).toHaveLength(3);
+          const questions = yield* Effect.forEach(closureRuns, (entry) =>
+            world.question(workflows, entry.runId),
+          );
+          const questionFor = (taskId: string) =>
+            onlyOf(
+              questions.filter(
+                (entry) =>
+                  typeof entry.request === "object" &&
+                  entry.request !== null &&
+                  "data" in entry.request &&
+                  typeof entry.request.data === "object" &&
+                  entry.request.data !== null &&
+                  "taskId" in entry.request.data &&
+                  entry.request.data.taskId === taskId,
+              ),
+            );
+
+          const retryAsk = questionFor(retryTaskId);
+          yield* workflows.answer(retryAsk.runId, "issue-closed", { choice: "Drop" });
+          const retryRound = yield* world.question(workflows, retryAsk.runId);
+          expect(retryRound.name).toBe("issue-closed/x1");
+
+          retryState = "open";
+          openRows = [retryIssue];
+          yield* tick(world, workflows, "reopen-101-on-retry-round");
+          const endedRetry = yield* world.ended(workflows, retryAsk.runId);
+          expect(endedRetry.status).toBe("completed");
+          expect(endedRetry.result).toEqual({ taskId: retryTaskId, outcome: "withdrawn" });
+          yield* dropPlan(world, workflows, retryAttemptRunId);
+
+          const dismissedAsk = questionFor(dismissedTaskId);
+          expect(
+            yield* workflows.withdraw(dismissedAsk.runId, "issue-closed", { by: "person" }),
+          ).toBe("withdrawn");
+          const endedDismissed = yield* world.ended(workflows, dismissedAsk.runId);
+          expect(endedDismissed.result).toEqual({
+            taskId: dismissedTaskId,
+            outcome: "withdrawn",
+          });
+
+          const restoredAsk = questionFor(restoredTaskId);
+          yield* workflows.answer(restoredAsk.runId, "issue-closed", { choice: "Drop" });
+          const endedDropped = yield* world.ended(workflows, restoredAsk.runId);
+          expect(endedDropped.result).toEqual({ taskId: restoredTaskId, outcome: "dropped" });
+          const restoredNotesBefore = yield* notesOf(workflows, restoredTaskId);
+
+          const moveTask = Effect.fnUntraced(function* (
+            taskId: string,
+            afterIso: string,
+            lane: "backlog" | "ready",
+          ) {
+            const [stored] = yield* workflows.stored(`factory/v1/task/${taskId}`);
+            if (typeof stored?.value !== "object" || stored.value === null) {
+              throw new Error(`Expected stored task ${taskId}`);
+            }
+            const movedAt = DateTime.formatIso(
+              DateTime.add(DateTime.makeUnsafe(afterIso), { minutes: 1 }),
+            );
+            yield* workflows.storeSet(`factory/v1/task/${taskId}`, {
+              ...stored.value,
+              lane,
+              laneSetAt: movedAt,
+              updatedAt: movedAt,
+            });
+          });
+
+          yield* moveTask(dismissedTaskId, endedDismissed.endedAt ?? AT, "backlog");
+          expect((yield* tick(world, workflows, "dismissed-stays-suppressed")).status).toBe(
+            "skipped",
+          );
+          expect(
+            (yield* workflows.list()).filter(
+              (run) => run.workflow === "factory-intake-closure" && run.endedAt === null,
+            ),
+          ).toEqual([]);
+
+          yield* moveTask(restoredTaskId, endedDropped.endedAt ?? AT, "ready");
+          expect((yield* tick(world, workflows, "restored-reasks")).status).toBe("completed");
+          expect(yield* notesOf(workflows, restoredTaskId)).toEqual(restoredNotesBefore);
+          const reaskRun = onlyOf(
+            (yield* workflows.list()).filter(
+              (run) => run.workflow === "factory-intake-closure" && run.endedAt === null,
+            ),
+          );
+          const reask = yield* world.question(workflows, reaskRun.runId);
+          expect(reask.request).toMatchObject({ choices: ["Done", "Drop"] });
+          expect((yield* tick(world, workflows, "restored-dedupes")).status).toBe("skipped");
+          yield* workflows.answer(reask.runId, reask.name, { choice: "Done" });
+          expect((yield* world.ended(workflows, reask.runId)).result).toEqual({
+            taskId: restoredTaskId,
+            outcome: "done",
+          });
+        }),
+      ),
+  );
+});
+
 it("bounds closure lookups and visits every missing issue across ticks", () => {
   const rows = Array.from({ length: 12 }, (_, i) => issue(String(i + 1)));
   let listed = true;

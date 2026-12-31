@@ -255,10 +255,13 @@ const listIssues = (project: string, labels: ReadonlyArray<string>) =>
 
 const CLOSURE_READ_LIMIT = 5;
 const CLOSURE_QUESTION = "issue-closed";
+const RESOLVED_CLOSURE_TAGS = new Set(["outcome:done", "outcome:dropped", "outcome:resolved"]);
 const closureRunKey = (taskId: string, observedAt: string) =>
   `intake-closure/${taskId}/${observedAt}`;
 const closureQuestionName = (round: number) =>
   round === 0 ? CLOSURE_QUESTION : `${CLOSURE_QUESTION}/x${round}`;
+const isClosureQuestionName = (name: string | null): name is string =>
+  name === CLOSURE_QUESTION || (name !== null && /^issue-closed\/x[1-9]\d*$/.test(name));
 
 const ClosurePayload = Schema.Struct({
   taskId: Schema.String,
@@ -345,6 +348,7 @@ const factoryIntakeClosure = workflow(
       }),
     );
     if (ready === "resolved" || ready === "reopened") {
+      yield* tags([`task:${input.taskId}`, `project:${input.projectId}`, `outcome:${ready}`]);
       return { taskId: input.taskId, outcome: ready };
     }
     const protocol = URL.parse(input.issueUrl)?.protocol;
@@ -371,6 +375,18 @@ const factoryIntakeClosure = workflow(
         ...(links === undefined ? {} : { links }),
       });
       if (Option.isNone(answer)) {
+        const resolved = yield* step(
+          round === 0 ? "withdrawn" : `withdrawn/x${round}`,
+          { returns: Schema.Boolean },
+          Effect.flatMap(readTask(input.taskId), (found) =>
+            Option.isNone(found) ? Effect.succeed(false) : isTaskResolved(found.value),
+          ),
+        );
+        yield* tags([
+          `task:${input.taskId}`,
+          `project:${input.projectId}`,
+          resolved ? "outcome:resolved" : "outcome:withdrawn",
+        ]);
         return { taskId: input.taskId, outcome: "withdrawn" as const };
       }
       const lane = answer.value.choice === "Done" ? ("done" as const) : ("dropped" as const);
@@ -410,6 +426,7 @@ const factoryIntakeClosure = workflow(
         outcome === "resolved" ||
         outcome === "reopened"
       ) {
+        yield* tags([`task:${input.taskId}`, `project:${input.projectId}`, `outcome:${outcome}`]);
         return { taskId: input.taskId, outcome };
       }
     }
@@ -422,6 +439,7 @@ const startClosureAsk = Effect.fn("factoryIntake.startClosureAsk")(function* (
   url: string,
   displayKey: string,
   observedAt: string,
+  key = closureRunKey(task.id, observedAt),
 ) {
   const protocol = URL.parse(url)?.protocol;
   yield* start(
@@ -436,7 +454,7 @@ const startClosureAsk = Effect.fn("factoryIntake.startClosureAsk")(function* (
       observedAt,
     },
     {
-      key: closureRunKey(task.id, observedAt),
+      key,
       ...(protocol === "https:" || protocol === "http:" ? { subject: url } : {}),
     },
   );
@@ -452,7 +470,8 @@ const closePendingAsks = Effect.fn("factoryIntake.closePendingAsks")(function* (
   });
   for (const entry of pending) {
     if (entry.endedAt !== null) continue;
-    const withdrawn = yield* withdraw({ run: entry.id, name: CLOSURE_QUESTION, reason });
+    const name = isClosureQuestionName(entry.detail) ? entry.detail : CLOSURE_QUESTION;
+    const withdrawn = yield* withdraw({ run: entry.id, name, reason });
     if (withdrawn === "not_open") yield* cancel(entry.id, reason);
   }
 });
@@ -533,12 +552,36 @@ const reconcileClosures = Effect.fn("factoryIntake.reconcileClosures")(function*
       closed = verified;
     }
     if (closed && task.issueClosedAt !== undefined) {
-      const existing = yield* runs({
+      const baseKey = closureRunKey(taskId, task.issueClosedAt);
+      const existing = (yield* runs({
         workflow: factoryIntakeClosure,
-        keyPrefix: closureRunKey(taskId, task.issueClosedAt),
-      });
+        keyPrefix: baseKey,
+      })).filter((entry) => entry.key === baseKey || entry.key.startsWith(`${baseKey}/`));
       if (existing.length === 0) {
         yield* startClosureAsk(projectId, task, url, displayKey, task.issueClosedAt);
+        changed++;
+        continue;
+      }
+      if (existing.some((entry) => entry.endedAt === null)) continue;
+      const latestClosure = existing.reduce((latest, entry) =>
+        (entry.endedAt ?? "") > (latest.endedAt ?? "") ||
+        (entry.endedAt === latest.endedAt && entry.key > latest.key)
+          ? entry
+          : latest,
+      );
+      if (
+        latestClosure.endedAt !== null &&
+        task.laneSetAt > latestClosure.endedAt &&
+        latestClosure.tags.some((tag) => RESOLVED_CLOSURE_TAGS.has(tag))
+      ) {
+        yield* startClosureAsk(
+          projectId,
+          task,
+          url,
+          displayKey,
+          task.issueClosedAt,
+          `${baseKey}/${task.laneSetAt}`,
+        );
         changed++;
       }
       continue;

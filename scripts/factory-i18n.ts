@@ -197,14 +197,13 @@ export const mergeCatalogText = async (upstreamText: string, entries: Catalog): 
   if (keys.length === 0) return upstreamText;
   const end = upstreamText.lastIndexOf("}");
   if (end < 0) throw new Error("Invalid upstream catalog");
-  const before = upstreamText.slice(0, end);
-  const last = before.search(/\s*$/);
-  const body = before.slice(0, last);
-  const trailing = before.slice(last);
+  const body = upstreamText.slice(0, end).trimEnd();
+  const lines = (await formatSource(entries)).trim().slice(1, -1);
+  const merged = `${body}${body.trim() === "{" ? "" : ","}${lines}}`;
+  const { code, errors } = await format("catalog.json", merged);
+  if (errors.length) throw new Error("Invalid merged catalog");
   const newline = upstreamText.includes("\r\n") ? "\r\n" : "\n";
-  const lines = (await formatSource(entries)).trim().slice(1, -1).replaceAll("\n", newline);
-  const hasEntries = body.trim() !== "{";
-  return `${body}${hasEntries ? "," : ""}${lines.trimEnd()}${trailing || newline}${upstreamText.slice(end)}`;
+  return code.trimEnd().replaceAll("\n", newline) + upstreamText.slice(end + 1);
 };
 
 export const checkCatalogText = async (

@@ -350,12 +350,14 @@ A different message, **This T3 home is unavailable**, comes up when another serv
 
 You can run a T3 Factory environment behind your own HTTPS reverse proxy without Cloudflare Tunnels or Tailscale. `factory/self-host/` ships reference files for Docker Compose and systemd with Caddy.
 
+No official T3 Factory container image or Linux binary is published yet, and [Install](install.md) installs upstream T3 Code (without the Work page or Factory workflows). Build the server and web app from a T3 Factory checkout instead (`vp i && vp run --filter @t3tools/web build && vp run --filter t3 build:bundle`, which builds `apps/web/dist` and `apps/server/dist/bin.mjs`; see [the fork runbook](../operations/factory-fork.md#run-factory-on-its-own-home) to initialize the home and workflow pack with `node scripts/factory-home.ts init --home <dir>`). Your Linux host or operator-built container image must provide an executable `/usr/local/bin/t3` runnable as `10001:10001` (Compose) or `t3` (systemd), the built Factory web client (`client/` beside `bin.mjs`, or `apps/web/dist` in a checkout), `git`, and the provider CLIs you use.
+
 Give each environment its own hostname and serve it at the root (`https://<host>/`), not under a subpath: discovery, OAuth, pairing, and sockets use root-relative paths. Keep port `3773` private to the reverse proxy, leave `Origin` headers intact, and disable access logging for request paths, queries, and headers.
 
 ### Docker Compose or systemd with Caddy
 
 - **Docker Compose.** From `factory/self-host/`, copy `.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Pre-create `./state` and `./projects` inside `factory/self-host/` owned by `10001:10001` (`chmod 700 state`), then run `docker compose up -d` from that directory. The Compose file mounts `./managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
-- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects` owned by `t3:t3` so the service can write project checkouts there, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and install `factory/self-host/Caddyfile` at `/etc/caddy/Caddyfile` (or your Caddy service's configured path), replacing `{$T3_HOST:t3.example.net}` with your hostname (or setting `T3_HOST` in the Caddy service environment) and using `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
+- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects` owned by `t3:t3` so the service can write project checkouts there, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and install `factory/self-host/Caddyfile` at `/etc/caddy/Caddyfile` (or your Caddy service's configured path), replacing `{$T3_HOST}` with your hostname (or setting `T3_HOST` in the Caddy service environment) and using `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
 
 ### Managed policy and verification
 
@@ -366,7 +368,8 @@ On Linux, install `factory/self-host/managed-policy.json` at `/etc/t3code/policy
 docker compose exec environment /usr/local/bin/t3 policy check /etc/t3code/policy.json
 docker compose exec environment /usr/local/bin/t3 policy show --base-dir /state
 
-# systemd
+# systemd (run from a directory the `t3` user can access)
+cd /srv/t3/projects
 /usr/local/bin/t3 policy check /etc/t3code/policy.json
 sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 policy show --base-dir /var/lib/t3factory
 ```
@@ -381,7 +384,8 @@ Mint a one-time pairing token from a private console on the host, repeating `--s
 # Docker Compose (from factory/self-host/)
 docker compose exec environment /usr/local/bin/t3 pair --base-dir /state --scope orchestration:read --scope orchestration:operate --ttl 5m
 
-# systemd
+# systemd (run from a directory the `t3` user can access)
+cd /srv/t3/projects
 sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 pair --base-dir /var/lib/t3factory --scope orchestration:read --scope orchestration:operate --ttl 5m
 ```
 

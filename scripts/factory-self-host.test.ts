@@ -182,6 +182,9 @@ it.layer(NodeServices.layer)("Phase A direct-HTTPS self-hosting kit", (it) => {
         .join("\n");
 
       assert.match(uncommented, /\badmin\s+(?:127\.0\.0\.1:2019|localhost:2019|off)\b/);
+      assert.match(uncommented, /^\{\$T3_HOST\}\s*\{/m);
+      assert.notMatch(uncommented, /\{\$T3_HOST:/);
+      assert.notInclude(uncommented, "t3.example.net");
       assert.match(uncommented, /\bheader\s+Referrer-Policy\s+"no-referrer"/);
       assert.match(uncommented, /\breverse_proxy\s+environment:3773\s*\{/);
       assert.match(caddyfile, /#.*127\.0\.0\.1:3773/);

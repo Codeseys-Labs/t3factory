@@ -23596,5 +23596,736 @@
     ]
   ],
   "945d51eefb352167": "A guest sent this thread a message. Review it before snoozing the thread.",
-  "1e7db752035af50b": "This thread is still starting a turn. Try again once it's running."
+  "1e7db752035af50b": "This thread is still starting a turn. Try again once it's running.",
+  "0060b25b35d45acf": "Approve plan",
+  "0094310916298140": "Board",
+  "00fde00635d77af7": "The proxy started five times without answering its management API and was not started again.",
+  "016657ef142a490c": "Filter tasks",
+  "0328138359bcf01b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more not shown"],
+        "other": [["count"], " more not shown"]
+      }
+    ]
+  ],
+  "03951d9b26059d4b": "Kind",
+  "04e3c58bd478d91a": "The proxy's hub could not be removed from this server's settings. Nothing was uninstalled. Try again.",
+  "05ac7284b77b849c": "Use theirs",
+  "05ce33cc16f8a854": "Prerequisites",
+  "06491a5281cc2d5b": "Showing the newest 200 items.",
+  "070e28435b3b5d65": "Question",
+  "07b773573e17e28a": "Uninstall",
+  "0828c4a67f4861fb": "A downloaded file did not match its pinned size or SHA-256. Nothing was installed.",
+  "0930858b7d7bdab6": "Project",
+  "0ad6a9b5ce64c961": "Review",
+  "0af077539f2098b3": "Description",
+  "0bbfedeb80fa40db": "Model",
+  "0c4cf4aa2b4f7999": "None",
+  "0c5a902c82380de8": "Planning failed.",
+  "0d3bfdbe3770e3e2": "Work is recorded for later.",
+  "0e691f479c1aab6f": "Could not start the task.",
+  "0e7829110b2ebbbf": "Only its revision moved; none of its fields changed.",
+  "0ea40eaacf73780d": [["count"], "+"],
+  "0fe5811407f794ec": "No notes yet.",
+  "10692be68266db7d": "Part of",
+  "1188438b8ba6c36d": "Sign-ins from an earlier install are kept on this machine.",
+  "126cbf095a74fc95": "Orchestrator",
+  "15602d5342f02339": "Failed",
+  "16de6fe1515916cd": "The model proxy's settings file cannot be read. Uninstall, keeping sign-ins, then install again.",
+  "196aec23d4f2d68c": "Unknown",
+  "1ca61dbbecd6b2d6": "Nobody",
+  "1da04a9d790cb95b": "Title",
+  "1f5e60fefa2d5d67": [
+    "Starting again after it stopped, attempt",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "of 5…"
+  ],
+  "201993d75e03886c": "The proxy's settings file cannot be read, so the proxy was not started. Uninstall, keeping sign-ins, and install again.",
+  "201dc2c6a628528f": "Results",
+  "2038dd0b7068d69d": "Remove kept sign-ins",
+  "2058514ef555e467": "the connection failed",
+  "22f41ef213cf81e3": "the feed uses an entity XML does not define",
+  "23aa75365aeeaecf": "Did not start",
+  "24a5ed46772567f9": "Loading workflow runs. Tasks with a run may still change column.",
+  "252329f478f8e848": "The model proxy is not available on this server.",
+  "258edcf64ed8990d": ["Could not put ", ["task"], " back"],
+  "2633821140ca358c": [
+    "Model proxy on",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "28a68977176234c3": "Work breadcrumb",
+  "28e4b9f6d3325af3": "Kind",
+  "2932183b70481195": "Done",
+  "2955125548dfef17": "Open it in a browser on that machine.",
+  "2a03dd1f6efc0e6c": [
+    "The pin has no build for this machine (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")."
+  ],
+  "2a6b54c6764ad932": [
+    "Running on port",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "2abf58f8384fe4a8": "Assignee",
+  "2b895ef0b0e9ad8c": "Number",
+  "2c0aa5ba4eebc412": "Save",
+  "2d566d79a5dfada8": "Model",
+  "2dbd7dd181026a38": "Start",
+  "3034167b1fed95ab": "The task was created but did not start.",
+  "31145da53108c5f5": "Project",
+  "32a216a41d03bf43": ["Added T-", ["number"], " to Backlog"],
+  "331b20a5a23a5aa5": "Its tasks show again when it reconnects. Pick another environment to see its tasks.",
+  "33817c0fe2fb40fc": "Start on a new thread",
+  "338c98542589edf5": "the feed is not well-formed XML",
+  "33c4855d045caee7": "Backlog",
+  "35866f40351e4f68": ["Last read failed ", ["date"], ": ", ["reason"]],
+  "374dde5999eccdc9": "Stopped",
+  "379878315b60b0ac": "Could not save the task.",
+  "37cc03f2baea750c": "Go to task...",
+  "3928961176c05a28": [
+    "The pin has moved to CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", console",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Uninstall, keeping sign-ins, then install to move to it."
+  ],
+  "396c8e1506539a48": "Next item needing me",
+  "3ace5eff11c0f9f9": "On the selected machine, identify the process listening on this port before stopping anything. Once the port is free, choose Start.",
+  "3af002e8ffebbce3": "The proxy stopped five times in a row and was not started again.",
+  "3af856d8aaf73142": [
+    "Admitted from a followed feed at revision ",
+    ["revision"],
+    ". The item itself is in Signals."
+  ],
+  "3b32c22885deb25b": "Done",
+  "3b52049670c46805": "its record could not be read or saved; remove the feed and follow it again",
+  "3d08cdd31183989c": "Nothing needs you now.",
+  "3d26f0f230156e83": "Accept",
+  "3f0a35fd0a3f4ec8": [
+    "Stop following",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "401acc7606948304": "Project",
+  "40c066d4c0462f19": "Show tasks as",
+  "4175b967869127ba": "A management key is 16 to 64 printable characters with no spaces.",
+  "42c304fefa6a398f": "the feed is not plain UTF-8",
+  "43586e39189f613a": "This task changed elsewhere and was reloaded. Try again.",
+  "443df25339924a1a": "Graph",
+  "451672e66ad2b477": "Rejected",
+  "46fddc20d2f63b4c": "Tried:",
+  "474817dc69524473": "Protocol",
+  "4835f16f77129ee3": "The disprove step did not run",
+  "48fc54a50627134f": "Waiting",
+  "4a0f8fca00706810": "Orchestrator",
+  "4bd7266ef7aad7a5": "Notes",
+  "4d1cd81aa3cd84df": "Loading the plan…",
+  "4d3c81c3202f96ac": "Knowledge",
+  "4d6e080f8d3bbaf0": "Could not dismiss this item",
+  "4f352fa61dc4ef61": [
+    "Workflows are off on this server. Turn them on in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Labs"
+    },
+    ", then start the task again."
+  ],
+  "4f94ad20f5e56db0": "Task",
+  "4fbeb88c317fe3b2": "The model proxy is not installed on this server.",
+  "4fd41cd4bac9af2c": "Working",
+  "5031224f59066854": "This server has no Work support",
+  "50f61b6d7221c679": "Merge",
+  "513f785b21456016": [["task"], " ", ["title"], ", ", ["column"]],
+  "51d78514e4664564": "Stop following",
+  "526095bfb6c23988": "Uninstall the model proxy?",
+  "53dfdf2b642899d2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Work, ", ["count"], " item needs you"],
+        "other": ["Work, ", ["count"], " items need you"]
+      }
+    ]
+  ],
+  "544eddf425f21ce4": "Filter by title or T-number",
+  "5518fdfcf609d23d": "Feed address",
+  "554705ab1b3d1594": "Undo",
+  "55bd98430cccdd1d": "An earlier proxy may still be running. On the selected machine, identify the process listening on the proxy port before stopping anything, then try again.",
+  "56e6cb588f05c03b": "Done",
+  "57194817096f4a56": "Admitted",
+  "57b36fa6ad882791": "This task changed elsewhere",
+  "582636d6f7a1984f": "The proxy's hub could not be turned off in this server's settings.",
+  "5870de4945f22ed8": "Make this thread the project's Orchestrator",
+  "58800f8fdb4b0d2e": "Doing",
+  "58a56372456bee3e": "The model proxy is already installed on this server.",
+  "58ac7a4c75e7c073": "Lane",
+  "59c6dab5cbdba4cb": "Reviewed at a head that then moved. Its findings decide nothing.",
+  "5a281babb1f6abcf": "The proxy is running, but its hub could not be saved in this server's settings.",
+  "5a57c0cae863e95b": "Changing the proxy needs a device paired with permission to manage providers on this environment.",
+  "5b3494807a739f3b": "The pinned manifest is missing or invalid, so nothing was fetched.",
+  "5bc9719c86eae161": [
+    "Port",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "is in use by another program."
+  ],
+  "5bf5bb285f190ce3": "The plan cannot be shown. Open the run to see it.",
+  "5cabe0f3106a1eca": "This server follows 20 feeds, the most it can.",
+  "5cb583427721b345": "Checking its run…",
+  "5dc2039cab5e4e37": "Could not make this thread the Orchestrator",
+  "5dfab6b410b63ec6": "A pinned file could not be downloaded. Nothing was installed.",
+  "5f11e3b912575805": "Backlog",
+  "5f759a13c6d05a4b": "Work",
+  "5f966aff9393376c": "The proxy's archive did not hold exactly the five expected files. Nothing was installed.",
+  "5fd1717fc86ee98e": "Blocked by",
+  "602d807209979420": [["task"], " ", ["title"], ", ", ["column"], ", blocked by ", ["blockers"]],
+  "60f3f9afdcd3432f": [
+    "Reviewed at ",
+    ["head"],
+    ", a head that then moved. Its findings decide nothing."
+  ],
+  "621e604642c8eb5a": "Could not admit this item",
+  "6243b0090ac24fe0": "Column",
+  "645a35839e3755c9": "Brief",
+  "6633f13e9589d014": "Delivered",
+  "66fc6f5af8b33801": "Changed after it was admitted",
+  "67b808168290916b": "Tracker issue closed",
+  "681ef78e5c4a2fce": "This server has no readable pinned manifest. The proxy can be installed only by a server that runs from a Factory checkout.",
+  "6828296ea374e663": "Keep mine",
+  "689cbadd9c78ab60": "Installed and stopped.",
+  "690a337e8dc06a36": [
+    "Workflow runs could not load, so cards show no run state. Check workflows in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Labs"
+    },
+    "."
+  ],
+  "6a1a9d7be6eaa2de": "Software",
+  "6a79e70aa91adb5c": "Not raised again",
+  "6ab05d286639293e": "Installing…",
+  "6ac5b7fc0afcb591": "Lane",
+  "6bfb3496f99843ab": "Choose a model for this project first.",
+  "6e96ce482c3d701e": "Dismissed",
+  "6eae3cf1c08c7981": ["Admitted as T-", ["number"]],
+  "6f7f4e5329bdc6af": "Work",
+  "6fbd0df6a44c288c": "Unlisted artifact",
+  "6fd6d050dbc62587": "Needs you",
+  "71509d79af0cc5de": "Nothing decided yet.",
+  "730b2cbf5f1aa40b": "Blocked",
+  "743fa117f9a701ef": "Could not create the task.",
+  "7470a4c043823fda": "Could not follow this feed",
+  "74b699196fdb1889": "Usage is not connected to this proxy.",
+  "75f0640004396080": ["This thread is now the Orchestrator for ", ["project"]],
+  "76a46c1775f13048": "Raised again",
+  "77389008938f9570": ["Part ", ["n"]],
+  "777e492521fb5acd": "Model proxy",
+  "78a6c8d7d7028bf7": "Sealed",
+  "79757ab40ed03031": "Accepted",
+  "7b53259d157092ab": "Review stuck",
+  "7bb824444ce7067c": "the address names a local host",
+  "7c3367b8fe12aeeb": [
+    "Its last exit code was",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "7d31a6f0c50d539d": "Review findings",
+  "7de39043b87f7cf1": "Plan",
+  "7fdad2bba87b18ee": "the server redirected, which Signals does not follow",
+  "8093eaa7292a8a05": "This attempt made no plan.",
+  "80b1e0d96c7b16f2": "Assignee",
+  "81f42e4fe24fde8b": "Public https addresses on port 443 only. The server reads each feed at most once an hour and never opens the links inside.",
+  "8272831b240c3588": "Also remove the sign-ins it holds",
+  "82ddd579006f7fa1": ["Hide findings for part ", ["n"]],
+  "84edf87afbfbb8fb": "Connect an environment to see its tasks.",
+  "85d0ee772919c83e": "Updated",
+  "88659b98a6308aab": "Changes asked",
+  "892065b607da928c": "This server has no task with that link.",
+  "897f223203eb4cf4": "the feed declares a DTD or entities",
+  "89b9819e837118f2": "Follow a feed on the Feeds tab to see its items here.",
+  "8ac25d6435274042": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blocking finding"],
+        "other": [["count"], " blocking findings"]
+      }
+    ]
+  ],
+  "8b42e6ba97530bba": "Evaluator",
+  "8ced30a3c5d181bb": "Subtasks",
+  "8e09a072d3dc8145": "Lane",
+  "8ed7ebb992529278": "You",
+  "8f230be5ad94b301": "the feed is neither RSS 2.0 nor Atom 1.0",
+  "9065876dc9b7464e": "Work is in review or has been placed here for review.",
+  "90f6200d64701328": "This install generates its key, which is never shown, so the console cannot be used. To use it, uninstall, keeping sign-ins, then install with a key you type.",
+  "9160bff2a14a7bbf": "Not started yet.",
+  "921e3bd5a8662117": "Decided",
+  "927f565251fd66f3": [
+    "Pinned: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", console",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "9318b94feca01612": "Installs the pinned CLIProxyAPI on this environment's machine, runs it beside the server and connects Usage to it. It listens on that machine only.",
+  "9334ed69fca858a0": [
+    "Installed: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", console",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "94beea34c0b5ed57": "Doing",
+  "9698804631b85f5e": "Head moved",
+  "96a6809814dca07e": "List",
+  "97e74d10555a5e2b": "Roll up parents",
+  "984a892ab195ed89": "Work is under way or has been placed here manually.",
+  "9890a54b7dbd30a7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "is not connected"
+  ],
+  "98d4d87d8f20aa5c": "Management key (optional)",
+  "9a081baf4574cff9": "Kind",
+  "9aa336d3f894e518": "the address is not a full web address",
+  "9b869ba4b1b0d307": [["task"], " was dropped"],
+  "9d50068e1e031471": "Unbind Orchestrator",
+  "9db1ccb9836f37e3": "Dropped",
+  "9e8e6943f5ac9f42": "This server does not run from a Factory checkout, so it has no pinned manifest.",
+  "9eda62107551fc6d": "All projects",
+  "9f5f9a79d7041da4": "Hide plan",
+  "a0c738ba95f7fbe9": "The proxy's program could not be started.",
+  "a17c0189d7a5c885": "The task run completed or someone marked the task done.",
+  "a1893911fdaa1eb0": [
+    "The graph shows the newest ",
+    ["shown"],
+    " of ",
+    ["count"],
+    " tasks. Filter to see the rest."
+  ],
+  "a26c1d48b7de6b24": "Artifacts and receipts",
+  "a38cf2c6ea18b77f": "Failed.",
+  "a3a41a1844d22f6c": "Tracker issue closed",
+  "a3a54668bf39c221": "Not approved",
+  "a41b893b263ad8a6": "the host resolves to a private, local or reserved address",
+  "a58a2368e460fc8b": "Showing the newest 2,000 tasks.",
+  "a5d3ad2bf243cbc9": "Usage reads this proxy as the hub named Factory proxy.",
+  "a67dbc650ceaf457": "Minor",
+  "a93b62af532befdc": ["Show findings for part ", ["n"]],
+  "aab68a46808ee916": "Sign-ins are kept and used again by the next install.",
+  "aaec320dc834aad8": "Project",
+  "abffef53775b6d3b": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " task record could not be read."
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " task records could not be read."
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "ac1bfc4cf100485b": "Start on the Work board",
+  "ad786943ea4fa6d3": "Dropped",
+  "adae883fd7189da7": "Loading tasks…",
+  "aea8f73a29717a31": "Close",
+  "aed469abf779454a": "Blocked by",
+  "aee060727b94d340": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " item waiting"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " items waiting"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "b1894532c9e639e4": ["Round ", ["at"]],
+  "b2d03cd845f086e0": "Promoted",
+  "b4358c1d31dfe43c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " refuted"],
+        "other": [["count"], " refuted"]
+      }
+    ]
+  ],
+  "b44ff74d05120ccd": "the server took longer than 5 seconds",
+  "b4fed0b16bdac961": "Blocked by",
+  "b506ac441d03826c": "Add a note",
+  "b552cd7f582a1b8b": "Add note",
+  "b578f5064b46fa8a": "Uncertain",
+  "b593ac99e1c76997": "Link:",
+  "b6cec91583716a9c": "https://example.com/feed.xml",
+  "b6df2dbde5ec3d78": "Console:",
+  "b72e8f72cbb9e9b3": "Start",
+  "b738abe7996be3b9": "Work is queued to start and may still have blockers.",
+  "b761a793ae040a18": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " subtask"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " subtasks"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "b7be3d65309fd7dd": "Its title is the item's title. Write what you want done in it before you start it.",
+  "b86e2e6fd00fda7d": ["Open T-", ["number"]],
+  "b8c7fd54fd37d0b1": "Open",
+  "b8e6db9299100a92": [["column"], ", from children"],
+  "b9755d2c4d7df997": "Started without approval",
+  "bb212ae92d098ab0": "the address uses a port other than 443",
+  "bba1e3a22505b87f": "Starting…",
+  "bbeda6dc03ed8585": "Not read yet",
+  "bbf426541c7a09ce": "Admit",
+  "bd392f2728e0cc81": "Items from public feeds this server follows. Nothing here runs by itself. Admit adds a Backlog task, not started, with the item's title; the item's text and link stay here.",
+  "bd532ceeb541bb77": "Show findings",
+  "bde83e120fc2acfd": [
+    "Port",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "is in use. The last recorded proxy process ID was",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "be373f9a7ef7aa48": "Blocker",
+  "bedd76860db784e5": "Workflows are off on this server, so feeds are not read.",
+  "bf39074b8186ab35": "Open run",
+  "c3235a62b542baa8": "Add the first one with New task.",
+  "c33903e548a4694f": "File",
+  "c352d76e03be0936": "Assignee",
+  "c3cf36342aa39f5b": "Open run",
+  "c478c48ff2ccaf97": "Type one if you want to sign in to the proxy's console. Leave it empty and the server generates a key that is never shown. 16 to 64 characters, no spaces.",
+  "c48370e0f8bbf7ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Work, at least ", ["count"], " item needs you"],
+        "other": ["Work, at least ", ["count"], " items need you"]
+      }
+    ]
+  ],
+  "c486174a9fcdbd6f": "Evidence",
+  "c5b3224de8578dcb": "The model proxy is busy with another change. Try again when it has finished.",
+  "c6ae14ff9ab02cbb": "No port from 8317 to 8327 is free on this machine.",
+  "c7552b6f23fd7064": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " open blocker"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " open blockers"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "c81b17a51e60c0ec": "Nit",
+  "c9279c7c59fe6067": "Drop",
+  "c9e75b298511a83b": "Research",
+  "ca0372384b2cea51": "Sign in with the management key you typed when installing.",
+  "caaf49a548231114": "The pin has no build of the proxy for this machine.",
+  "cbfe1173ca2864f3": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " part under way"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " parts under way"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "cc78c0c57bcb0361": "Part of",
+  "cde1887cb7981573": "The Factory workflow pack is not installed on this server.",
+  "ce01666e611df5b6": "None",
+  "ce97bb8ba448ea20": "Review",
+  "cf5e6530cee7f3fd": "the host name could not be resolved",
+  "cf75789d434680ab": "The plan could not load. Open the run to see it.",
+  "d0459e040c4d44e0": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Signals, ", ["n"], " item waiting"],
+        "other": ["Signals, ", ["n"], " items waiting"]
+      }
+    ]
+  ],
+  "d281d311bc2f56da": "Critiqued",
+  "d35730dea8ec42d4": "Title",
+  "d4db6c141aceae00": "Open work",
+  "d5713efa6546c1f4": "Needs you",
+  "d89a64b1a73bc86d": "Refuted by the disprove step",
+  "d9b1d99e68db555e": "Discard",
+  "dad1bbef69a544b4": "Open task",
+  "dd598f9a66578985": "From children",
+  "dfb84b0d544c2d87": [
+    "Workflows are off on this server, so tasks cannot start. Turn them on in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Labs"
+    },
+    "."
+  ],
+  "e1b7c3dc748b3f0c": ["the server answered ", ["status"]],
+  "e1c60df7c754d052": "The proxy's installed files or its key are missing, unreadable or changed. Uninstall, keeping sign-ins, and install again.",
+  "e29f38c2ac8ff0e3": "Could not stop following this feed",
+  "e5567d65ffdb88e2": "Not installed.",
+  "e5b73cd98e360337": "Note",
+  "e76ca803d5bf3048": "Approved",
+  "e79c620613ab950c": "Some of the proxy's files or its hub could not be removed. Uninstall again.",
+  "e7c99bd54278936b": "View plan",
+  "e86c76292ee9d1e5": "What you save in the console is kept. The server sets the address, the port, the management key and the sign-in folder again each time the proxy starts, and plugins and network discovery are not available for it.",
+  "e882cff5879c6be9": "Failed",
+  "e8b55d73c7d528ec": "An install or uninstall was interrupted. Uninstall to clean up, then install again.",
+  "eae8ff0fe84f3f05": "Not done",
+  "eb285564e25b6d88": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "· revision ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "eb45556fa2ae6a50": "Major",
+  "ec15e1b4845411ea": "None",
+  "ee6c2f3b21119d57": "Work, some environments could not be counted",
+  "eecefdbee8435729": "Create task",
+  "eee704e25dbc15e6": "Start now",
+  "ef007096642f36fe": "Waiting for approval",
+  "ef4b4a65dee1c463": [["name"], " is not connected. Create the task once it reconnects."],
+  "f0df0ef7081848c5": "Hide findings",
+  "f1a8891a9ee04a66": "Close the task",
+  "f2e489303c279848": "Its waiting and decided items leave Signals. Tasks already admitted stay.",
+  "f312cd2328782d51": [
+    "The proxy is stopped, its program, settings and keys are deleted from",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", and its hub is removed from Usage."
+  ],
+  "f3ca8d1a6c7d4a13": "Deliverable",
+  "f4757b5bf22309c5": "Title",
+  "f47d691cc60668a0": "Project",
+  "f4963a3b5f774d26": "the feed is larger than 256 KB",
+  "f4e8335020f33490": "Nothing is waiting.",
+  "f5131ba5381c6f13": "Approved",
+  "f516062c882286f9": "Ready",
+  "f52f0e92bd12adf4": "No findings.",
+  "f54bd16742c8bf4f": "Tasks",
+  "f5ec791844e424f4": "The proxy's files could not be written. Nothing was installed.",
+  "f64798699226d3ec": "Feeds",
+  "f8cd517b5393248c": "the address is not https",
+  "f92f1e9917ce6a0d": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " signal record could not be read."
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " signal records could not be read."
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "f937d61c9c85ea86": "The plan records no order between its parts.",
+  "f94af8e25d3cfb42": "Signals",
+  "f9c0d068ce625943": "the feed nests elements more than 32 deep",
+  "f9f86a7cb5b132f2": "Refuted",
+  "fa68afc66d942a21": "Follow feed",
+  "fae5bb2cd6673d1c": "Survived the disprove step",
+  "fb690611a8451a8b": ["Read ", ["date"]],
+  "fb90b8e5705ab86c": "No tasks",
+  "fbe57fd446d48746": "the address holds a user name or password",
+  "fc051b62fb92eaa7": "Part of",
+  "fc070a3a636d9f45": "Description",
+  "fc69bad4ccc6deb9": "Planning…",
+  "fc9df14ea23f45b9": "Attempts",
+  "fcd9df5ef50dccf0": "No tasks yet",
+  "fd491460c456641c": "Ready",
+  "fe0d419a5d3fbfc4": "Loading the task…",
+  "febdde86fbbd2bec": "Next item needing me"
 }

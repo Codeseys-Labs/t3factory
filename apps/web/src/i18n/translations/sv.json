@@ -23737,5 +23737,733 @@
     ]
   ],
   "945d51eefb352167": "En gäst har skickat ett meddelande till tråden. Läs det innan du snoozar tråden.",
-  "1e7db752035af50b": "Tråden håller fortfarande på att starta en omgång. Försök igen när den körs."
+  "1e7db752035af50b": "Tråden håller fortfarande på att starta en omgång. Försök igen när den körs.",
+  "0060b25b35d45acf": "Godkänn plan",
+  "0094310916298140": "Tavla",
+  "00fde00635d77af7": "Proxyn startade fem gånger utan att svara på sitt hanterings-API och startades inte igen.",
+  "016657ef142a490c": "Filtrera uppgifter",
+  "0328138359bcf01b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " till visas inte"],
+        "other": [["count"], " till visas inte"]
+      }
+    ]
+  ],
+  "03951d9b26059d4b": "Typ",
+  "04e3c58bd478d91a": "Proxyns hubb kunde inte tas bort från den här serverns inställningar. Inget avinstallerades. Försök igen.",
+  "05ac7284b77b849c": "Använd deras",
+  "05ce33cc16f8a854": "Förutsättningar",
+  "06491a5281cc2d5b": "Visar de 200 senaste objekten.",
+  "070e28435b3b5d65": "Fråga",
+  "07b773573e17e28a": "Avinstallera",
+  "0828c4a67f4861fb": "En hämtad fil stämde inte med sin fastställda storlek eller SHA-256. Inget installerades.",
+  "0930858b7d7bdab6": "Projekt",
+  "0ad6a9b5ce64c961": "Granskning",
+  "0af077539f2098b3": "Beskrivning",
+  "0bbfedeb80fa40db": "Modell",
+  "0c4cf4aa2b4f7999": "Ingen",
+  "0c5a902c82380de8": "Planeringen misslyckades.",
+  "0d3bfdbe3770e3e2": "Arbete registreras för senare.",
+  "0e691f479c1aab6f": "Kunde inte starta uppgiften.",
+  "0e7829110b2ebbbf": "Endast dess revision flyttades; inga av dess fält ändrades.",
+  "0ea40eaacf73780d": [["count"], "+"],
+  "0fe5811407f794ec": "Inga anteckningar än.",
+  "10692be68266db7d": "Överordnad uppgift",
+  "1188438b8ba6c36d": "Inloggningar från en tidigare installation finns kvar på den här maskinen.",
+  "126cbf095a74fc95": "Orkestrerare",
+  "15602d5342f02339": "Misslyckades",
+  "16de6fe1515916cd": "Modellproxyns inställningsfil kan inte läsas. Avinstallera, behåll inloggningarna, och installera sedan igen.",
+  "196aec23d4f2d68c": "Okänd",
+  "1ca61dbbecd6b2d6": "Ingen",
+  "1da04a9d790cb95b": "Titel",
+  "1f5e60fefa2d5d67": [
+    "Startar igen efter att den stannat, försök",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "av 5…"
+  ],
+  "201993d75e03886c": "Proxyns inställningsfil kan inte läsas, så proxyn startades inte. Avinstallera, behåll inloggningarna, och installera igen.",
+  "201dc2c6a628528f": "Resultat",
+  "2038dd0b7068d69d": "Ta bort bevarade inloggningar",
+  "2058514ef555e467": "anslutningen misslyckades",
+  "22f41ef213cf81e3": "flödet använder en entitet som XML inte definierar",
+  "23aa75365aeeaecf": "Startade inte",
+  "24a5ed46772567f9": "Läser in arbetsflödeskörningar. Uppgifter med en körning kan fortfarande byta kolumn.",
+  "252329f478f8e848": "Modellproxyn är inte tillgänglig på den här servern.",
+  "258edcf64ed8990d": ["Kunde inte lägga tillbaka ", ["task"]],
+  "2633821140ca358c": [
+    "Modellproxy på",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "28a68977176234c3": "Brödsmulor för arbete",
+  "28e4b9f6d3325af3": "Typ",
+  "2932183b70481195": "Klar",
+  "2955125548dfef17": "Öppna den i en webbläsare på den maskinen.",
+  "2a03dd1f6efc0e6c": [
+    "Den fasta versionen har ingen bygge för den här maskinen (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")."
+  ],
+  "2a6b54c6764ad932": [
+    "Kör på port",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "2abf58f8384fe4a8": "Tilldelad",
+  "2b895ef0b0e9ad8c": "Nummer",
+  "2c0aa5ba4eebc412": "Spara",
+  "2d566d79a5dfada8": "Modell",
+  "2dbd7dd181026a38": "Starta",
+  "3034167b1fed95ab": "Uppgiften skapades men startade inte.",
+  "31145da53108c5f5": "Projekt",
+  "32a216a41d03bf43": ["Lade till T-", ["number"], " i Backlog"],
+  "331b20a5a23a5aa5": "Dess uppgifter visas igen när den ansluter igen. Välj en annan miljö för att se dess uppgifter.",
+  "33817c0fe2fb40fc": "Starta i en ny tråd",
+  "338c98542589edf5": "flödet är inte välformad XML",
+  "33c4855d045caee7": "Backlog",
+  "35866f40351e4f68": ["Senaste läsningen misslyckades ", ["date"], ": ", ["reason"]],
+  "374dde5999eccdc9": "Stoppad",
+  "379878315b60b0ac": "Kunde inte spara uppgiften.",
+  "37cc03f2baea750c": "Gå till uppgift...",
+  "3928961176c05a28": [
+    "Den fasta versionen har flyttat till CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", konsol",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Avinstallera, behåll inloggningarna, och installera sedan för att flytta till den."
+  ],
+  "396c8e1506539a48": "Nästa objekt som behöver mig",
+  "3ace5eff11c0f9f9": "Ta reda på vilken process som lyssnar på den här porten på den valda maskinen innan du avslutar något. Välj Starta när porten är ledig.",
+  "3af002e8ffebbce3": "Proxyn stannade fem gånger i rad och startades inte igen.",
+  "3af856d8aaf73142": [
+    "Intagen från ett följt flöde vid revision ",
+    ["revision"],
+    ". Själva objektet finns i Signaler."
+  ],
+  "3b32c22885deb25b": "Klar",
+  "3b52049670c46805": "dess post kunde inte läsas eller sparas; ta bort flödet och följ det igen",
+  "3d08cdd31183989c": "Inget behöver dig just nu.",
+  "3d26f0f230156e83": "Acceptera",
+  "3f0a35fd0a3f4ec8": [
+    "Sluta följa",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "401acc7606948304": "Projekt",
+  "40c066d4c0462f19": "Visa uppgifter som",
+  "4175b967869127ba": "En hanteringsnyckel är 16 till 64 utskrivbara tecken utan mellanslag.",
+  "42c304fefa6a398f": "flödet är inte ren UTF-8",
+  "43586e39189f613a": "Den här uppgiften ändrades någon annanstans och lästes in igen. Försök igen.",
+  "443df25339924a1a": "Graf",
+  "451672e66ad2b477": "Avvisad",
+  "46fddc20d2f63b4c": "Försökte:",
+  "474817dc69524473": "Protokoll",
+  "4835f16f77129ee3": "Motbevisningssteget kördes inte",
+  "48fc54a50627134f": "Väntar",
+  "4a0f8fca00706810": "Orkestrerare",
+  "4bd7266ef7aad7a5": "Anteckningar",
+  "4d1cd81aa3cd84df": "Läser in planen…",
+  "4d3c81c3202f96ac": "Kunskap",
+  "4d6e080f8d3bbaf0": "Kunde inte avfärda det här objektet",
+  "4f352fa61dc4ef61": [
+    "Arbetsflöden är avstängda på den här servern. Slå på dem i",
+    " ",
+    {
+      "c": "Inställningar → Labs",
+      "i": 1,
+      "t": "Link"
+    },
+    " och starta sedan uppgiften igen."
+  ],
+  "4f94ad20f5e56db0": "Uppgift",
+  "4fbeb88c317fe3b2": "Modellproxyn är inte installerad på den här servern.",
+  "4fd41cd4bac9af2c": "Arbetar",
+  "5031224f59066854": "Den här servern har inget stöd för Arbete",
+  "50f61b6d7221c679": "Merga",
+  "513f785b21456016": [["task"], " ", ["title"], ", ", ["column"]],
+  "51d78514e4664564": "Sluta följa",
+  "526095bfb6c23988": "Avinstallera modellproxyn?",
+  "53dfdf2b642899d2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Arbete, ", ["count"], " objekt behöver dig"],
+        "other": ["Arbete, ", ["count"], " objekt behöver dig"]
+      }
+    ]
+  ],
+  "544eddf425f21ce4": "Filtrera efter titel eller T-nummer",
+  "5518fdfcf609d23d": "Flödesadress",
+  "554705ab1b3d1594": "Ångra",
+  "55bd98430cccdd1d": "En tidigare proxy kan fortfarande köras. Ta reda på vilken process som lyssnar på proxyns port på den valda maskinen innan du avslutar något. Försök sedan igen.",
+  "56e6cb588f05c03b": "Klar",
+  "57194817096f4a56": "Intaget",
+  "57b36fa6ad882791": "Den här uppgiften ändrades någon annanstans",
+  "582636d6f7a1984f": "Proxyns hubb kunde inte stängas av i den här serverns inställningar.",
+  "5870de4945f22ed8": "Gör den här tråden till projektets orkestrerare",
+  "58800f8fdb4b0d2e": "Pågår",
+  "58a56372456bee3e": "Modellproxyn är redan installerad på den här servern.",
+  "58ac7a4c75e7c073": "Bana",
+  "59c6dab5cbdba4cb": "Granskad vid en head som sedan flyttades. Omgångens fynd avgör ingenting.",
+  "5a281babb1f6abcf": "Proxyn kör, men dess hubb kunde inte sparas i den här serverns inställningar.",
+  "5a57c0cae863e95b": "Att byta proxy kräver en parad enhet med behörighet att hantera leverantörer i den här miljön.",
+  "5b3494807a739f3b": "Det fastställda manifestet saknas eller är ogiltigt, så ingenting hämtades.",
+  "5bc9719c86eae161": [
+    "Port",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "används av ett annat program."
+  ],
+  "5bf5bb285f190ce3": "Planen kan inte visas. Öppna körningen för att se den.",
+  "5cabe0f3106a1eca": "Den här servern följer 20 flöden, vilket är max.",
+  "5cb583427721b345": "Kontrollerar dess körning…",
+  "5dc2039cab5e4e37": "Kunde inte göra den här tråden till orkestrerare",
+  "5dfab6b410b63ec6": "En fastställd fil kunde inte hämtas. Inget installerades.",
+  "5f11e3b912575805": "Backlog",
+  "5f759a13c6d05a4b": "Arbete",
+  "5f966aff9393376c": "Proxyns arkiv innehöll inte exakt de fem väntade filerna. Inget installerades.",
+  "5fd1717fc86ee98e": "Blockeras av",
+  "602d807209979420": [["task"], " ", ["title"], ", ", ["column"], ", blockeras av ", ["blockers"]],
+  "60f3f9afdcd3432f": [
+    "Granskad vid ",
+    ["head"],
+    ", en head som sedan flyttades. Omgångens fynd avgör ingenting."
+  ],
+  "621e604642c8eb5a": "Kunde inte ta in det här objektet",
+  "6243b0090ac24fe0": "Kolumn",
+  "645a35839e3755c9": "Brief",
+  "6633f13e9589d014": "Levererad",
+  "66fc6f5af8b33801": "Ändrat efter att det togs in",
+  "67b808168290916b": "Ärendet har stängts",
+  "681ef78e5c4a2fce": "Den här servern har inget läsbart fastställt manifest. Proxyn kan bara installeras av en server som kör från en Factory-utcheckning.",
+  "6828296ea374e663": "Behåll min",
+  "689cbadd9c78ab60": "Installerad och stoppad.",
+  "690a337e8dc06a36": [
+    "Det gick inte att läsa in arbetsflödeskörningar, så korten visar inget körningstillstånd. Kontrollera arbetsflöden i",
+    " ",
+    {
+      "c": "Inställningar → Labs",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
+  "6a1a9d7be6eaa2de": "Programvara",
+  "6a79e70aa91adb5c": "Togs inte upp igen",
+  "6ab05d286639293e": "Installerar…",
+  "6ac5b7fc0afcb591": "Bana",
+  "6bfb3496f99843ab": "Välj först en modell för projektet.",
+  "6e96ce482c3d701e": "Avfärdat",
+  "6eae3cf1c08c7981": ["Taget in som T-", ["number"]],
+  "6f7f4e5329bdc6af": "Arbete",
+  "6fbd0df6a44c288c": "Olistad artefakt",
+  "6fd6d050dbc62587": "Behöver dig",
+  "71509d79af0cc5de": "Inget avgjort än.",
+  "730b2cbf5f1aa40b": "Blockerad",
+  "743fa117f9a701ef": "Kunde inte skapa uppgiften.",
+  "7470a4c043823fda": "Kunde inte följa det här flödet",
+  "74b699196fdb1889": "Användning är inte ansluten till den här proxyn.",
+  "75f0640004396080": ["Den här tråden är nu orkestrerare för ", ["project"]],
+  "76a46c1775f13048": "Togs upp igen",
+  "77389008938f9570": ["Del ", ["n"]],
+  "777e492521fb5acd": "Modellproxy",
+  "78a6c8d7d7028bf7": "Förseglad",
+  "79757ab40ed03031": "Accepterad",
+  "7b53259d157092ab": "Granskning har fastnat",
+  "7bb824444ce7067c": "adressen anger en lokal värd",
+  "7c3367b8fe12aeeb": [
+    "Dens senaste utgångskod var",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "7d31a6f0c50d539d": "Granskningsfynd",
+  "7de39043b87f7cf1": "Plan",
+  "7fdad2bba87b18ee": "servern omdirigerade, vilket Signaler inte följer",
+  "8093eaa7292a8a05": "Det här försöket skapade ingen plan.",
+  "80b1e0d96c7b16f2": "Tilldelad",
+  "81f42e4fe24fde8b": "Endast offentliga https-adresser på port 443. Servern läser varje flöde högst en gång i timmen och öppnar aldrig länkarna i det.",
+  "8272831b240c3588": "Ta också bort de inloggningar den håller",
+  "82ddd579006f7fa1": ["Dölj fynd för del ", ["n"]],
+  "84edf87afbfbb8fb": "Anslut en miljö för att se dess uppgifter.",
+  "85d0ee772919c83e": "Uppdaterad",
+  "88659b98a6308aab": "Ändringar begärda",
+  "892065b607da928c": "Den här servern har ingen uppgift med den länken.",
+  "897f223203eb4cf4": "flödet deklarerar en DTD eller entiteter",
+  "89b9819e837118f2": "Följ ett flöde på fliken Flöden för att se dess objekt här.",
+  "8ac25d6435274042": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blockerande fynd"],
+        "other": [["count"], " blockerande fynd"]
+      }
+    ]
+  ],
+  "8b42e6ba97530bba": "Utvärderare",
+  "8ced30a3c5d181bb": "Deluppgifter",
+  "8e09a072d3dc8145": "Bana",
+  "8ed7ebb992529278": "Du",
+  "8f230be5ad94b301": "flödet är varken RSS 2.0 eller Atom 1.0",
+  "9065876dc9b7464e": "Arbete granskas eller har placerats här för granskning.",
+  "90f6200d64701328": "Den här installationen skapar sin egen nyckel, som aldrig visas, så konsolen kan inte användas. För att använda den: avinstallera, behåll inloggningarna, och installera sedan med en nyckel du skriver in.",
+  "9160bff2a14a7bbf": "Inte startad än.",
+  "921e3bd5a8662117": "Avgjorda",
+  "927f565251fd66f3": [
+    "Fäst: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", konsol",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "9318b94feca01612": "Installerar den fastställda CLIProxyAPI på den här miljöns maskin, kör den bredvid servern och ansluter Användning till den. Den lyssnar bara på den maskinen.",
+  "9334ed69fca858a0": [
+    "Installerad: CLIProxyAPI",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", konsol",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "94beea34c0b5ed57": "Pågår",
+  "9698804631b85f5e": "Head flyttad",
+  "96a6809814dca07e": "Lista",
+  "97e74d10555a5e2b": "Rulla upp överordnade",
+  "984a892ab195ed89": "Arbete pågår eller har placerats här manuellt.",
+  "9890a54b7dbd30a7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "är inte ansluten"
+  ],
+  "98d4d87d8f20aa5c": "Hanteringsnyckel (valfri)",
+  "9a081baf4574cff9": "Typ",
+  "9aa336d3f894e518": "adressen är inte en fullständig webbadress",
+  "9b869ba4b1b0d307": [["task"], " avskrevs"],
+  "9d50068e1e031471": "Koppla från orkestreraren",
+  "9db1ccb9836f37e3": "Avskriven",
+  "9e8e6943f5ac9f42": "Den här servern kör inte från en Factory-utcheckning, så den har inget fastställt manifest.",
+  "9eda62107551fc6d": "Alla projekt",
+  "9f5f9a79d7041da4": "Dölj plan",
+  "a0c738ba95f7fbe9": "Proxyns program kunde inte startas.",
+  "a17c0189d7a5c885": "Uppgiftskörningen slutfördes eller någon markerade uppgiften som klar.",
+  "a1893911fdaa1eb0": [
+    "Grafen visar de ",
+    ["shown"],
+    " senaste av ",
+    ["count"],
+    " uppgifter. Filtrera för att se resten."
+  ],
+  "a26c1d48b7de6b24": "Artefakter och kvitton",
+  "a38cf2c6ea18b77f": "Misslyckades.",
+  "a3a41a1844d22f6c": "Ärendet har stängts",
+  "a3a54668bf39c221": "Inte godkänd",
+  "a41b893b263ad8a6": "värden pekar på en privat, lokal eller reserverad adress",
+  "a58a2368e460fc8b": "Visar de 2 000 senaste uppgifterna.",
+  "a5d3ad2bf243cbc9": "Användning läser den här proxyn som hubben med namnet Factory proxy.",
+  "a67dbc650ceaf457": "Mindre",
+  "a93b62af532befdc": ["Visa fynd för del ", ["n"]],
+  "aab68a46808ee916": "Inloggningar behålls och används igen av nästa installation.",
+  "aaec320dc834aad8": "Projekt",
+  "abffef53775b6d3b": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " uppgiftspost kunde inte läsas."
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " uppgiftsposter kunde inte läsas."
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "ac1bfc4cf100485b": "Starta på tavlan Arbete",
+  "ad786943ea4fa6d3": "Avskriven",
+  "adae883fd7189da7": "Läser in uppgifter…",
+  "aea8f73a29717a31": "Stäng",
+  "aed469abf779454a": "Blockeras av",
+  "aee060727b94d340": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " objekt väntar"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " objekt väntar"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "b1894532c9e639e4": ["Omgång ", ["at"]],
+  "b2d03cd845f086e0": "Befordrad",
+  "b4358c1d31dfe43c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " motbevisat"],
+        "other": [["count"], " motbevisade"]
+      }
+    ]
+  ],
+  "b44ff74d05120ccd": "servern tog längre tid än 5 sekunder",
+  "b4fed0b16bdac961": "Blockeras av",
+  "b506ac441d03826c": "Lägg till en anteckning",
+  "b552cd7f582a1b8b": "Lägg till anteckning",
+  "b578f5064b46fa8a": "Osäker",
+  "b593ac99e1c76997": "Länk:",
+  "b6cec91583716a9c": "https://example.com/feed.xml",
+  "b6df2dbde5ec3d78": "Konsol:",
+  "b72e8f72cbb9e9b3": "Starta",
+  "b738abe7996be3b9": "Arbete är köat för att starta och kan fortfarande ha hinder.",
+  "b761a793ae040a18": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " deluppgift"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " deluppgifter"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "b7be3d65309fd7dd": "Dess titel är objektets titel. Skriv vad du vill ha gjort i den innan du startar den.",
+  "b86e2e6fd00fda7d": ["Öppna T-", ["number"]],
+  "b8c7fd54fd37d0b1": "Öppen",
+  "b8e6db9299100a92": [["column"], ", från underordnade"],
+  "b9755d2c4d7df997": "Startade utan godkännande",
+  "bb212ae92d098ab0": "adressen använder en annan port än 443",
+  "bba1e3a22505b87f": "Startar…",
+  "bbeda6dc03ed8585": "Inte läst än",
+  "bbf426541c7a09ce": "Ta in",
+  "bd392f2728e0cc81": "Objekt från offentliga flöden som den här servern följer. Inget här körs av sig självt. Ta in lägger till en Backlog-uppgift, inte startad, med objektets titel; objektets text och länk finns kvar här.",
+  "bd532ceeb541bb77": "Visa fynd",
+  "bde83e120fc2acfd": [
+    "Port ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " används. Proxyns senast registrerade process-ID var ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "be373f9a7ef7aa48": "Blockerande",
+  "bedd76860db784e5": "Arbetsflöden är avstängda på den här servern, så flödena läses inte.",
+  "bf39074b8186ab35": "Öppna körning",
+  "c3235a62b542baa8": "Lägg till den första med Ny uppgift.",
+  "c33903e548a4694f": "Fil",
+  "c352d76e03be0936": "Tilldelad",
+  "c3cf36342aa39f5b": "Öppna körning",
+  "c478c48ff2ccaf97": "Skriv en om du vill logga in i proxyns konsol. Lämna den tom och servern skapar en nyckel som aldrig visas. 16 till 64 tecken, utan mellanslag.",
+  "c48370e0f8bbf7ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Arbete, minst ", ["count"], " objekt behöver dig"],
+        "other": ["Arbete, minst ", ["count"], " objekt behöver dig"]
+      }
+    ]
+  ],
+  "c486174a9fcdbd6f": "Belägg",
+  "c5b3224de8578dcb": "Modellproxyn är upptagen med en annan ändring. Försök igen när den är klar.",
+  "c6ae14ff9ab02cbb": "Ingen port från 8317 till 8327 är ledig på den här maskinen.",
+  "c7552b6f23fd7064": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " öppen blockerare"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " öppna blockerare"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "c81b17a51e60c0ec": "Petitess",
+  "c9279c7c59fe6067": "Slopa",
+  "c9e75b298511a83b": "Forskning",
+  "ca0372384b2cea51": "Logga in med den hanteringsnyckel du skrev in vid installationen.",
+  "caaf49a548231114": "Den fasta versionen har ingen bygge av proxyn för den här maskinen.",
+  "cbfe1173ca2864f3": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " deluppgift pågår"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " deluppgifter pågår"
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "cc78c0c57bcb0361": "Överordnad uppgift",
+  "cde1887cb7981573": "Factory-arbetsflödespaketet är inte installerat på den här servern.",
+  "ce01666e611df5b6": "Ingen",
+  "ce97bb8ba448ea20": "Granskning",
+  "cf5e6530cee7f3fd": "värdnamnet kunde inte slås upp",
+  "cf75789d434680ab": "Planen kunde inte läsas in. Öppna körningen för att se den.",
+  "d0459e040c4d44e0": [
+    [
+      "n",
+      "plural",
+      {
+        "one": ["Signaler, ", ["n"], " objekt väntar"],
+        "other": ["Signaler, ", ["n"], " objekt väntar"]
+      }
+    ]
+  ],
+  "d281d311bc2f56da": "Kritiskt granskad",
+  "d35730dea8ec42d4": "Titel",
+  "d4db6c141aceae00": "Öppna arbete",
+  "d5713efa6546c1f4": "Behöver dig",
+  "d89a64b1a73bc86d": "Motbevisat av motbevisningssteget",
+  "d9b1d99e68db555e": "Kasta",
+  "dad1bbef69a544b4": "Öppna uppgift",
+  "dd598f9a66578985": "Från underordnade",
+  "dfb84b0d544c2d87": [
+    "Arbetsflöden är avstängda på den här servern, så uppgifter kan inte starta. Slå på dem i",
+    " ",
+    {
+      "c": "Inställningar → Labs",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
+  "e1b7c3dc748b3f0c": ["servern svarade ", ["status"]],
+  "e1c60df7c754d052": "Proxyns installerade filer eller dess nyckel saknas, kan inte läsas eller har ändrats. Avinstallera, behåll inloggningarna, och installera igen.",
+  "e29f38c2ac8ff0e3": "Kunde inte sluta följa det här flödet",
+  "e5567d65ffdb88e2": "Inte installerad.",
+  "e5b73cd98e360337": "Anteckning",
+  "e76ca803d5bf3048": "Godkänd",
+  "e79c620613ab950c": "Några av proxyns filer eller dess hubb kunde inte tas bort. Avinstallera igen.",
+  "e7c99bd54278936b": "Visa plan",
+  "e86c76292ee9d1e5": "Det du sparar i konsolen finns kvar. Servern ställer in adressen, porten, hanteringsnyckeln och inloggningsmappen igen varje gång proxyn startar, och plugins och nätverksupptäckt är inte tillgängliga för den.",
+  "e882cff5879c6be9": "Misslyckades",
+  "e8b55d73c7d528ec": "En installation eller avinstallation avbröts. Avinstallera för att rensa, installera sedan igen.",
+  "eae8ff0fe84f3f05": "Inte klar",
+  "eb285564e25b6d88": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "· revision ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "eb45556fa2ae6a50": "Allvarlig",
+  "ec15e1b4845411ea": "Ingen",
+  "ee6c2f3b21119d57": "Arbete, vissa miljöer kunde inte räknas",
+  "eecefdbee8435729": "Skapa uppgift",
+  "eee704e25dbc15e6": "Starta nu",
+  "ef007096642f36fe": "Väntar på godkännande",
+  "ef4b4a65dee1c463": [["name"], " är inte ansluten. Skapa uppgiften när den ansluter igen."],
+  "f0df0ef7081848c5": "Dölj fynd",
+  "f1a8891a9ee04a66": "Stäng uppgiften",
+  "f2e489303c279848": "Dess väntande och avgjorda objekt lämnar Signaler. Redan intagna uppgifter finns kvar.",
+  "f312cd2328782d51": [
+    "Proxyn är stoppad, dess program, inställningar och nycklar har tagits bort från",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", och dess hubb har tagits bort från Användning."
+  ],
+  "f3ca8d1a6c7d4a13": "Leveransobjekt",
+  "f4757b5bf22309c5": "Titel",
+  "f47d691cc60668a0": "Projekt",
+  "f4963a3b5f774d26": "flödet är större än 256 KB",
+  "f4e8335020f33490": "Inget väntar.",
+  "f5131ba5381c6f13": "Godkänd",
+  "f516062c882286f9": "Redo",
+  "f52f0e92bd12adf4": "Inga fynd.",
+  "f54bd16742c8bf4f": "Uppgifter",
+  "f5ec791844e424f4": "Proxyns filer kunde inte skrivas. Inget installerades.",
+  "f64798699226d3ec": "Flöden",
+  "f8cd517b5393248c": "adressen är inte https",
+  "f92f1e9917ce6a0d": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " signalpost kunde inte läsas."
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " signalposter kunde inte läsas."
+        ]
+      },
+      "t": "p"
+    }
+  },
+  "f937d61c9c85ea86": "Planen registrerar ingen ordning mellan sina delar.",
+  "f94af8e25d3cfb42": "Signaler",
+  "f9c0d068ce625943": "flödet har fler än 32 nivåer av nästlade element",
+  "f9f86a7cb5b132f2": "Motbevisat",
+  "fa68afc66d942a21": "Följ flöde",
+  "fae5bb2cd6673d1c": "Klarade motbevisningssteget",
+  "fb690611a8451a8b": ["Läst ", ["date"]],
+  "fb90b8e5705ab86c": "Inga uppgifter",
+  "fbe57fd446d48746": "adressen innehåller ett användarnamn eller lösenord",
+  "fc051b62fb92eaa7": "Överordnad uppgift",
+  "fc070a3a636d9f45": "Beskrivning",
+  "fc69bad4ccc6deb9": "Planerar…",
+  "fc9df14ea23f45b9": "Försök",
+  "fcd9df5ef50dccf0": "Inga uppgifter än",
+  "fd491460c456641c": "Redo",
+  "fe0d419a5d3fbfc4": "Läser in uppgiften…",
+  "febdde86fbbd2bec": "Nästa objekt som behöver mig"
 }

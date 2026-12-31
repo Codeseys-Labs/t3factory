@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a workflow file runs in the loader, which provides no platform services.
+// oxlint-disable effecttsgo/node-builtin-import -- Installed workflows use Node directly for local repository access.
 import * as NodeCrypto from "node:crypto";
 import { isStored, now } from "./records.ts";
 

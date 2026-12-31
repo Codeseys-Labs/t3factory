@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Signal digests use the synchronous Node crypto API.
 import * as NodeCrypto from "node:crypto";
 
 import {

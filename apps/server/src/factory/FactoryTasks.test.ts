@@ -306,6 +306,7 @@ const withFactory = <A, E>(
     E,
     FactoryTasks.FactoryTasks | KeyValues | SqlClient.SqlClient | Scope.Scope
   >,
+  // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- The default task store fixture must not start provider sessions.
   sessions = Layer.mock(ProviderSessionManagerV2)({}),
 ) =>
   Effect.gen(function* () {
@@ -353,6 +354,7 @@ const layerProjects = (baseDir: string) =>
     Layer.provideMerge(
       GitWorkflow.layer.pipe(
         Layer.provide(VcsDriverRegistry.layer.pipe(Layer.provide(VcsProcess.layer))),
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Creating project fixtures must not invoke Git operations.
         Layer.provide(Layer.mock(GitManager.GitManager)({})),
       ),
     ),
@@ -1560,6 +1562,7 @@ describe("R5 setOrchestrator", () => {
             stillLive ? undefined : { v: 1, threadId },
           );
         }),
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Exercise provider binding without opening a live provider session.
       Layer.mock(ProviderSessionManagerV2)({
         isLive: () => Effect.succeed(live),
         releaseUnlessBusy: (request) =>
@@ -1612,6 +1615,7 @@ describe("R5 setOrchestrator", () => {
                 Layer.succeed(RuntimePolicy.RuntimePolicyV2, {
                   resolve: () => Effect.succeed(normal),
                 }),
+                // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Keep the provider registry isolated from local installations.
                 Layer.mock(ProviderRegistry.ProviderInstanceRegistry)({
                   getInstance: (id) =>
                     Effect.succeed({

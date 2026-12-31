@@ -90,6 +90,7 @@ it.effect("applies and removes the profile on each request with the original bea
     Effect.provide(
       Layer.merge(
         database,
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Supply the existing thread fixture without running the projection worker.
         Layer.mock(ProjectionStoreV2)({
           getThreadShell: (id) =>
             Effect.succeed({
@@ -153,6 +154,7 @@ it.effect(
         thread: null,
       });
       const calls: unknown[] = [];
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Exercise workflow access checks without dispatching a real workflow.
       const services = Layer.mock(Workflows)({
         questions: Effect.succeed(["mine", "other", "arbitrary"].map(question)),
         start: (name, input, options) =>
@@ -247,6 +249,7 @@ it.effect.each(
       [key, { [field]: before }],
       ["factory/v1/config", { [field]: after }],
     ]);
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Keep the legacy workflow store in memory for these write tests.
     const wf = Layer.mock(Workflows)({
       stored: () => Effect.succeed(Array.from(store, ([key, value]) => ({ key, value }))),
       storeSet: (key, value) =>
@@ -296,6 +299,7 @@ it.effect.each(["planModel", "workerModel", "reviewModel"])(
         Layer.mergeAll(
           actor,
           database,
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Model a project with no stored workflows.
           Layer.mock(Workflows)({ stored: () => Effect.succeed([]) }),
         ),
       ),
@@ -336,6 +340,7 @@ it.effect("can tighten inherited settings and delete an override when defaults a
       expect(row).toBeUndefined();
     }).pipe(
       Effect.provide(
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Supply the existing stored workflow fixture without running the scheduler.
         Layer.mock(Workflows)({
           stored: () =>
             Effect.succeed([
@@ -360,6 +365,7 @@ it.effect("reads objects and sets and verifies tracker relationships in the boun
   Effect.gen(function* () {
     const calls: Array<{ command: string; args: ReadonlyArray<string>; cwd?: string | undefined }> =
       [];
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Record GitHub CLI arguments without contacting GitHub.
     const command = Layer.mock(ProcessRunner)({
       run: (input) =>
         Effect.sync(() => {
@@ -384,7 +390,9 @@ it.effect("reads objects and sets and verifies tracker relationships in the boun
     const services = Layer.mergeAll(
       actor,
       command,
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- This call has no live thread context.
       Layer.mock(ProjectionStoreV2)({ getThreadShell: () => Effect.succeed(null) }),
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Use a fixed repository root for the CLI assertions.
       Layer.mock(ProjectStoreV2)({
         get: () => Effect.succeedSome({ workspaceRoot: "/project" } as ProjectRow),
       }),
@@ -430,6 +438,7 @@ it.effect("reads objects and sets and verifies tracker relationships in the boun
 
 it.effect("a second opinion can use only enabled text generators and never starts an agent", () =>
   Effect.gen(function* () {
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Pin default server settings independently of the local profile.
     const settings = Layer.mock(ServerSettingsService)({
       getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
     });
@@ -444,6 +453,7 @@ it.effect("a second opinion can use only enabled text generators and never start
           }),
         ))._tag,
       ).toBe("Failure");
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Fail on any generator call when no generator is enabled.
     }).pipe(Effect.provide(Layer.mergeAll(actor, settings, Layer.mock(TextGenerators)({}))));
   }),
 );

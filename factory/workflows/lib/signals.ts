@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off - a workflow file runs in the loader, which provides no platform services.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- The workflow loader provides no platform services for network access or request timeouts.
 import * as NodeCrypto from "node:crypto";
 import * as NodeDns from "node:dns";
 import * as NodeHttps from "node:https";

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDateInEffect:off globalDate:off nodeBuiltinImport:off cryptoRandomUUIDInEffect:off - a workflow file runs in the loader, which provides no platform services.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/crypto-random-uuid-in-effect -- The workflow loader provides no platform services for local files, timestamps or IDs.
 // The records the pack shares with the server's FactoryTasks service, the store work both
 // workflow files do with them, and the review gates every workflow that merges goes through.
 // Everything here that touches the store is for inside a `step`.

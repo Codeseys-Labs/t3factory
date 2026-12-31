@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Fixtures are hashed with Node crypto.
+// oxlint-disable effecttsgo/node-builtin-import -- Fixtures are hashed with Node crypto.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";

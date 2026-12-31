@@ -227,6 +227,7 @@ export const checkCatalogText = async (
 };
 
 export class FactoryI18nError extends Schema.TaggedError<FactoryI18nError>()("FactoryI18nError", {
+  cause: Schema.optional(Schema.Defect()),
   message: Schema.String,
 }) {}
 
@@ -258,7 +259,9 @@ const git = Effect.fn("factoryI18n.git")(function* (cwd: string, args: ReadonlyA
 
 const readCatalog = Effect.fn("factoryI18n.readCatalog")(function* (text: string, name: string) {
   return yield* decodeCatalog(text).pipe(
-    Effect.mapError(() => new FactoryI18nError({ message: `Invalid catalog: ${name}` })),
+    Effect.mapError(
+      (cause) => new FactoryI18nError({ cause, message: `Invalid catalog: ${name}` }),
+    ),
   );
 });
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- installed workflows have no platform services.
+// oxlint-disable effecttsgo/node-builtin-import -- Installed workflows run their checks without platform services.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeProcess from "node:process";
 import { isFullSha } from "./placement.ts";

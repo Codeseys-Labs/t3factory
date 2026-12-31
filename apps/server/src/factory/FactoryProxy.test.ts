@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalErrorInEffectFailure:off globalErrorInEffectCatch:off -- Stubs die with plain Errors and stand-in tar answers with plain text.
+// oxlint-disable effecttsgo/node-builtin-import -- The proxy tests inspect real files and the child process environment.
 import * as NodeFS from "node:fs";
 import * as NodeProcess from "node:process";
 import * as NodeServices from "@effect/platform-node/NodeServices";

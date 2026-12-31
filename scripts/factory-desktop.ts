@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - Staging uses byte hashes and nonrecursive rmdir at publication.
+// oxlint-disable effecttsgo/node-builtin-import -- Staging uses byte hashes and nonrecursive rmdir at publication.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

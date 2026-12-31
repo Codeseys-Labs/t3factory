@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Reads the sources the build would rename.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the sources the build would rename.
 import * as NodeFS from "node:fs";
 import { GTProvider, initializeGT, T, useGT } from "gt-react";
 import * as React from "react";

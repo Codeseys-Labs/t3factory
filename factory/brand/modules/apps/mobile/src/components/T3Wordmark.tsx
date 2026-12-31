@@ -20,8 +20,8 @@ export function T3Wordmark(props: {
     >
       <ThemedPath
         d="M6 56V14h10v20l14-10v10l14-10v10l14-10v32zM14 42v7h8v-7zM28 42v7h8v-7zM42 42v7h8v-7z"
-        color={props.color}
-        colorClassName={props.colorClassName}
+        {...(props.color === undefined ? {} : { color: props.color })}
+        {...(props.colorClassName === undefined ? {} : { colorClassName: props.colorClassName })}
         fill="currentColor"
         fillRule="evenodd"
       />

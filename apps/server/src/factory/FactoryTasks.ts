@@ -144,8 +144,8 @@ export const orDisabled = Effect.map(
   Option.getOrElse(() => disabled),
 );
 
-const decodeTask = Schema.decodeUnknownEffect(FactoryTask);
-const decodeNote = Schema.decodeUnknownEffect(FactoryNote);
+const decodeTask = Schema.decodeUnknownOption(FactoryTask);
+const decodeNote = Schema.decodeUnknownOption(FactoryNote);
 const encodeSummary = Schema.encodeSync(
   Schema.fromJsonString(Schema.toCodecJson(FactoryTaskSummary)),
 );
@@ -213,11 +213,14 @@ const make = Effect.gen(function* () {
   });
 
   const validateTask = Effect.fn("FactoryTasks.validateTask")(function* (value: unknown) {
-    return yield* decodeTask(value).pipe(
-      Effect.mapError(
-        () => new FactoryTaskError({ reason: "invalid", message: "Task fields are invalid." }),
-      ),
-    );
+    const task = decodeTask(value);
+    if (Option.isNone(task)) {
+      return yield* new FactoryTaskError({
+        reason: "invalid",
+        message: "Task fields are invalid.",
+      });
+    }
+    return task.value;
   });
 
   const resolveTarget = Effect.fn("FactoryTasks.resolveTarget")(function* (
@@ -496,23 +499,21 @@ const make = Effect.gen(function* () {
         yield* checkReferences(task.id, task.blockedBy, "blockedBy", current.blockedBy);
       }
       if (input.note !== undefined) {
-        const note = yield* decodeNote({
+        const note = decodeNote({
           v: 1,
           taskId: task.id,
           id: `${now}-${(yield* random.uuidV4()).slice(0, 8)}`,
           text: input.note.trim(),
           by: "client",
           at: now,
-        }).pipe(
-          Effect.mapError(
-            () =>
-              new FactoryTaskError({
-                reason: "invalid",
-                message: "Note must contain 1 to 4000 characters.",
-              }),
-          ),
-        );
-        yield* store.notes.set(`${task.id}/${note.id}`, note);
+        });
+        if (Option.isNone(note)) {
+          return yield* new FactoryTaskError({
+            reason: "invalid",
+            message: "Note must contain 1 to 4000 characters.",
+          });
+        }
+        yield* store.notes.set(`${task.id}/${note.value.id}`, note.value);
       }
       yield* store.tasks.set(task.id, task);
       return task;

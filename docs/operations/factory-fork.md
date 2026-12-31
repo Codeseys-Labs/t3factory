@@ -187,7 +187,7 @@ For `port-in-use`, identify the program listening on the recorded port on that m
 - `node scripts/factory-seams.ts --base origin/main` (at most seventeen seam files, each within its `maxAdded` line cap, and all of them together within `maxAddedTotal`);
 - `node scripts/factory-desktop.ts check`, the desktop overlay against the tree ([drift](#when-check-reports-drift));
 - `node scripts/factory-brand.ts check`, the build-time name and artwork rules against the tree, and that every mention of upstream's name is [classified](../internals/factory.md#name-and-artwork);
-- typecheck of contracts, server, client-runtime, web, mobile, scripts and evals;
+- type and lint checks for contracts, server, client-runtime, web, mobile, scripts and evals using the Effect build of Oxlint;
 - the server's `factory` tests (including `FactoryRpcInstrumentation.test.ts`), all `scripts/factory-*.test.ts` tests, and `evals/factory-pack`, which tests every pack workflow: `run`, `sync`, `brief`, `experiment`, `risk`, `self-repair`, `ledger`, `metrics`, `intake`, `signals`, `placement`, `remote-writer` and `reader`;
 - upstream seam unit tests (`ws.test.ts`, `RpcAuthorization.test.ts`, `rpc.test.ts`, `client.test.ts`);
 - the web `src/factory` unit tests and `CommandPalette.logic.test.ts` (the Playwright browser seam tests, `CommandPalette*.browser.test.tsx`, are not run in `factory.yml` because it does not install browser binaries);

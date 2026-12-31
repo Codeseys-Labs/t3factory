@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Non-recursive directory removal and explicit close errors require Node APIs.
+// oxlint-disable effecttsgo/node-builtin-import -- Non-recursive directory removal and explicit close errors require Node APIs.
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeFSP from "node:fs/promises";

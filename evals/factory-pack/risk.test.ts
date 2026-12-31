@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- The evaluation uses real files and subprocesses in a temporary workspace.
 import * as NodeFS from "node:fs";
 
 import { it } from "@effect/vitest";

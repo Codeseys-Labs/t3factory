@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Repair tasks need a synchronous digest in the workflow loader.
 // Daily, turns Factory runs that keep ending or pausing for the same reason into one Backlog repair
 // task per reason. It never starts the task: a person decides whether the repair is worth a run.
 import * as NodeCrypto from "node:crypto";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalFetchInEffect:off globalErrorInEffectFailure:off globalErrorInEffectCatch:off - Fixtures are hashed and linked with Node modules, one test swaps global fetch for a thrower, and Download fails with a plain Error.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-error-in-effect-failure -- Fixtures use Node hashes and links, and the fake download fails with a plain Error.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";

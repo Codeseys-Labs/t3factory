@@ -4,6 +4,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 export class FactoryPackError extends Schema.TaggedError<FactoryPackError>()("FactoryPackError", {
+  cause: Schema.optional(Schema.Defect()),
   message: Schema.String,
 }) {}
 
@@ -124,7 +125,9 @@ export const readManifest = Effect.fn("factoryPack.readManifest")(function* (dir
   const filename = path.join(directory, FACTORY_PACK_MANIFEST);
   if (!(yield* fs.exists(filename))) return null;
   const manifest = yield* decodeManifest(yield* fs.readFileString(filename)).pipe(
-    Effect.mapError(() => new FactoryPackError({ message: `Invalid manifest: ${filename}` })),
+    Effect.mapError(
+      (cause) => new FactoryPackError({ cause, message: `Invalid manifest: ${filename}` }),
+    ),
   );
   const entries = Object.entries(manifest.files);
   if (

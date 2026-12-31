@@ -9,7 +9,7 @@ import { RequestId } from "effect/rpc/RpcMessage";
 
 import {
   RpcInstrumentation,
-  rpcInstrumentationLayer,
+  makeRpcInstrumentationLayer,
 } from "../observability/RpcInstrumentation.ts";
 
 it.effect("attributes the Work subscription to Factory and links its trace to the connection", () =>
@@ -36,11 +36,14 @@ it.effect("attributes the Work subscription to Factory and links its trace to th
     assert.isDefined(rpcSpan);
     assert.equal(rpcSpan!.name, "ws.rpc.factory.tasks.subscribe");
     assert.equal(rpcSpan!.attributes.get("rpc.aggregate"), "factory");
+    assert.equal(rpcSpan!.attributes.get("t3.client.surface"), "web");
     assert.isTrue(Option.isNone(rpcSpan!.parent));
     assert.notEqual(rpcSpan!.traceId, connection.traceId);
     assert.deepEqual(
       rpcSpan!.links.map((link) => link.span.spanId),
       [connection.spanId],
     );
-  }).pipe(Effect.provide(rpcInstrumentationLayer)),
+  }).pipe(
+    Effect.provide(makeRpcInstrumentationLayer({ userAgent: "Factory test", surface: "web" })),
+  ),
 );

@@ -196,11 +196,8 @@ it.effect("reopens Claude across bind and unbind, including provider-initiated c
     expect(closes).toEqual([1, 2]);
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(
-        IdAllocator.layer,
-        McpProviderSessions.layer,
-        NodeServices.layer,
-        NodeCrypto.layer,
+      Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer).pipe(
+        Layer.provideMerge(NodeCrypto.layer),
       ),
     ),
   ),

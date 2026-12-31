@@ -1,0 +1,51 @@
+services:
+  environment:
+    image: ${T3_IMAGE:?supply immutable digest-pinned T3 image}
+    user: "10001:10001"
+    init: true
+    entrypoint: ["/usr/local/bin/t3"]
+    command: ["serve", "--base-dir", "/state", "--host", "0.0.0.0", "--port", "3773"]
+    environment:
+      HOME: /state
+      T3CODE_TELEMETRY_ENABLED: "false"
+    working_dir: /projects
+    volumes:
+      - ./state:/state
+      - ./projects:/projects
+      - ./managed-policy.json:/etc/t3code/policy.json:ro
+    networks:
+      - backend
+    restart: unless-stopped
+    stop_grace_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: "none"
+
+  edge:
+    image: ${CADDY_IMAGE:?supply immutable digest-pinned Caddy image}
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      T3_HOST: ${T3_HOST:?supply public HTTPS hostname for this environment}
+    networks:
+      - backend
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+      - config:/config
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "none"
+
+networks:
+  backend: {}
+
+volumes:
+  certs: {}
+  config: {}

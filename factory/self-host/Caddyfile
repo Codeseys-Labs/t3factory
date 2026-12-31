@@ -1,0 +1,19 @@
+{
+	admin 127.0.0.1:2019
+}
+
+{$T3_HOST} {
+	header Referrer-Policy "no-referrer"
+
+	# Docker Compose uses the private service DNS name `environment:3773`.
+	# For systemd on the same host, replace `{$T3_HOST}` with your hostname
+	# (or set T3_HOST in the Caddy service environment) and use
+	# `reverse_proxy 127.0.0.1:3773`.
+	reverse_proxy environment:3773 {
+		flush_interval -1
+		header_up Host {host}
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto https
+		header_up -Forwarded
+	}
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "organization": "Self-Hosted",
+  "limits": {
+    "clients": ["local-browser", "remote"],
+    "connect": false,
+    "previewTunnel": false,
+    "telemetry": false
+  }
+}

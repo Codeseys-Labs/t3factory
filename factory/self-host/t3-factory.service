@@ -1,0 +1,25 @@
+[Unit]
+Description=T3 Factory environment
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=t3
+Group=t3
+StateDirectory=t3factory
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/t3factory
+Environment=T3CODE_TELEMETRY_ENABLED=false
+WorkingDirectory=/srv/t3/projects
+ExecStart=/usr/local/bin/t3 serve --base-dir /var/lib/t3factory --host 127.0.0.1 --port 3773
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

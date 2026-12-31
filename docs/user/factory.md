@@ -346,6 +346,59 @@ A page inside the window that says **T3 Factory failed to start** means the inte
 
 A different message, **This T3 home is unavailable**, comes up when another server holds the home the app would use. The app then quits. The home is `~/.t3factory-v2` unless `T3CODE_HOME` points elsewhere, which can be T3 Code's own home. Stop that server, whose process ID and port the message gives when it knows them, or clear the variable; then start the app again. Stopping a process is not enough when a background service is set up for that home, because the service starts it again: also disable the service in Task Scheduler.
 
+## Self-hosting (direct HTTPS)
+
+You can run a T3 Factory environment behind your own HTTPS reverse proxy without Cloudflare Tunnels or Tailscale. `factory/self-host/` ships reference files for Docker Compose and systemd with Caddy.
+
+No official T3 Factory container image or Linux binary is published yet, and [Install](install.md) installs upstream T3 Code (without the Work page or Factory workflows). Build the server and web app from a T3 Factory checkout instead (`vp i && vp run --filter @t3tools/web build && vp run --filter t3 build:bundle`, which builds `apps/web/dist` and `apps/server/dist/bin.mjs`; see [the fork runbook](../operations/factory-fork.md#run-factory-on-its-own-home) to initialize the home and workflow pack with `node scripts/factory-home.ts init --home <dir>`). Your Linux host or operator-built container image must provide an executable `/usr/local/bin/t3` runnable as `10001:10001` (Compose) or `t3` (systemd), the built Factory web client (`client/` beside `bin.mjs`, or `apps/web/dist` in a checkout), `git`, and the provider CLIs you use.
+
+Give each environment its own hostname and serve it at the root (`https://<host>/`), not under a subpath: discovery, OAuth, pairing, and sockets use root-relative paths. Keep port `3773` private to the reverse proxy, leave `Origin` headers intact, and disable access logging for request paths, queries, and headers.
+
+### Docker Compose or systemd with Caddy
+
+- **Docker Compose.** From `factory/self-host/`, copy `.env.example` to `.env` and fill in `T3_HOST` plus digest-pinned `@sha256:` image references for `T3_IMAGE` and `CADDY_IMAGE`. Create `./state` and `./projects`, initialize the home and workflow pack on `./state` (`node ../../scripts/factory-home.ts init --home ./state`), then set ownership and permissions (`sudo chown -R 10001:10001 state projects && sudo chmod 700 state && chmod 644 managed-policy.json`) before running `docker compose up -d` from `factory/self-host/`. The Compose file mounts `./managed-policy.json` read-only at `/etc/t3code/policy.json`, keeps `environment` off host ports, and publishes only Caddy on ports `80` and `443`.
+- **systemd + Caddy.** Create an unprivileged `t3` user and `/srv/t3/projects` owned by `t3:t3` so the service can write project checkouts there, install `factory/self-host/t3-factory.service` instead of another background service for the same home, and install `factory/self-host/Caddyfile` at `/etc/caddy/Caddyfile` (or your Caddy service's configured path), replacing `{$T3_HOST}` with your hostname (or setting `T3_HOST` in the Caddy service environment) and using `reverse_proxy 127.0.0.1:3773`. Enable and start both services.
+
+### Managed policy and verification
+
+On Linux, install `factory/self-host/managed-policy.json` at `/etc/t3code/policy.json` (admin-writable, readable by the server; Compose mounts it there automatically). It turns off T3 Connect, remote preview tunneling, and telemetry while keeping remote clients allowed; see [Managed policy](managed-policy.md). Validate the file and confirm the deployed server loaded it using its base directory:
+
+```sh
+# Docker Compose (from factory/self-host/)
+docker compose exec environment /usr/local/bin/t3 policy check /etc/t3code/policy.json
+docker compose exec environment /usr/local/bin/t3 policy show --base-dir /state
+
+# systemd (run from a directory the `t3` user can access)
+cd /srv/t3/projects
+/usr/local/bin/t3 policy check /etc/t3code/policy.json
+sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 policy show --base-dir /var/lib/t3factory
+```
+
+From a client network, verify `https://<host>/.well-known/t3/environment` without credentials. Confirm the certificate is trusted, no redirect occurs, and the returned `environmentId` matches this server's home.
+
+### Pair a device privately
+
+Mint a one-time pairing token from a private console on the host, repeating `--scope` for only the permissions the device needs (omitting `--scope` grants the standard client set, including `terminal:operate` and `access:write`) and using a short `--ttl`:
+
+```sh
+# Docker Compose (from factory/self-host/)
+docker compose exec environment /usr/local/bin/t3 pair --base-dir /state --scope orchestration:read --scope orchestration:operate --ttl 5m
+
+# systemd (run from a directory the `t3` user can access)
+cd /srv/t3/projects
+sudo -u t3 env HOME=/var/lib/t3factory /usr/local/bin/t3 pair --base-dir /var/lib/t3factory --scope orchestration:read --scope orchestration:operate --ttl 5m
+```
+
+`t3 pair` builds its URL from the server's own bind address, so behind a proxy it prints a loopback or container address. **Do not distribute that printed QR code directly.** Instead, enter your public hostname and token in the app, or construct `https://<host>/pair#token=<URLSearchParams-encoded-token>` locally after confirming the hostname points to this environment. Never place the token in a query string, online QR generator, or logs.
+
+### Backups and fencing
+
+Back up the entire base directory together (`./state` for Compose, `/var/lib/t3factory` for systemd — including `userdata`, `statev2.sqlite` and its WAL files, `secrets`, `environment-id`, recovery state, and `workflows`) only while the server is stopped. A live copy can capture `statev2.sqlite` and `secrets` at different moments, leaving a restored peer link missing its token file and requiring it to be linked again. Project checkouts live separately (`./projects` for Compose, `/srv/t3/projects` for systemd): back up that directory as well, or push any unpushed work to your Git remotes first if you plan to restore checkouts from Git. Never run two active copies of one environment identity at the same time: stop and fence the old instance before promoting a restored home. If a rollback could bring back revoked sessions, start only the server with Caddy stopped (`docker compose up -d environment` for Compose, or `t3-factory.service` alone for systemd), pair a trusted device with `access:write` over a private path (such as an SSH tunnel to `127.0.0.1:3773` on systemd, or an administrative request from inside the container), and revoke all other sessions from **Settings → Sharing & access** (or `POST /api/auth/clients/revoke-others`) before starting Caddy. Afterward, re-pair remaining devices, re-link trusted peer environments, and reauthorize any affected MCP clients.
+
+### Scope
+
+Direct HTTPS covers environments reachable over public DNS or a private network with trusted TLS. Outbound-only NAT traversal (`libp2p`) is not part of this kit and stays tracked in [#254](https://github.com/Codeseys-Labs/t3factory/issues/254) (Phase B).
+
 ## Limits
 
 - There is no Work screen on mobile yet. Questions and runs on mobile are the ones workflows already show.

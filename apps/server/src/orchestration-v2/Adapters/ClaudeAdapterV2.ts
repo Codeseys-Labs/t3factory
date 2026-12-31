@@ -14778,7 +14778,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
-            (existing.queryPolicyKey === queryPolicyKey ||
+            (existing.queryPolicyKey === openedQueryPolicyKey ||
               (existing.queryPolicy !== FactoryOrchestrator.claudePolicy &&
                 queryPolicy !== FactoryOrchestrator.claudePolicy)) &&
             isClaudeProviderContinuationTurn(turnInput)

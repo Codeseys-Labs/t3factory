@@ -1039,6 +1039,24 @@ const factoryTaskPart = workflow(
             onSuccess: () => null,
           });
           if (refused !== null) return kept(`the host refused to close it: ${refused}`);
+          // The host cannot close at an expected head, so look again: the close dropped the cached
+          // copy, and a push that raced it gets the pull request reopened.
+          const after = yield* Effect.option(pullRequests.read(address));
+          const afterHead = Option.isSome(after) ? (after.value.headSha ?? null) : null;
+          if (afterHead !== prior.head) {
+            const seen = Option.isSome(after)
+              ? `a push moved its head to ${afterHead ?? "an unknown commit"} as Factory closed it`
+              : "Factory could not read it again after closing it";
+            const unopened = yield* Effect.match(pullRequests.act(address, "reopen"), {
+              onFailure: (error) => error.reason,
+              onSuccess: () => null,
+            });
+            return kept(
+              unopened === null
+                ? `${seen}, so Factory reopened it`
+                : `${seen}, and Factory could not reopen it (${unopened}); reopen it by hand`,
+            );
+          }
           yield* pullRequests
             .comment(
               address,
@@ -1060,7 +1078,7 @@ const factoryTaskPart = workflow(
         addNote(
           input.taskId,
           superseded.outcome === "closed"
-            ? `${partLabel} ${continued === undefined ? "opened" : "updated"} ${prUrl} and closed ${prior.url}, which it replaces, with a link to it: ${ancestryText(superseded.ancestry, delivered?.expectedHead ?? "its head", prior.head)}.`
+            ? `${partLabel} ${continued === undefined ? "opened" : "updated"} ${prUrl} and closed ${prior.url}, which it replaces, with a link to it; its head was still ${prior.head} after the close: ${ancestryText(superseded.ancestry, delivered?.expectedHead ?? "its head", prior.head)}.`
             : `${partLabel} ${continued === undefined ? "opened" : "updated"} ${prUrl} and did not close ${prior.url}: ${superseded.reason}. If it is still open and ${prUrl} replaces it, close it by hand.`,
           "factory-task",
           capturedKey(run.id, `deliver/supersede/${index}`),

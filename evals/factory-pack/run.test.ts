@@ -4610,6 +4610,7 @@ it.each([
   "replaced after a retarget",
   "replaced after a replan",
   "replaced but the close is refused",
+  "replaced while a push races the close",
   "replaced with unknown ancestry",
   "replaced while unreadable",
   "replaced from a fork",
@@ -4706,7 +4707,12 @@ it.each([
             return baseline.agent(turn);
           },
           actPullRequest: (address, action) => {
-            atClose.push(comments.map(({ body }) => body.split(" ").slice(0, 3).join(" ")));
+            if (action === "close") {
+              atClose.push(comments.map(({ body }) => body.split(" ").slice(0, 3).join(" ")));
+              if (delivery === "replaced while a push races the close") {
+                heads.set(oldUrl, "e".repeat(40));
+              }
+            }
             return delivery === "replaced but the close is refused" && action === "close"
               ? Effect.fail(
                   new WorkflowForge.WorkflowForgeError({
@@ -4725,9 +4731,12 @@ it.each([
             const headSha = heads.get(detail.url);
             return Effect.succeed({
               ...detail,
-              state: acts.some(([address]) => "url" in address && address.url === detail.url)
-                ? "closed"
-                : detail.state,
+              state:
+                acts.findLast(
+                  ([address]) => "url" in address && address.url === detail.url,
+                )?.[1] === "close"
+                  ? "closed"
+                  : detail.state,
               headRepositoryNameWithOwner:
                 old && delivery === "replaced from a fork" ? "someone/pack" : "factory/pack",
               headBranch: old ? oldBranch : newBranch,
@@ -4845,7 +4854,7 @@ it.each([
                   },
                 ]);
                 expect(yield* notes).toContainEqual(
-                  `Attempt 2, part 1 opened ${newUrl} and closed ${oldUrl}, which it replaces, with a link to it: ${newHead} does not descend from ${oldHead}.`,
+                  `Attempt 2, part 1 opened ${newUrl} and closed ${oldUrl}, which it replaces, with a link to it; its head was still ${oldHead} after the close: ${newHead} does not descend from ${oldHead}.`,
                 );
               } else {
                 const reason =
@@ -4857,12 +4866,16 @@ it.each([
                         ? `part 1 of attempt 1 was "Another part", not "${PART.title}"`
                         : delivery === "replaced but the close is refused"
                           ? "the host refused to close it: Could not close the pull request"
-                          : delivery === "replaced with unknown ancestry"
-                            ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
-                            : delivery === "replaced while unreadable"
-                              ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
-                              : "its branch is in someone/pack, not factory/pack";
-                expect(world.acts).toEqual([]);
+                          : delivery === "replaced while a push races the close"
+                            ? `a push moved its head to ${"e".repeat(40)} as Factory closed it, so Factory reopened it`
+                            : delivery === "replaced with unknown ancestry"
+                              ? `Factory could not tell from the local repository whether ${newHead} descends from ${oldHead}`
+                              : delivery === "replaced while unreadable"
+                                ? "Factory could not read it before this attempt's worker ran: Could not read the pull request"
+                                : "its branch is in someone/pack, not factory/pack";
+                expect(world.acts.map(([, action]) => action)).toEqual(
+                  delivery === "replaced while a push races the close" ? ["close", "reopen"] : [],
+                );
                 expect(superseded()).toEqual([]);
                 expect(yield* notes).toContainEqual(
                   `Attempt 2, part 1 opened ${newUrl} and did not close ${oldUrl}: ${reason}. If it is still open and ${newUrl} replaces it, close it by hand.`,

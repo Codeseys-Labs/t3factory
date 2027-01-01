@@ -252,7 +252,7 @@ export const workflow = Effect.fn("FactoryOrchestrator.workflow")(function* (
         choice: value.choice,
         ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
       },
-      { label: "thread " + thread },
+      Effect.succeed({ label: "thread " + thread }),
     );
   }
   return { runId: id };

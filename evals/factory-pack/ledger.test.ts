@@ -403,7 +403,7 @@ const PART = { title: "Guard the parser", brief: "Make the parser reject empty i
 const MODEL = { instanceId: "codex", model: "task-model" };
 const REVIEW_MODEL = { instanceId: "claude", model: "review-model" };
 const PLAN_MODEL = { instanceId: "codex", model: "plan-model" };
-const PERSON = { label: "Person", sessionId: "person-session" };
+const PERSON = Effect.succeed({ label: "Person", sessionId: "person-session" });
 const RULING = "Keep the public parser API; only reject empty input.";
 const KEPT_CHANGING = "The pull request's head kept changing while it was reviewed.";
 const STUCK_CHOICES = ["Merge anyway", "Fix again", "Stop"];
@@ -1514,7 +1514,7 @@ it("M1 a person-only merge gate counts as one ask", () =>
           child.runId,
           "approve-merge",
           { choice: "Merge" },
-          { label: "Agent without a session" },
+          Effect.succeed({ label: "Agent without a session" }),
         );
         yield* asked(world, workflows, child.runId, "approve-merge/person");
         yield* workflows.answer(child.runId, "approve-merge/person", { choice: "Merge" }, PERSON);

@@ -158,9 +158,9 @@ it.effect(
             calls.push([name, input, options]);
             return { runId: "started" };
           }),
-        answer: (...args) =>
-          Effect.sync(() => {
-            calls.push(args);
+        answer: (runId, name, value, answeredBy) =>
+          Effect.gen(function* () {
+            calls.push([runId, name, value, yield* answeredBy ?? Effect.undefined]);
           }),
         stored: (prefix) =>
           Effect.succeed(

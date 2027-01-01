@@ -518,7 +518,7 @@ effectIt.effect.each([
               runId,
               first.name,
               { choice: "Merge" },
-              { label: "Person", sessionId: "trusted-sync-session" },
+              Effect.succeed({ label: "Person", sessionId: "trusted-sync-session" }),
             );
           }
           if (entry.second !== null) {
@@ -545,7 +545,7 @@ effectIt.effect.each([
                 runId,
                 second.name,
                 { choice: entry.second === "hold" ? "Hold" : "Merge" },
-                { label: "Person", sessionId: "trusted-sync-session" },
+                Effect.succeed({ label: "Person", sessionId: "trusted-sync-session" }),
               );
             }
           }

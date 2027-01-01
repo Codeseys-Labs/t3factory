@@ -338,7 +338,7 @@ const merge = Effect.fn("factoryPack.test.merge")(function* (
     runId,
     "approve-merge",
     { choice: "Merge" },
-    { label: "Test person", sessionId: "test-person" },
+    Effect.succeed({ label: "Test person", sessionId: "test-person" }),
   );
 });
 const askPersonAfterAgentMerge = Effect.fn("factoryPack.test.askPersonAfterAgentMerge")(function* (
@@ -1580,8 +1580,8 @@ effectIt.effect.each([
               first.name,
               { choice: "Merge" },
               entry.first === "session"
-                ? { label: "Person", sessionId: "trusted-session" }
-                : { label: "Agent without a session" },
+                ? Effect.succeed({ label: "Person", sessionId: "trusted-session" })
+                : Effect.succeed({ label: "Agent without a session" }),
             );
           }
           if (entry.second !== null) {
@@ -1619,7 +1619,7 @@ effectIt.effect.each([
                 {
                   choice: entry.second === "hold" ? "Hold" : "Merge",
                 },
-                { label: "Person", sessionId: "trusted-session" },
+                Effect.succeed({ label: "Person", sessionId: "trusted-session" }),
               );
             }
           }
@@ -3382,7 +3382,7 @@ effectIt.effect.each([
   Effect.promise(() => {
     const ruling = "Keep the public API. Repair only the internal implementation.";
     const multiline = "Keep the public API.\r\n\nRepair only the internal implementation.";
-    const person = { label: "Person", sessionId: "test-person" };
+    const person = Effect.succeed({ label: "Person", sessionId: "test-person" });
     const firstAuthor =
       entry.next === "Merge anyway" ? "A person" : "An agent acting for the person";
     const secondRuling = "Preserve the import boundary and finish the missing assertion.";
@@ -3596,7 +3596,7 @@ effectIt.effect.each([
             const { runId } = yield* startTask(workflows);
             const child = yield* world.child(workflows, runId, 0);
             yield* askStuck(world, workflows, child.runId);
-            const person = { label: "Person", sessionId: "test-person" };
+            const person = Effect.succeed({ label: "Person", sessionId: "test-person" });
             if (stuck === "timeout") {
               yield* world.expireQuestion(workflows, child.runId, "stuck");
             } else {
@@ -3785,7 +3785,7 @@ it("P13 extra fixes share the concurrency-one pool across two parts", () => {
             choice: "Fix again",
             reason: "Keep the public API and finish the assertion.",
           };
-          const person = { label: "Test person", sessionId: "test-person" };
+          const person = Effect.succeed({ label: "Test person", sessionId: "test-person" });
           yield* workflows.answer(first.runId, "stuck", answer, person);
           const held = yield* world.nextTurn;
           expect(held.origin).toMatchObject({ runId: first.runId, step: "fix/x1" });
@@ -4186,7 +4186,7 @@ effectIt.effect.each([
               child.runId,
               "approve-merge",
               { choice: "Merge" },
-              { label: "Test person", sessionId: "test-person" },
+              Effect.succeed({ label: "Test person", sessionId: "test-person" }),
             );
             expectMerged(
               world,
@@ -4476,7 +4476,7 @@ it.each([
                     child.runId,
                     "approve-merge/person",
                     { choice: "Merge" },
-                    { label: "Test person", sessionId: "test-person" },
+                    Effect.succeed({ label: "Test person", sessionId: "test-person" }),
                   );
                 }
                 expect(yield* world.ended(workflows, runId)).toMatchObject({
@@ -4531,7 +4531,7 @@ it.each([
                   child.runId,
                   "approve-merge",
                   { choice: delivery === "held" ? "Hold" : "Merge" },
-                  { label: "Test person", sessionId: "test-person" },
+                  Effect.succeed({ label: "Test person", sessionId: "test-person" }),
                 );
                 if (delivery === "queued") {
                   const waiting = yield* workflows.waitFor(

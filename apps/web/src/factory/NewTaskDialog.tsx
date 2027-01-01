@@ -5,7 +5,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, FactoryTaskKind, type ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { FactoryTaskKind } from "@t3tools/contracts/factory";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useId, useRef, useState } from "react";
 

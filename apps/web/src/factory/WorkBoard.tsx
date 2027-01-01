@@ -1,4 +1,4 @@
-import type { FactoryTaskKind } from "@t3tools/contracts";
+import type { FactoryTaskKind } from "@t3tools/contracts/factory";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { type Msg, msg, Plural, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useEffect, useId, useRef, useState } from "react";

@@ -3,13 +3,13 @@ import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
 } from "@t3tools/client-runtime/state/runtime";
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
-  EnvironmentAuthorizationError,
   FactoryProxyError,
   type FactoryProxyInstallInput,
   type FactoryProxyStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -643,7 +643,6 @@ export function ProxyDialog({
                     <div className="space-y-2 text-start">
                       <Label>
                         <Checkbox
-                          variant="default"
                           checked={removeCredentials}
                           onCheckedChange={(value) => setRemoveCredentials(value)}
                         />

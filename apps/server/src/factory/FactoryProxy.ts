@@ -1,4 +1,5 @@
 import * as EffectNodeStream from "@effect/platform-node/NodeStream";
+import { IsoDateTime, PositiveInt } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_PROXY_KEY_PATTERN,
   FACTORY_PROXY_PORT_FIRST,
@@ -13,12 +14,10 @@ import {
   type FactoryProxyState,
   type FactoryProxyStatus,
   type FactoryProxyUninstallInput,
-  IsoDateTime,
-  PositiveInt,
   Sha256,
-  type UsageLimitSourceConfig,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import type { UsageLimitSourceConfig } from "@t3tools/contracts/settings";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { cliArchiveTarCommand } from "@t3tools/shared/cliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -33,7 +32,9 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";

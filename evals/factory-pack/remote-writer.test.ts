@@ -4,7 +4,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
@@ -177,7 +177,7 @@ const refusedBranch = (branch: string) =>
   `Environment ${E} refused t3_thread_launch: Branch "${branch}" already exists in project "${RP}". No thread was created.`;
 const loseFirstDo = (turn: AgentTurnInput, read: number) =>
   turn.origin.step === "do" && firstRound(turn) && read === 0
-    ? "Lost the first writer result."
+    ? { reason: "The first writer thread was not found.", final: true as const }
     : undefined;
 const major = {
   severity: "major",
@@ -629,6 +629,32 @@ it("WT3 a second part uses p2, and the next attempt uses a2 and opens its own pu
       }),
     ),
   ));
+
+it("WT4 a transient loss of the writer result retries the same turn without replacing it", () =>
+  withOrigin(({ folder, X }) => {
+    const reads: string[] = [];
+    return scenario(
+      X,
+      {
+        starts: {
+          resultError: (turn, read) => {
+            if (turn.origin.step !== "do") return undefined;
+            reads.push(turn.key);
+            return read === 0 ? "Lost the link to the writer." : undefined;
+          },
+        },
+      },
+      Effect.fn(function* (world, workflows) {
+        const { runId } = yield* start(workflows, remote(folder));
+        const child = yield* world.child(workflows, runId, 0);
+        expect(yield* world.ended(workflows, child.runId, true)).toMatchObject(merged());
+        const writer = only(world.turns, "do");
+        expect(reads).toEqual([writer.key, writer.key]);
+        expect(world.startAttempts.filter(isWriter)).toEqual([writer]);
+        expect(world.interrupts).toEqual([]);
+      }),
+    );
+  }));
 
 it("WT4 an ordinary clone rejects a replacement on B; the sole do/again turn on B2 is reviewed", () =>
   withOrigin(({ folder, X }) =>

@@ -84,15 +84,15 @@
     },
     {
       "file": "apps/web/src/components/onboarding/WelcomePage.tsx",
-      "find": "      {telemetryOff === undefined ? (\n        <T>\n          T3 Code collects pseudonymous product usage data to improve the app. To opt out, see the{\" \"}\n          <a\n            className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n            href={PRIVACY_POLICY_URL}\n            target=\"_blank\"\n            rel=\"noreferrer noopener\"\n          >\n            privacy policy\n          </a>\n          .\n        </T>\n      ) : (\n        <>\n          {telemetryOff}{\" \"}\n          <T>\n            See the{\" \"}\n            <a\n              className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n              href={PRIVACY_POLICY_URL}\n              target=\"_blank\"\n              rel=\"noreferrer noopener\"\n            >\n              privacy policy\n            </a>\n            .\n          </T>\n        </>\n      )}\n",
+      "find": "      {telemetryOff === undefined ? (\n        <T>\n          T3 Code collects pseudonymous product usage data to improve the app. To change the level\n          or turn it off, open Settings. For details, see the{\" \"}\n          <a\n            className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n            href={PRIVACY_POLICY_URL}\n            target=\"_blank\"\n            rel=\"noreferrer noopener\"\n          >\n            privacy policy\n          </a>\n          .\n        </T>\n      ) : (\n        <>\n          {telemetryOff}{\" \"}\n          <T>\n            See the{\" \"}\n            <a\n              className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n              href={PRIVACY_POLICY_URL}\n              target=\"_blank\"\n              rel=\"noreferrer noopener\"\n            >\n              privacy policy\n            </a>\n            .\n          </T>\n        </>\n      )}\n",
       "replace": "      {telemetryOff ?? gt(__msg:usage-data-short__)}{\" \"}\n      <a\n        className=\"underline decoration-current/40 underline-offset-2 hover:text-muted-foreground\"\n        href={PRIVACY_POLICY_URL}\n        target=\"_blank\"\n        rel=\"noreferrer noopener\"\n      >\n        {gt(__msg:view-upstream-policy__)}\n      </a>\n",
-      "why": "The packaged app sends no usage data and has no privacy policy of its own."
+      "why": "Describe the packaged default and identify the upstream privacy policy."
     },
     {
       "file": "apps/web/src/components/settings/SettingsPanels.tsx",
       "find": "          description={\n            telemetryOff === undefined\n              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`\n              : gt`How we handle your data. ${{ telemetryOff }}`\n          }\n",
       "replace": "          description={`${gt(__msg:privacy-policy__)} ${telemetryOff ?? gt(__msg:usage-data__)}`}\n",
-      "why": "The linked policy is T3 Tools' and the packaged app sends no usage data."
+      "why": "Identify the upstream policy and distinguish the packaged default from a source server."
     },
     {
       "file": "apps/web/src/components/settings/SettingsPanels.tsx",

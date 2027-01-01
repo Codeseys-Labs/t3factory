@@ -23,12 +23,14 @@ import {
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
+} from "@t3tools/contracts/auth";
+import {
   FACTORY_PROXY_SOURCE_ID,
   FACTORY_WS_METHODS,
   type FactoryProxyStatus,
-  WsRpcGroup,
-  type UsageLimitSourceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import { WsRpcGroup } from "@t3tools/contracts/rpc";
+import type { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Net from "@t3tools/shared/Net";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -38,7 +40,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";

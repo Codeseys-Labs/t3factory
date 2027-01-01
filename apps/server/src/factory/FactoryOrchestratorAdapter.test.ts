@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { it, expect } from "@effect/vitest";
 import {
-  ClaudeSettings,
   ThreadId,
   ProjectId,
   RunId,
@@ -12,7 +11,8 @@ import {
   MessageId,
   NodeId,
   ProviderSessionId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -83,6 +83,7 @@ it.effect("isolates bound Claude turns, continuations and compaction", () =>
               applyFlagSettings: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
+              hasListeningServer: Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unused"),
               callMcpTool: () => Effect.die("unused"),
@@ -179,6 +180,8 @@ it.effect("isolates bound Claude turns, continuations and compaction", () =>
         usage: {
           input_tokens: 1,
           output_tokens: 1,
+          output_tokens_details: { thinking_tokens: 0 },
+          fallback_credit: null,
           cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
           cache_read_input_tokens: 0,
           cache_creation_input_tokens: 0,

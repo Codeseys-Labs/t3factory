@@ -18,7 +18,7 @@ export interface RiskInput {
 
 // The paths in factory/seams.json, which the pack cannot read at run time; a test pins the two.
 export const FORK_SEAM_PATHS: ReadonlyArray<string> = [
-  "packages/contracts/src/index.ts",
+  "packages/contracts/package.json",
   "packages/contracts/src/rpc.ts",
   "packages/contracts/src/clientRpcPermissions.ts",
   "apps/server/src/auth/RpcAuthorization.ts",

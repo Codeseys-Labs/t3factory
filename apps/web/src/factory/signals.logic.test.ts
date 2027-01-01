@@ -4,7 +4,7 @@ import type {
   FactorySignalFeedView,
   FactorySignalsList,
   FactoryTaskSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -9,11 +9,8 @@ import * as NodeURL from "node:url";
 import * as NodeZlib from "node:zlib";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  FACTORY_PROXY_SOURCE_ID,
-  type FactoryProxyStatus,
-  ServerSettingsError,
-} from "@t3tools/contracts";
+import { FACTORY_PROXY_SOURCE_ID, type FactoryProxyStatus } from "@t3tools/contracts/factory";
+import { ServerSettingsError } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Net from "@t3tools/shared/Net";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -24,7 +21,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";

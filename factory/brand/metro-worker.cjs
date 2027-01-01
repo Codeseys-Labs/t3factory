@@ -9,7 +9,7 @@ function branded(file, data) {
   const problems = [];
   const code = data.toString("utf8");
   const next = file.endsWith(".json")
-    ? brand.catalog(file, code)
+    ? (brand.catalog(file, code) ?? (brand.inventory[file]?.brand && brand.text(file, code)))
     : brand.source(file, code, "mobile", problems);
   for (const problem of problems) console.warn(`factory-brand: ${problem}`);
   return next === undefined ? data : Buffer.from(next);

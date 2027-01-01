@@ -10,9 +10,9 @@ import {
   FactoryReceipt,
   FactoryReviewRound,
   FactoryTask,
-  PullRequestDetail,
-  type WorkflowRunsSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { WorkflowRunsSnapshot } from "@t3tools/contracts/workflow";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -117,7 +117,10 @@ interface Script {
   readonly holdAgent?: (turn: AgentTurnInput) => boolean;
   readonly startError?: (turn: AgentTurnInput) => string | undefined;
   readonly startedIn?: (turn: AgentTurnInput) => string | null;
-  readonly resultError?: (turn: AgentTurnInput, read: number) => string | undefined;
+  readonly resultError?: (
+    turn: AgentTurnInput,
+    read: number,
+  ) => string | { reason: string; final: true } | undefined;
   readonly interrupt?: (target: InterruptTarget) => "stopped" | "ended" | { error: string };
   readonly failFinishAfterCommit?: boolean;
   readonly failStartAfterCommit?: boolean;
@@ -501,8 +504,12 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
       if (script.resultError !== undefined) {
         const read = resultReads.get(turn.turnId) ?? 0;
         resultReads.set(turn.turnId, read + 1);
-        const reason = script.resultError(input, read);
-        if (reason !== undefined) return yield* new WorkflowAgents.WorkflowAgentError({ reason });
+        const error = script.resultError(input, read);
+        if (error !== undefined) {
+          return yield* new WorkflowAgents.WorkflowAgentError(
+            typeof error === "string" ? { reason: error } : error,
+          );
+        }
       }
       const gate = gates.get(input.key);
       if (gate !== undefined) yield* Deferred.await(gate);

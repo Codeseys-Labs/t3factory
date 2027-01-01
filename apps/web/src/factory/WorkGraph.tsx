@@ -1,4 +1,4 @@
-import type { FactoryTaskSummary } from "@t3tools/contracts";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
 import { T, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 

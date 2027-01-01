@@ -1,15 +1,14 @@
 import { accessFor } from "./FactoryOrchestratorAccess.ts";
 import { DEFAULT_CONFIG } from "../../../../factory/workflows/lib/configDefaults.ts";
 import * as Equal from "effect/Equal";
-import {
-  OrchestratorMcpFailure,
-  ProjectId,
-  ThreadId,
-  type FactoryOrchestratorWorkflowInput,
-  type FactoryOrchestratorRepositoryInput,
-  type FactoryOrchestratorRelationshipInput,
-  type FactoryOrchestratorOpinionInput,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  FactoryOrchestratorWorkflowInput,
+  FactoryOrchestratorRepositoryInput,
+  FactoryOrchestratorRelationshipInput,
+  FactoryOrchestratorOpinionInput,
+} from "@t3tools/contracts/factory";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

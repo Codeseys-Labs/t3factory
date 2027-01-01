@@ -10,9 +10,9 @@ import {
   FactoryAttempt,
   FactoryReceipt,
   FactoryTask,
-  type PullRequestDetail,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { WorkflowRun } from "@t3tools/contracts/workflow";
 import { it as effectIt } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

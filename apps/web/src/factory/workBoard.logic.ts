@@ -1,10 +1,10 @@
 import { readWorkflowQuestion } from "@t3tools/client-runtime/workflows";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
 import {
-  type FactoryTaskSummary,
   type WorkflowQuestion,
   type WorkflowRun,
   workflowQuestionKey,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workflow";
 import { msg } from "gt-react";
 
 export type WorkColumn = "backlog" | "ready" | "doing" | "review" | "done";

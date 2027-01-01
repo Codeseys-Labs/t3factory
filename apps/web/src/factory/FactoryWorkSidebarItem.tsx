@@ -1,7 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, FactoryTaskSummary } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
 import { useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { part, plural, useGT } from "gt-react";
 import { KanbanIcon } from "lucide-react";
 import { useEffect } from "react";

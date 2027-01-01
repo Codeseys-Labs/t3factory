@@ -10,8 +10,8 @@ import {
   workflowAnswer,
   type WorkflowRunNode,
 } from "@t3tools/client-runtime/workflows";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   FACTORY_KIND_WORKFLOWS,
   type FactoryArtifact,
   type FactoryAttempt,
@@ -22,9 +22,8 @@ import {
   type FactoryTaskLane,
   type FactoryTaskPatch,
   type FactoryTaskSummary,
-  type WorkflowQuestion,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
+import type { WorkflowQuestion, WorkflowRun } from "@t3tools/contracts/workflow";
 import { Link } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

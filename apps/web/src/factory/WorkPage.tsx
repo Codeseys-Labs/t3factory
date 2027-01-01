@@ -1,12 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  type FactoryTaskSummary,
-  type ProjectId,
-  type WorkflowQuestion,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+import { CommandId, EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { FactoryTaskSummary } from "@t3tools/contracts/factory";
+import type { WorkflowQuestion, WorkflowRun } from "@t3tools/contracts/workflow";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { part, plural, Plural, T, useGT, Var } from "gt-react";
 import { BotIcon, KanbanIcon, NetworkIcon, PlusIcon, RssIcon } from "lucide-react";
@@ -16,7 +12,6 @@ import { isElectron } from "~/env";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
-import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { cn, newThreadId } from "../lib/utils";
@@ -62,6 +57,7 @@ import { SignalsDialog } from "./SignalsDialog";
 import { pendingTotal } from "./signals.logic";
 import {
   createFactoryTask,
+  createOrchestratorThread,
   setFactoryOrchestrator,
   factoryProxyStatus,
   factorySignalsList,
@@ -124,7 +120,7 @@ export function WorkPage() {
   const search = useSearch({ from: "/_chat/work" });
   const navigate = useNavigate();
   const gt = useGT();
-  const createThread = useAtomCommand(threadEnvironment.create);
+  const createThread = useAtomCommand(createOrchestratorThread);
   const bind = useAtomCommand(setFactoryOrchestrator);
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -295,6 +291,10 @@ export function WorkPage() {
       const created = await createThread({
         environmentId,
         input: {
+          type: "thread.create",
+          commandId: CommandId.make(`factory:orchestrator:create:${threadId}`),
+          createdBy: "user",
+          creationSource: "web",
           threadId,
           projectId,
           title: gt`Orchestrator`,

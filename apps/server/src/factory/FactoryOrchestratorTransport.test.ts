@@ -1,17 +1,19 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { ChildProcessSpawner } from "effect/process";
-import { HttpRouter } from "effect/http";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { layerTest as settingsLayer } from "../serverSettings.ts";
 import { layerTest as configLayer } from "../config.ts";
 import { layerBrowserApiCors } from "../http.ts";
+import { LaunchNotices } from "../mcp/LaunchNotices.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
 import { McpSessionRegistry } from "../mcp/McpSessionRegistry.ts";
@@ -74,6 +76,7 @@ const registrationServices = Layer.mergeAll(
   // oxlint-disable t3code/no-mock-soup-in-tests -- The existing MCP registration test supplies inert dependencies for unrelated tools while exercising the production HTTP layer.
   Layer.mock(HandoffImport)({}),
   Layer.mock(McpSignIn)({}),
+  Layer.succeed(LaunchNotices, { watch: () => Effect.void }),
   Layer.mock(ThreadHandoff)({}),
   Layer.mock(ThreadImportService)({}),
   threadViewersLayer,

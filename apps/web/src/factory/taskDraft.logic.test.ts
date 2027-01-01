@@ -1,4 +1,4 @@
-import type { FactoryTask } from "@t3tools/contracts";
+import type { FactoryTask } from "@t3tools/contracts/factory";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

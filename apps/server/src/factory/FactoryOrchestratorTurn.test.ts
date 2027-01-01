@@ -1,14 +1,8 @@
 import { it, expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
-import {
-  CommandId,
-  FACTORY_ORCHESTRATOR_REFUSAL,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { FACTORY_ORCHESTRATOR_REFUSAL } from "@t3tools/contracts/factory";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderAdapter } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";

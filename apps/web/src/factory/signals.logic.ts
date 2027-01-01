@@ -5,7 +5,7 @@ import {
   type FactorySignalFailure,
   type FactorySignalFeedView,
   type FactorySignalsList,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/factory";
 
 export type SignalAction = "admit" | "dismiss" | "open-task";
 

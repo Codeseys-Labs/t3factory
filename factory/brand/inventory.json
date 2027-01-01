@@ -762,6 +762,8 @@
       "Restart T3 Code so the tunnel uses the": 1,
       "Restart T3 Code. If it stays down, chec": 1,
       "Restart T3 Code. If it stays, run `t3 c": 1,
+      "The T3 Code server could not reach": 1,
+      "The T3 Code server reached Cloudfla": 1,
       "Wait. T3 Code asks T3 Connect to publ": 1,
       "connect`, then restart T3 Code so it applies the link.": 1,
       "link` and then restart T3 Code.": 1,

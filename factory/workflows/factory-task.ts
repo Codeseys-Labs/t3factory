@@ -1067,71 +1067,71 @@ const factoryTaskPart = workflow(
       );
       // The close, the read after it and the link are each a step, so a restart replays only the
       // one it stopped in, never the checks, which would see the close or a raced push and stop.
-      const superseded =
-        checked.outcome === "kept"
-          ? checked
-          : yield* Effect.gen(function* () {
-              const refused = yield* step(
-                `deliver/supersede/${index}/close`,
-                { returns: CloseRefusal },
-                Effect.match(pullRequests.act(address, "close"), {
-                  onFailure: (error) => error.reason,
-                  onSuccess: () => null,
-                }),
+      let superseded: typeof Superseded.Type;
+      if (checked.outcome === "kept") {
+        superseded = checked;
+      } else {
+        const refused = yield* step(
+          `deliver/supersede/${index}/close`,
+          { returns: CloseRefusal },
+          Effect.match(pullRequests.act(address, "close"), {
+            onFailure: (error) => error.reason,
+            onSuccess: () => null,
+          }),
+        );
+        const verified = yield* step(
+          `deliver/supersede/${index}/verify`,
+          { returns: Superseded },
+          Effect.gen(function* () {
+            // The host cannot close at an expected head, so look again: the close dropped
+            // the cached copy, and a push that raced it gets the pull request reopened.
+            const after = yield* Effect.option(pullRequests.read(address));
+            // A replayed close may be refused because the first one went through, and a close
+            // that went through may have been undone before this read.
+            if (Option.isSome(after) && after.value.state !== "closed") {
+              return kept(
+                refused === null
+                  ? `it is ${after.value.state} after Factory tried to close it`
+                  : `the host refused to close it: ${refused}`,
               );
-              const verified = yield* step(
-                `deliver/supersede/${index}/verify`,
-                { returns: Superseded },
-                Effect.gen(function* () {
-                  // The host cannot close at an expected head, so look again: the close dropped
-                  // the cached copy, and a push that raced it gets the pull request reopened.
-                  const after = yield* Effect.option(pullRequests.read(address));
-                  // A replayed close may be refused because the first one went through, and a close
-                  // that went through may have been undone before this read.
-                  if (Option.isSome(after) && after.value.state !== "closed") {
-                    return kept(
-                      refused === null
-                        ? `it is ${after.value.state} after Factory tried to close it`
-                        : `the host refused to close it: ${refused}`,
-                    );
-                  }
-                  const afterHead = Option.isSome(after) ? (after.value.headSha ?? null) : null;
-                  const afterTarget = Option.isSome(after) ? after.value.baseBranch : null;
-                  if (afterHead === prior.head && afterTarget === prior.target) {
-                    return { outcome: "closed", ancestry: checked.ancestry } as const;
-                  }
-                  const seen = Option.isNone(after)
-                    ? refused === null
-                      ? "Factory could not read it again after closing it"
-                      : `the host refused to close it (${refused}) and Factory could not read it again`
-                    : afterHead !== prior.head
-                      ? `a push moved its head to ${afterHead ?? "an unknown commit"} as Factory closed it`
-                      : `its target changed to ${afterTarget} as Factory closed it`;
-                  const unopened = yield* Effect.match(pullRequests.act(address, "reopen"), {
-                    onFailure: (error) => error.reason,
-                    onSuccess: () => null,
-                  });
-                  return kept(
-                    unopened === null
-                      ? `${seen}, so Factory reopened it`
-                      : `${seen}, and Factory could not reopen it (${unopened}); reopen it by hand`,
-                  );
-                }),
-              );
-              if (verified.outcome === "closed") {
-                yield* step(
-                  `deliver/supersede/${index}/link`,
-                  { returns: Schema.Void },
-                  pullRequests
-                    .comment(
-                      address,
-                      `Superseded by ${prUrl}, which replaces this pull request for part ${input.part + 1} of task T-${input.number} (attempt ${attempt}): ${ancestryText(checked.ancestry, checked.head, prior.head)}. Factory closed this one; continue the review on ${prUrl}.`,
-                    )
-                    .pipe(Effect.ignore),
-                );
-              }
-              return verified;
+            }
+            const afterHead = Option.isSome(after) ? (after.value.headSha ?? null) : null;
+            const afterTarget = Option.isSome(after) ? after.value.baseBranch : null;
+            if (afterHead === prior.head && afterTarget === prior.target) {
+              return { outcome: "closed", ancestry: checked.ancestry } as const;
+            }
+            const seen = Option.isNone(after)
+              ? refused === null
+                ? "Factory could not read it again after closing it"
+                : `the host refused to close it (${refused}) and Factory could not read it again`
+              : afterHead !== prior.head
+                ? `a push moved its head to ${afterHead ?? "an unknown commit"} as Factory closed it`
+                : `its target changed to ${afterTarget} as Factory closed it`;
+            const unopened = yield* Effect.match(pullRequests.act(address, "reopen"), {
+              onFailure: (error) => error.reason,
+              onSuccess: () => null,
             });
+            return kept(
+              unopened === null
+                ? `${seen}, so Factory reopened it`
+                : `${seen}, and Factory could not reopen it (${unopened}); reopen it by hand`,
+            );
+          }),
+        );
+        if (verified.outcome === "closed") {
+          yield* step(
+            `deliver/supersede/${index}/link`,
+            { returns: Schema.Void },
+            pullRequests
+              .comment(
+                address,
+                `Superseded by ${prUrl}, which replaces this pull request for part ${input.part + 1} of task T-${input.number} (attempt ${attempt}): ${ancestryText(checked.ancestry, checked.head, prior.head)}. Factory closed this one; continue the review on ${prUrl}.`,
+              )
+              .pipe(Effect.ignore),
+          );
+        }
+        superseded = verified;
+      }
       yield* step(
         `deliver/supersede/${index}/note`,
         { returns: Schema.Void },

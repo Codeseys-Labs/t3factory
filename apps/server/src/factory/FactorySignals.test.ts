@@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { IsoDateTime, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_CLIENT_GUARDED_RPC_SCOPES,
   FACTORY_RPC_AGGREGATES,
@@ -22,12 +22,32 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../persistence/Migrations.ts";
 import { KeyValues, layerKeyValues } from "../workflows/stepServices.ts";
 import * as Workflows from "../workflows/Workflows.ts";
-import { checkFeedUrl, signalCandidateId, signalDigest } from "./FactorySignals.ts";
+import {
+  applySignalFilter,
+  checkFeedUrl,
+  evaluateWatchStatus,
+  FACTORY_SIGNAL_WATCH_DEFAULT_TTL_MS,
+  FACTORY_SIGNAL_WATCH_MAX_POLLS_CAP,
+  FACTORY_SIGNAL_WATCH_MAX_TTL_MS,
+  FACTORY_SIGNAL_WATCH_MIN_TTL_MS,
+  FACTORY_SIGNAL_WATCHES_MAX,
+  FACTORY_SIGNAL_WATCHES_RETAINED_MAX,
+  make as makeSignals,
+  SIGNAL_FILTER_HOSTS_MAX,
+  SIGNAL_FILTER_MAX_CANDIDATES_MAX,
+  SIGNAL_FILTER_TERM_LENGTH_MAX,
+  SIGNAL_FILTER_TERMS_MAX,
+  signalCandidateId,
+  signalDigest,
+  validateSignalFilter,
+  validateSignalWatchCreate,
+} from "./FactorySignals.ts";
 import * as FactoryTasks from "./FactoryTasks.ts";
 
 const at = "1970-01-01T00:00:00.000Z";
@@ -35,6 +55,8 @@ const later = "1970-01-02T00:00:00.000Z";
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 const feedKey = (id: string) => `factory/v1/signal-feed/${id}`;
 const stateKey = (id: string) => `factory/v1/signal-state/${id}`;
+const filterKey = (id: string) => `factory/v1/signal-filter/${id}`;
+const watchKey = (id: string) => `factory/v1/signal-watch/${id}`;
 const candidateKey = (feedId: string, id: string) => `factory/v1/signal-candidate/${feedId}/${id}`;
 const taskKey = (id: string) => `factory/v1/task/${id}`;
 const seqKey = "factory/v1/seq";
@@ -968,6 +990,860 @@ describe("S14 server", () => {
         assert.strictEqual(error.reason, "invalid");
         assert.strictEqual(error.message, "A feed's name is 1 to 100 characters.");
         assert.deepStrictEqual(yield* rows, before);
+      }),
+    ),
+  );
+
+  it("GH #216: capped signal filter validation fails closed on malformed or over-cap inputs", () => {
+    const valid = validateSignalFilter({
+      include: ["  Outage ", "outage", "Rel\u200Bease"],
+      exclude: ["beta"],
+      hosts: ["Status.Example.COM.", "status.example.com"],
+      maxCandidates: 5,
+    });
+    assert.deepStrictEqual(valid, {
+      ok: true,
+      filter: {
+        v: 1,
+        match: "any",
+        fields: ["title", "summary"],
+        include: ["Outage", "Release"],
+        exclude: ["beta"],
+        hosts: ["status.example.com"],
+        maxCandidates: 5,
+      },
+    });
+
+    const invalidCases: ReadonlyArray<readonly [unknown, string]> = [
+      [null, "invalid-shape"],
+      [[], "invalid-shape"],
+      [() => ({}), "invalid-shape"],
+      [{ v: 2 }, "invalid-shape"],
+      [{ extra: true }, "unknown-field"],
+      [{ match: "regex" }, "invalid-match"],
+      [{ match: null }, "invalid-match"],
+      [{ fields: [] }, "invalid-fields"],
+      [{ fields: ["title", "title"] }, "invalid-fields"],
+      [{ fields: ["body"] }, "invalid-fields"],
+      [{ include: "outage" }, "invalid-terms"],
+      [{ include: [42] }, "invalid-terms"],
+      [{ include: ["   "] }, "empty-term"],
+      [{ include: ["\u200B\u{E0041}"] }, "empty-term"],
+      [{ exclude: ["x".repeat(SIGNAL_FILTER_TERM_LENGTH_MAX + 1)] }, "term-too-long"],
+      [
+        { include: Array.from({ length: SIGNAL_FILTER_TERMS_MAX + 1 }, (_, i) => `t-${i}`) },
+        "too-many-terms",
+      ],
+      [
+        { include: Array.from({ length: SIGNAL_FILTER_TERMS_MAX + 1 }, () => "dup") },
+        "too-many-terms",
+      ],
+      [
+        { exclude: Array.from({ length: SIGNAL_FILTER_TERMS_MAX + 1 }, (_, i) => `e-${i}`) },
+        "too-many-terms",
+      ],
+      [
+        {
+          hosts: Array.from({ length: SIGNAL_FILTER_HOSTS_MAX + 1 }, (_, i) => `h${i}.example.com`),
+        },
+        "too-many-hosts",
+      ],
+      [{ hosts: ["127.0.0.1"] }, "invalid-host"],
+      [{ hosts: ["localhost"] }, "invalid-host"],
+      [{ hosts: ["printer.local"] }, "invalid-host"],
+      [{ hosts: ["\u212Ait.example.com"] }, "invalid-host"],
+      [{ maxCandidates: 0 }, "invalid-max-candidates"],
+      [{ maxCandidates: -1 }, "invalid-max-candidates"],
+      [{ maxCandidates: 1.5 }, "invalid-max-candidates"],
+      [{ maxCandidates: SIGNAL_FILTER_MAX_CANDIDATES_MAX + 1 }, "invalid-max-candidates"],
+      [
+        {
+          include: Array.from({ length: 16 }, (_, i) => `${i}${"a".repeat(98)}`),
+          exclude: Array.from({ length: 16 }, (_, i) => `${i}${"b".repeat(98)}`),
+          hosts: Array.from(
+            { length: 8 },
+            (_, i) => `${"c".repeat(60)}.${"d".repeat(60)}.${"e".repeat(60)}.h${i}.example.com`,
+          ),
+        },
+        "too-large",
+      ],
+    ];
+    for (const [input, reason] of invalidCases) {
+      const checked = validateSignalFilter(input);
+      assert.strictEqual(checked.ok, false);
+      if (!checked.ok) assert.strictEqual(checked.reason, reason);
+    }
+
+    const items = [
+      {
+        key: "1",
+        title: "Critical outage in API",
+        summary: "Elevated 500s",
+        link: "https://status.example.com/1",
+      },
+      {
+        key: "2",
+        title: "Critical beta outage",
+        summary: "Staging only",
+        link: "https://status.example.com/2",
+      },
+      {
+        key: "3",
+        title: "Critical outage elsewhere",
+        summary: "Third party",
+        link: "https://other.example.org/3",
+      },
+      {
+        key: "4",
+        title: "Critical outage in DB",
+        summary: "Primary failover",
+        link: "https://status.example.com/4",
+      },
+    ];
+    const applied = applySignalFilter(items, {
+      match: "all",
+      include: ["critical", "outage"],
+      exclude: ["beta"],
+      hosts: ["status.example.com"],
+      maxCandidates: 1,
+    });
+    assert.strictEqual(applied.ok, true);
+    if (applied.ok) {
+      assert.deepStrictEqual(
+        applied.items.map((item) => item.key),
+        ["1"],
+      );
+      assert.strictEqual(applied.filtered, 2);
+      assert.strictEqual(applied.capped, 1);
+    }
+    const refused = applySignalFilter(items, { maxCandidates: 0 });
+    assert.strictEqual(refused.ok, false);
+  });
+
+  it("GH #216: TTL watch validation enforces bounded expiry, poll caps, and deterministic status", () => {
+    const nowIso = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+    const defaultSpec = validateSignalWatchCreate(
+      { url: "https://Status.Example.COM/feed.xml", label: "  API watch ", projectId: null },
+      nowIso,
+    );
+    assert.strictEqual(defaultSpec.ok, true);
+    if (defaultSpec.ok) {
+      assert.strictEqual(defaultSpec.spec.url, "https://status.example.com/feed.xml");
+      assert.strictEqual(defaultSpec.spec.label, "API watch");
+      assert.strictEqual(
+        Date.parse(defaultSpec.spec.expiresAt) - Date.parse(nowIso),
+        FACTORY_SIGNAL_WATCH_DEFAULT_TTL_MS,
+      );
+      assert.strictEqual(defaultSpec.spec.maxPolls, 24);
+    }
+
+    const rejected = [
+      [{ url: "http://example.com/feed", label: "Bad", projectId: null }, "invalid-url"],
+      [{ url: "https://127.0.0.1/feed", label: "Local", projectId: null }, "invalid-url"],
+      [{ url: "https://example.com/feed", label: "   ", projectId: null }, "invalid-label"],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Both",
+          projectId: null,
+          ttlMs: 120_000,
+          expiresAt: "2026-06-01T13:00:00.000Z",
+        },
+        "invalid-ttl",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Short",
+          projectId: null,
+          ttlMs: FACTORY_SIGNAL_WATCH_MIN_TTL_MS - 1,
+        },
+        "invalid-ttl",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Too long",
+          projectId: null,
+          ttlMs: FACTORY_SIGNAL_WATCH_MAX_TTL_MS + 1,
+        },
+        "invalid-ttl",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Past",
+          projectId: null,
+          expiresAt: "2026-06-01T11:59:00.000Z",
+        },
+        "invalid-ttl",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Bad interval",
+          projectId: null,
+          pollIntervalMinutes: 5,
+        },
+        "invalid-interval",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Over poll cap",
+          projectId: null,
+          maxPolls: FACTORY_SIGNAL_WATCH_MAX_POLLS_CAP + 1,
+        },
+        "invalid-max-polls",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Bad filter",
+          projectId: null,
+          filter: { unknown: 1 },
+        },
+        "invalid-filter",
+      ],
+      [
+        {
+          url: "https://example.com/feed",
+          label: "Bad owner",
+          projectId: null,
+          ownerTaskId: "a/b",
+        },
+        "invalid-id",
+      ],
+    ] as const;
+    for (const [input, reason] of rejected) {
+      const result = validateSignalWatchCreate(input, nowIso);
+      assert.strictEqual(result.ok, false);
+      if (!result.ok) assert.strictEqual(result.reason, reason);
+    }
+  });
+
+  it.effect(
+    "GH #216: watch store enforces caps, expires deterministically, cleans up filters/candidates, and keeps admission human-gated",
+    () =>
+      withFactory((starts) =>
+        Effect.gen(function* () {
+          const signals = yield* makeSignals;
+          const tasks = yield* FactoryTasks.FactoryTasks;
+          const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+          const expiry = IsoDateTime.make("2026-06-01T14:00:00.000Z");
+          const afterExpiry = IsoDateTime.make("2026-06-01T14:00:00.000Z");
+
+          const followed = yield* tasks.addSignalFeed({
+            url: "https://status.example.com/feed.xml",
+            label: "Status",
+            projectId: null,
+          });
+          const savedFilter = yield* signals.setFeedFilter(followed.id, {
+            include: ["outage"],
+            maxCandidates: 2,
+          });
+          assert.deepStrictEqual(yield* signals.getFeedFilter(followed.id), {
+            status: "ok",
+            filter: savedFilter,
+          });
+          const badFilter = yield* failure(
+            signals.setFeedFilter(followed.id, { include: [""], maxCandidates: 2 }),
+          );
+          assert.strictEqual(badFilter.reason, "invalid");
+          yield* put(filterKey(followed.id), { maxCandidates: 999 });
+          assert.deepStrictEqual(yield* signals.getFeedFilter(followed.id), { status: "damaged" });
+          yield* signals.setFeedFilter(followed.id, { include: ["outage"] });
+
+          const owner = yield* tasks.create({ projectId: null, title: "Track outage" });
+          const watch = yield* signals.createWatch(
+            {
+              url: "https://status.example.com/feed.xml",
+              label: "Temp outage watch",
+              projectId: null,
+              feedId: followed.id,
+              ownerTaskId: owner.id,
+              expiresAt: expiry,
+              maxPolls: 2,
+              filter: { include: ["outage"], maxCandidates: 3 },
+            },
+            base,
+          );
+          const activeView = yield* signals.getWatch(watch.id, base);
+          assert.strictEqual(activeView?.effective.status, "active");
+          assert.strictEqual(activeView?.effective.active, true);
+          assert.strictEqual(activeView?.effective.remainingMs, 2 * 3_600_000);
+          assert.strictEqual(activeView?.effective.pollsRemaining, 2);
+
+          // Deterministic expired status even before a sweep persists it.
+          const expiredRead = yield* signals.getWatch(watch.id, afterExpiry);
+          assert.strictEqual(expiredRead?.effective.status, "expired");
+          assert.strictEqual(expiredRead?.effective.active, false);
+          assert.strictEqual(expiredRead?.effective.expired, true);
+          assert.strictEqual(expiredRead?.effective.statusReason, "ttl-expired");
+          assert.strictEqual(expiredRead?.effective.remainingMs, 0);
+          assert.strictEqual(expiredRead?.effective.due, false);
+
+          // Owner task settling to done expires the watch before TTL.
+          yield* tasks.update({ taskId: owner.id, rev: owner.rev, patch: { lane: "done" } });
+          const settledRead = yield* signals.getWatch(watch.id, "2026-06-01T12:30:00.000Z");
+          assert.strictEqual(settledRead?.effective.status, "expired");
+          assert.strictEqual(settledRead?.effective.statusReason, "owner-settled");
+          const swept = yield* signals.expireWatches(IsoDateTime.make("2026-06-01T12:30:00.000Z"));
+          assert.strictEqual(swept.expired.length, 1);
+          assert.strictEqual(swept.expired[0]?.watch.status, "expired");
+          assert.strictEqual(swept.expired[0]?.watch.statusReason, "owner-settled");
+          // Already expired watch is never overwritten with cancelled.
+          const cancelledAfterExpiry = yield* signals.cancelWatch(
+            watch.id,
+            IsoDateTime.make("2026-06-01T12:31:00.000Z"),
+          );
+          assert.strictEqual(cancelledAfterExpiry.watch.status, "expired");
+          assert.strictEqual(cancelledAfterExpiry.watch.statusReason, "owner-settled");
+
+          // Standalone watch cancellation and cleanup.
+          const standalone = yield* signals.createWatch(
+            {
+              url: "https://alerts.example.com/feed.xml",
+              label: "Standalone",
+              projectId: null,
+              ttlMs: 3_600_000,
+            },
+            base,
+          );
+          const standaloneCandidate = candidate(standalone.id, "alert-1");
+          yield* seed(standaloneCandidate);
+          const cancelled = yield* signals.cancelWatch(
+            standalone.id,
+            IsoDateTime.make("2026-06-01T12:15:00.000Z"),
+          );
+          assert.strictEqual(cancelled.watch.status, "cancelled");
+          assert.strictEqual(cancelled.effective.cancelled, true);
+          assert.strictEqual(cancelled.effective.due, false);
+          assert.deepStrictEqual(
+            evaluateWatchStatus(cancelled.watch, "2026-06-01T12:20:00.000Z").status,
+            "cancelled",
+          );
+          yield* signals.removeWatch(standalone.id);
+          assert.strictEqual(yield* record(watchKey(standalone.id)), undefined);
+          assert.strictEqual(
+            yield* record(candidateKey(standalone.id, standaloneCandidate.id)),
+            undefined,
+          );
+
+          // Damaged watch rows (including tampered unbounded TTL) are excluded and counted.
+          yield* put(watchKey(uuid(90)), {
+            ...watch,
+            id: uuid(90),
+            status: "active",
+            statusReason: null,
+            stoppedAt: null,
+            expiresAt: "2099-01-01T00:00:00.000Z",
+          });
+          const listed = yield* signals.listWatches(base);
+          assert.strictEqual(listed.damaged, 1);
+          assert.strictEqual(listed.watches.length, 1);
+
+          // Only active watches count against the cap; stopped rows above were not counted.
+          for (let i = 1; i <= FACTORY_SIGNAL_WATCHES_MAX; i++) {
+            yield* put(watchKey(uuid(100 + i)), {
+              ...watch,
+              id: uuid(100 + i),
+              ownerTaskId: null,
+              status: "active",
+              statusReason: null,
+              stoppedAt: null,
+            });
+          }
+          const cappedWatch = yield* failure(
+            signals.createWatch(
+              { url: "https://cap.example.com/feed.xml", label: "Over cap", projectId: null },
+              base,
+            ),
+          );
+          assert.strictEqual(cappedWatch.reason, "invalid");
+          assert.strictEqual(
+            cappedWatch.message,
+            `This server tracks at most ${FACTORY_SIGNAL_WATCHES_MAX} signal watches.`,
+          );
+          // Cancelling one frees its slot immediately.
+          yield* signals.cancelWatch(uuid(101), base);
+          const freed = yield* signals.createWatch(
+            { url: "https://cap.example.com/feed.xml", label: "After free", projectId: null },
+            base,
+          );
+          assert.strictEqual(freed.status, "active");
+
+          // Filtered feed candidates remain human-gated and revision-bound on admission.
+          const itemBase = candidate(followed.id, "outage-1", { title: "API outage detected" });
+          const item = { ...itemBase, sha256: digest(itemBase) };
+          yield* seed(item);
+          const stale = yield* failure(tasks.admitSignal({ ...decision(item), sha256: wrongSha }));
+          assert.strictEqual(stale.reason, "conflict");
+          const admitted = yield* tasks.admitSignal(decision(item));
+          assert.strictEqual(admitted.task.lane, "backlog");
+          assert.deepStrictEqual(starts, []);
+
+          // Removing the followed feed also removes its signal-filter row.
+          yield* tasks.removeSignalFeed({ feedId: followed.id });
+          assert.strictEqual(yield* record(filterKey(followed.id)), undefined);
+        }),
+      ),
+  );
+
+  const watchInput = (n: number) => ({
+    url: `https://w${n}.example.com/feed.xml`,
+    label: `Watch ${n}`,
+    projectId: null,
+    ttlMs: 3_600_000,
+  });
+
+  it.effect(
+    "GH #216: active and expired watch candidates admit end to end under their own watch id",
+    () =>
+      withFactory((starts) =>
+        Effect.gen(function* () {
+          const signals = yield* makeSignals;
+          const tasks = yield* FactoryTasks.FactoryTasks;
+          const watch = yield* signals.createWatch(watchInput(1), IsoDateTime.make(at));
+          const first = candidate(watch.id, "active-1");
+          const second = candidate(watch.id, "expired-1");
+          const third = candidate(watch.id, "removed-1");
+          yield* seed(first);
+          yield* seed(second);
+          yield* seed(third);
+
+          const stale = yield* failure(tasks.admitSignal({ ...decision(first), sha256: wrongSha }));
+          assert.strictEqual(stale.reason, "conflict");
+          assert.deepStrictEqual(starts, []);
+          const admitted = yield* tasks.admitSignal(decision(first));
+          assert.strictEqual(admitted.task.lane, "backlog");
+          assert.deepStrictEqual(admitted.task.source, {
+            _tag: "signal",
+            feedId: watch.id,
+            candidateId: first.id,
+            revision: 1,
+            sha256: first.sha256,
+          });
+          assert.strictEqual((yield* tasks.admitSignal(decision(first))).task.id, admitted.task.id);
+
+          yield* TestClock.adjust("2 hours");
+          assert.strictEqual(
+            (yield* signals.getWatch(watch.id))?.effective.statusReason,
+            "ttl-expired",
+          );
+          const late = yield* tasks.admitSignal(decision(second));
+          assert.strictEqual(late.task.lane, "backlog");
+          assert.deepStrictEqual(starts, []);
+
+          yield* signals.removeWatch(watch.id);
+          const gone = yield* failure(tasks.admitSignal(decision(third)));
+          assert.strictEqual(gone.reason, "not-found");
+        }),
+      ),
+  );
+
+  it.effect(
+    "GH #216: stopped watches free cap slots and concurrent creates stay under the cap",
+    () =>
+      withFactory(() =>
+        Effect.gen(function* () {
+          const signals = yield* makeSignals;
+          const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+          const outcomes = yield* Effect.all(
+            Array.from({ length: FACTORY_SIGNAL_WATCHES_MAX + 5 }, (_, n) =>
+              Effect.isSuccess(signals.createWatch(watchInput(n), base)),
+            ),
+            { concurrency: "unbounded" },
+          );
+          assert.strictEqual(outcomes.filter(Boolean).length, FACTORY_SIGNAL_WATCHES_MAX);
+          assert.strictEqual(
+            (yield* signals.listWatches(base)).watches.length,
+            FACTORY_SIGNAL_WATCHES_MAX,
+          );
+
+          // Once every watch has expired by time, the same server accepts new ones again.
+          const afterTtl = IsoDateTime.make("2026-06-01T14:00:00.000Z");
+          const reopened = yield* signals.createWatch(watchInput(99), afterTtl);
+          assert.strictEqual(reopened.status, "active");
+        }),
+      ),
+  );
+
+  it.effect("GH #216: retained stopped watch rows are bounded and reclaimed oldest first", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const template = yield* signals.createWatch(watchInput(1), base);
+        const oldest = yield* signals.cancelWatch(template.id, base);
+        const oldestCandidate = candidate(template.id, "kept-until-reclaimed");
+        yield* seed(oldestCandidate);
+        for (let i = 1; i < FACTORY_SIGNAL_WATCHES_RETAINED_MAX; i++) {
+          yield* put(watchKey(uuid(300 + i)), {
+            ...oldest.watch,
+            id: uuid(300 + i),
+            stoppedAt: `2026-06-01T12:${String(i % 60).padStart(2, "0")}:30.000Z`,
+          });
+        }
+        const next = yield* signals.createWatch(watchInput(2), base);
+        assert.strictEqual(next.status, "active");
+        assert.strictEqual(yield* record(watchKey(template.id)), undefined);
+        assert.strictEqual(yield* record(candidateKey(template.id, oldestCandidate.id)), undefined);
+        assert.notStrictEqual(yield* record(watchKey(uuid(301))), undefined);
+        assert.strictEqual(yield* signals.countWatches(), FACTORY_SIGNAL_WATCHES_RETAINED_MAX);
+      }),
+    ),
+  );
+
+  it.effect(
+    "GH #216: tampered watch rows fail closed and damaged rows still clean up candidates",
+    () =>
+      withFactory(() =>
+        Effect.gen(function* () {
+          const signals = yield* makeSignals;
+          const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+          const good = yield* signals.createWatch(
+            { ...watchInput(1), filter: { include: ["outage"], hosts: ["status.example.com"] } },
+            base,
+          );
+          const stored = (yield* record(watchKey(good.id))) as Record<string, unknown>;
+          const storedFilter = stored.filter as Record<string, unknown>;
+          const tampered: Record<string, Record<string, unknown>> = {
+            "created in the future": {
+              createdAt: "2026-06-01T12:30:00.000Z",
+              expiresAt: "2026-06-01T14:30:00.000Z",
+            },
+            "expires beyond the maximum from now": {
+              createdAt: "2026-06-01T12:04:00.000Z",
+              expiresAt: "2026-06-08T12:04:30.000Z",
+            },
+            "filter with an unknown key": { filter: { ...storedFilter, exclude2: ["beta"] } },
+            "filter with a local host": { filter: { ...storedFilter, hosts: ["127.0.0.1"] } },
+            "filter over the term cap": {
+              filter: { ...storedFilter, include: Array.from({ length: 40 }, (_, i) => `t${i}`) },
+            },
+          };
+          let n = 0;
+          for (const patch of Object.values(tampered)) {
+            yield* put(watchKey(uuid(400 + n++)), { ...stored, id: uuid(400 + n - 1), ...patch });
+          }
+          const listed = yield* signals.listWatches(base);
+          assert.strictEqual(listed.damaged, Object.keys(tampered).length);
+          assert.deepStrictEqual(
+            listed.watches.map((view) => view.watch.id),
+            [good.id],
+          );
+          assert.deepStrictEqual(listed.watches[0]?.watch.filter, storedFilter);
+
+          const orphan = uuid(450);
+          yield* Effect.flatMap(KeyValues, (store) => store.set(watchKey(orphan), "not json"));
+          yield* seed(candidate(orphan, "orphan-1"));
+          yield* signals.removeWatch(orphan);
+          assert.strictEqual(yield* record(watchKey(orphan)), undefined);
+          assert.strictEqual(
+            yield* record(candidateKey(orphan, candidate(orphan, "orphan-1").id)),
+            undefined,
+          );
+        }),
+      ),
+  );
+
+  it.effect("GH #216: removeWatch never touches a followed feed and needs a stored watch row", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const followed = yield* tasks.addSignalFeed({
+          url: "https://status.example.com/feed.xml",
+          label: "Status",
+          projectId: null,
+        });
+        const kept = candidate(followed.id, "feed-item");
+        yield* seed(kept);
+        const stray = candidate(uuid(500), "stray-item");
+        yield* seed(stray);
+
+        // A feed id, and an id with no stored watch row, name nothing to remove.
+        yield* signals.removeWatch(followed.id);
+        yield* signals.removeWatch(uuid(500));
+        assert.notStrictEqual(yield* record(candidateKey(followed.id, kept.id)), undefined);
+        assert.notStrictEqual(yield* record(feedKey(followed.id)), undefined);
+        assert.notStrictEqual(yield* record(candidateKey(stray.feedId, stray.id)), undefined);
+
+        // Even a forged watch row at a feed's id removes only itself.
+        yield* put(watchKey(followed.id), { not: "a watch" });
+        yield* signals.removeWatch(followed.id);
+        assert.strictEqual(yield* record(watchKey(followed.id)), undefined);
+        assert.notStrictEqual(yield* record(candidateKey(followed.id, kept.id)), undefined);
+      }),
+    ),
+  );
+
+  it.effect("GH #216: incomplete stored feed filters are damaged rather than defaulted", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const followed = yield* tasks.addSignalFeed({
+          url: "https://status.example.com/feed.xml",
+          label: "Status",
+          projectId: null,
+        });
+        const saved = yield* signals.setFeedFilter(followed.id, { include: ["outage"] });
+        assert.deepStrictEqual(yield* signals.getFeedFilter(followed.id), {
+          status: "ok",
+          filter: saved,
+        });
+        yield* put(filterKey(followed.id), { include: ["outage"] });
+        assert.deepStrictEqual(yield* signals.getFeedFilter(followed.id), { status: "damaged" });
+        yield* put(filterKey(followed.id), { ...saved, excludes: ["beta"] });
+        assert.deepStrictEqual(yield* signals.getFeedFilter(followed.id), { status: "damaged" });
+      }),
+    ),
+  );
+
+  it.effect("GH #216: a watch counted as stopped to free a slot is saved as stopped", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const owner = yield* tasks.create({ projectId: null, title: "Owner" });
+        const watches = [];
+        for (let n = 0; n < FACTORY_SIGNAL_WATCHES_MAX; n++) {
+          watches.push(
+            yield* signals.createWatch({ ...watchInput(n), ownerTaskId: owner.id }, base),
+          );
+        }
+        const full = yield* failure(signals.createWatch(watchInput(98), base));
+        assert.strictEqual(full.reason, "invalid");
+
+        const done = yield* tasks.update({
+          taskId: owner.id,
+          rev: owner.rev,
+          patch: { lane: "done" },
+        });
+        const fresh = yield* signals.createWatch(
+          watchInput(99),
+          IsoDateTime.make("2026-06-01T12:01:00.000Z"),
+        );
+        for (const watch of watches) {
+          const stored = (yield* record(watchKey(watch.id))) as Record<string, unknown>;
+          assert.strictEqual(stored.status, "expired");
+          assert.strictEqual(stored.statusReason, "owner-settled");
+        }
+
+        // Reopening the owner cannot bring the stopped watches back past the cap.
+        yield* tasks.update({ taskId: owner.id, rev: done.rev, patch: { lane: "backlog" } });
+        const later = IsoDateTime.make("2026-06-01T12:02:00.000Z");
+        const listed = yield* signals.listWatches(later);
+        assert.deepStrictEqual(
+          listed.watches.filter((view) => view.effective.active).map((view) => view.watch.id),
+          [fresh.id],
+        );
+      }),
+    ),
+  );
+
+  it.effect("GH #216: damaged watch rows are reclaimed first so they cannot fill the table", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const kept = yield* signals.createWatch(watchInput(1), base);
+        const orphan = candidate(uuid(600), "from-damaged");
+        yield* seed(orphan);
+        const store = yield* KeyValues;
+        for (let i = 0; i < FACTORY_SIGNAL_WATCHES_RETAINED_MAX; i++) {
+          yield* store.set(watchKey(i === 0 ? uuid(600) : `bad-${i}/${i}`), "not json");
+        }
+        const created = yield* signals.createWatch(watchInput(2), base);
+        assert.strictEqual(created.status, "active");
+        assert.notStrictEqual(yield* record(watchKey(kept.id)), undefined);
+        assert.strictEqual(yield* record(candidateKey(orphan.feedId, orphan.id)), undefined);
+        assert.isAtMost(yield* signals.countWatches(), FACTORY_SIGNAL_WATCHES_RETAINED_MAX);
+      }),
+    ),
+  );
+
+  it.effect("GH #216: a stored watch URL is re-checked, so internal URLs are damaged", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const good = yield* signals.createWatch(watchInput(1), base);
+        const stored = (yield* record(watchKey(good.id))) as Record<string, unknown>;
+        const internal = [
+          "https://127.0.0.1/feed.xml",
+          "https://printer.local/feed.xml",
+          "http://example.com/feed.xml",
+        ];
+        for (const [n, url] of internal.entries()) {
+          yield* put(watchKey(uuid(700 + n)), { ...stored, id: uuid(700 + n), url });
+        }
+        const listed = yield* signals.listWatches(base);
+        assert.strictEqual(listed.damaged, internal.length);
+        assert.deepStrictEqual(
+          listed.watches.map((view) => view.watch.id),
+          [good.id],
+        );
+      }),
+    ),
+  );
+
+  it.effect("GH #216: cancel and sweep keep a concurrent poll's updates", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const store = yield* KeyValues;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const poll = (id: string) =>
+          store.transaction(
+            Effect.gen(function* () {
+              const text = yield* store.get(watchKey(id));
+              const row = JSON.parse(text ?? "{}") as Record<string, number>;
+              yield* store.set(
+                watchKey(id),
+                JSON.stringify({
+                  ...row,
+                  polls: (row.polls ?? 0) + 1,
+                  etag: "etag-1",
+                  failures: 2,
+                }),
+              );
+            }),
+          );
+
+        const cancelling = yield* signals.createWatch(watchInput(1), base);
+        yield* Effect.all([signals.cancelWatch(cancelling.id, base), poll(cancelling.id)], {
+          concurrency: "unbounded",
+        });
+        const cancelled = (yield* record(watchKey(cancelling.id))) as Record<string, unknown>;
+        assert.strictEqual(cancelled.status, "cancelled");
+        assert.strictEqual(cancelled.polls, 1);
+        assert.strictEqual(cancelled.etag, "etag-1");
+        assert.strictEqual(cancelled.failures, 2);
+
+        const sweeping = yield* signals.createWatch(watchInput(2), base);
+        const afterTtl = IsoDateTime.make("2026-06-01T14:00:00.000Z");
+        yield* Effect.all([signals.expireWatches(afterTtl), poll(sweeping.id)], {
+          concurrency: "unbounded",
+        });
+        const expired = (yield* record(watchKey(sweeping.id))) as Record<string, unknown>;
+        assert.strictEqual(expired.status, "expired");
+        assert.strictEqual(expired.polls, 1);
+        assert.strictEqual(expired.etag, "etag-1");
+      }),
+    ),
+  );
+
+  it.effect("GH #216: a new watch never reuses a followed feed or stored watch id", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const tasks = yield* FactoryTasks.FactoryTasks;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const followed = yield* tasks.addSignalFeed({
+          url: "https://status.example.com/feed.xml",
+          label: "Status",
+          projectId: null,
+        });
+        const existing = yield* signals.createWatch(watchInput(1), base);
+        for (const id of [followed.id, existing.id]) {
+          const failure = yield* Effect.flip(signals.createWatch(watchInput(2), base, id));
+          assert.strictEqual(failure.reason, "invalid");
+        }
+        const feedRow = yield* record(feedKey(followed.id));
+        assert.strictEqual((feedRow as { readonly label: string }).label, "Status");
+        assert.strictEqual(yield* signals.countWatches(), 1);
+      }),
+    ),
+  );
+
+  it.effect("GH #216: a clock that moved backward never reclaims valid watch rows", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const behind = IsoDateTime.make("2026-06-01T11:30:00.000Z");
+        const first = yield* signals.createWatch(watchInput(0), base);
+        const row = (yield* record(watchKey(first.id))) as Record<string, unknown>;
+        for (let i = 1; i < FACTORY_SIGNAL_WATCHES_RETAINED_MAX; i++) {
+          yield* put(watchKey(uuid(800 + i)), { ...row, id: uuid(800 + i) });
+        }
+        const failure = yield* Effect.flip(signals.createWatch(watchInput(500), behind));
+        assert.strictEqual(failure.reason, "invalid");
+        for (let i = 1; i < FACTORY_SIGNAL_WATCHES_RETAINED_MAX; i++) {
+          assert.notStrictEqual(yield* record(watchKey(uuid(800 + i))), undefined);
+        }
+        assert.notStrictEqual(yield* record(watchKey(first.id)), undefined);
+      }),
+    ),
+  );
+
+  it.effect("GH #216: cancelling a watch on its final in-flight poll stays a user cancel", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const created = yield* signals.createWatch(watchInput(1), base);
+        const row = (yield* record(watchKey(created.id))) as Record<string, unknown>;
+        // The final allowed poll is reserved (polls reached maxPolls) and its fetch is in flight.
+        yield* put(watchKey(created.id), { ...row, maxPolls: 1, polls: 1, lastPullAt: base });
+        const view = yield* signals.cancelWatch(created.id, base);
+        assert.strictEqual(view.watch.status, "cancelled");
+        assert.strictEqual(view.watch.statusReason, "cancelled-by-user");
+        const stored = (yield* record(watchKey(created.id))) as Record<string, unknown>;
+        assert.strictEqual(stored.status, "cancelled");
+        assert.strictEqual(stored.statusReason, "cancelled-by-user");
+      }),
+    ),
+  );
+
+  it.effect("GH #216: stopped rows under a backward clock are kept and use no active slot", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const behind = IsoDateTime.make("2026-06-01T11:30:00.000Z");
+        const first = yield* signals.createWatch(watchInput(0), base);
+        yield* signals.cancelWatch(first.id, base);
+        const row = (yield* record(watchKey(first.id))) as Record<string, unknown>;
+        for (let i = 1; i <= FACTORY_SIGNAL_WATCHES_MAX; i++) {
+          yield* put(watchKey(uuid(900 + i)), { ...row, id: uuid(900 + i) });
+        }
+        const created = yield* signals.createWatch(watchInput(600), behind);
+        assert.strictEqual(created.status, "active");
+        for (let i = 1; i <= FACTORY_SIGNAL_WATCHES_MAX; i++) {
+          assert.notStrictEqual(yield* record(watchKey(uuid(900 + i))), undefined);
+        }
+      }),
+    ),
+  );
+
+  it("GH #216: a host filter matches an item host with a trailing dot", () => {
+    const applied = applySignalFilter(
+      [{ key: "1", title: "Outage", summary: "", link: "https://status.example.com./1" }],
+      { hosts: ["status.example.com"] },
+    );
+    assert.strictEqual(applied.ok, true);
+    if (applied.ok) assert.strictEqual(applied.items.length, 1);
+  });
+
+  it.effect("GH #216: a maximum-TTL watch survives a small clock rollback", () =>
+    withFactory(() =>
+      Effect.gen(function* () {
+        const signals = yield* makeSignals;
+        const base = IsoDateTime.make("2026-06-01T12:00:00.000Z");
+        const rolledBack = IsoDateTime.make("2026-06-01T11:59:00.000Z");
+        const created = yield* signals.createWatch(
+          { ...watchInput(1), ttlMs: FACTORY_SIGNAL_WATCH_MAX_TTL_MS },
+          base,
+        );
+        const view = yield* signals.getWatch(created.id, rolledBack);
+        assert.strictEqual(view?.watch.id, created.id);
+        const cancelled = yield* signals.cancelWatch(created.id, rolledBack);
+        assert.strictEqual(cancelled.watch.status, "cancelled");
       }),
     ),
   );

@@ -849,8 +849,17 @@ const make = Effect.gen(function* () {
           message: "This item is no longer listed.",
         });
       }
+      // Candidates come from a followed feed or from a signal watch, which keeps its own rows
+      // under its id (also after the watch expires).
       const feed = yield* signals.getFeed(input.feedId);
-      if (feed === undefined) {
+      const watch = feed === undefined ? yield* signals.getWatch(input.feedId) : undefined;
+      const source =
+        feed !== undefined
+          ? { kind: "a followed feed", label: feed.label }
+          : watch !== undefined
+            ? { kind: "a signal watch", label: watch.watch.label }
+            : undefined;
+      if (source === undefined) {
         return yield* new FactoryTaskError({
           reason: "not-found",
           message: "This feed is no longer followed.",
@@ -899,7 +908,7 @@ const make = Effect.gen(function* () {
         projectId: candidate.projectId,
         title: candidate.title,
         description: [
-          `A person admitted this task from a followed feed: ${feed.label}.`,
+          `A person admitted this task from ${source.kind}: ${source.label}.`,
           `Candidate ${candidate.id}, revision ${candidate.revision}, sha256 ${candidate.sha256}.`,
           "Write what you want done here before you start it.",
         ].join("\n"),

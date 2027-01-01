@@ -179,7 +179,7 @@ const approveHighRisk = Effect.fn("factoryPack.riskRouting.approveHighRisk")(fun
     child.runId,
     person.name,
     { choice: "Merge" },
-    { label: "Reviewer", sessionId: "trusted-session" },
+    Effect.succeed({ label: "Reviewer", sessionId: "trusted-session" }),
   );
   expect(yield* world.ended(workflows, runId, true)).toMatchObject({
     status: "completed",

@@ -294,14 +294,9 @@
       "T3 Code": 1
     }
   },
-  "apps/mobile/src/features/settings/OutdatedServerUpdateSection.tsx": {
-    "brand": {
-      "T3 Code": 4
-    }
-  },
   "apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx": {
     "brand": {
-      "T3 Code": 4
+      "T3 Code": 2
     }
   },
   "apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx": {
@@ -319,7 +314,17 @@
       "T3 Code": 1
     }
   },
+  "apps/mobile/src/features/settings/UpdateAllServersSection.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
   "apps/mobile/src/features/settings/VoiceModelSection.tsx": {
+    "brand": {
+      "T3 Code": 2
+    }
+  },
+  "apps/mobile/src/features/settings/useEnvironmentUpdate.ts": {
     "brand": {
       "T3 Code": 2
     }
@@ -484,14 +489,14 @@
       "e1c0314f8362\\\":\\\"Alla i T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
       "e6821a6eabcd002\\\":\\\"Nur T3 Code\\\",\\\"d62b2c47eea7ba1a\\\":": 1,
       "ement les dépenses dans T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
-      "es what people spent in T3 Code.\\\"})]})]})})]})}var RH=": 1,
+      "es what people spent in T3 Code.\\\"})]})]})})]})}var FH=": 1,
       "f8362\\\":\\\"Todo mundo no T3 Code\\\",\\\"330a94b4122f5787\\\":": 1,
       "gleicht nur Ausgaben in T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
       "jämför bara kostnader i T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
       "o compara lo gastado en T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
       "równuje tylko wydatki w T3 Code.\\\",\\\"be1562800f695b94\\\"": 1,
       "v\\\"}},\\\" \\\",\\\"av alla i T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
-      "{children:\\\"Everyone in T3 Code\\\"})}),(0,f.jsx)(xO,{rep": 1,
+      "{children:\\\"Everyone in T3 Code\\\"})}),(0,f.jsx)(S5,{rep": 1,
       "}),\\\" \\\",\\\"of people in T3 Code.\\\"]}):(0,f.jsxs)(D,{chi": 1,
       "},\\\" \\\",\\\"des gens dans T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
       "}},\\\" \\\",\\\"der Leute in T3 Code.\\\"],\\\"acd2a5f89f5a7877\\": 1,
@@ -787,8 +792,10 @@
   },
   "apps/server/src/cloud/relayResponse.ts": {
     "brand": {
-      "3 Connect, then restart T3 Code on this machine.": 2,
+      "3 Connect, then restart T3 Code on this machine.": 1,
       "connect` again. Restart T3 Code after signing in.": 1,
+      "ect link`, then restart T3 Code on this machine.": 1,
+      "ect link`, then restart T3 Code.": 1,
       "s date and time, update T3 Code, then restart it.": 2,
       "trictions, then restart T3 Code.": 1
     }
@@ -860,7 +867,7 @@
     "preserve": {
       "T3 Code MCP": 1,
       "T3 Code MCP bridge request fail": 1,
-      "T3 Code MCP endpoint responded": 2,
+      "T3 Code MCP endpoint responded": 3,
       "is command reaches only T3 Code's own tools; tools of o": 1
     }
   },
@@ -1069,6 +1076,9 @@
   "apps/server/src/peer/handoff/ThreadHandoff.ts": {
     "brand": {
       "Update T3 Code on the other machine be": 2
+    },
+    "preserve": {
+      "did not arrive because T3 Code on this machine is olde": 1
     }
   },
   "apps/server/src/persistence/DatabaseMaintenance.ts": {
@@ -1385,6 +1395,11 @@
       "T3 Code": 1
     }
   },
+  "apps/web/src/components/settings/AuthorizedClientsSettings.tsx": {
+    "brand": {
+      "T3 Code": 1
+    }
+  },
   "apps/web/src/components/settings/IntegrationsSettings.tsx": {
     "brand": {
       "T3 Code": 1
@@ -1458,6 +1473,11 @@
   "packages/client-runtime/src/connection/diagnosis.ts": {
     "brand": {
       "T3 Code connection to": 1
+    }
+  },
+  "packages/client-runtime/src/environmentPage.ts": {
+    "brand": {
+      "T3 Code": 2
     }
   },
   "packages/client-runtime/src/providerSettingsForm.ts": {
@@ -1625,6 +1645,7 @@
   },
   "packages/provider-core/src/server/textGenerationPrompts.ts": {
     "preserve": {
+      "Titles of the T3 Code threads the user messag": 1,
       "e title for an existing T3 Code thread so the user can": 1,
       "the user recognize this T3 Code thread weeks later. Ret": 1
     }
@@ -1741,7 +1762,7 @@
     "preserve": {
       "Hand Pi a compaction T3 Code prepared on a copy of t": 1,
       "Set the service tier T3 Code sends with provider req": 1,
-      "Tell T3 Code's skill loader how much": 1,
+      "Tell T3 Code's skill loader which pa": 1,
       "i's launch arguments in T3 Code settings; to keep them": 1,
       "was declined in T3 Code.": 1,
       "where Pi compacts, for T3 Code's background compaction": 1
@@ -1776,6 +1797,11 @@
   "packages/shared/src/codexAuthHandoff.ts": {
     "brand": {
       "Invalid T3 Code return address.": 1
+    }
+  },
+  "packages/shared/src/composerContextReferences.ts": {
+    "preserve": {
+      "(T3 Code added the invisible U+2": 1
     }
   },
   "packages/shared/src/managedPolicyFile.ts": {

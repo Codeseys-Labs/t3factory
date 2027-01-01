@@ -23,7 +23,7 @@ const AT = "2026-01-01T00:00:00.000Z";
 const decodeStarted = Schema.decodeUnknownEffect(Schema.Struct({ runId: Schema.String }));
 const SHA256 = /^[0-9a-f]{64}$/;
 const MODEL = { instanceId: "codex", model: "test-worker" };
-const PERSON = { label: "Test person", sessionId: "session-1" };
+const PERSON = Effect.succeed({ label: "Test person", sessionId: "session-1" });
 const TASK = {
   v: 1,
   id: TASK_ID,
@@ -765,13 +765,18 @@ it("charges actual evaluator receipts and keeps a failed run before the next all
         "cost-limit",
       ]);
       expect(yield* workflows.stored("factory/v1/task/")).toHaveLength(1);
-      yield* workflows.answer(runId, "promote", { choice: "Promote to task" }, { label: "Agent" });
+      yield* workflows.answer(
+        runId,
+        "promote",
+        { choice: "Promote to task" },
+        Effect.succeed({ label: "Agent" }),
+      );
       yield* ask(world, workflows, runId, "promote/person", PROMOTE_CHOICES);
       yield* workflows.answer(
         runId,
         "promote/person",
         { choice: "Promote to brief" },
-        { label: "Agent" },
+        Effect.succeed({ label: "Agent" }),
       );
       const done = yield* world.ended(workflows, runId);
       expect(done.result).toMatchObject({
@@ -830,7 +835,12 @@ it("finishes when an agent keeps the result without asking for promotion again",
     Effect.fn(function* ({ world, workflows, runId }) {
       yield* seal(workflows, runId);
       yield* ask(world, workflows, runId, "promote", PROMOTE_CHOICES);
-      yield* workflows.answer(runId, "promote", { choice: "Keep as result" }, { label: "Agent" });
+      yield* workflows.answer(
+        runId,
+        "promote",
+        { choice: "Keep as result" },
+        Effect.succeed({ label: "Agent" }),
+      );
       const done = yield* world.ended(workflows, runId, true);
       expect(done.result).toMatchObject({ outcome: "kept", promotedTaskId: null });
       expect(yield* workflows.stored("factory/v1/task/")).toHaveLength(1);

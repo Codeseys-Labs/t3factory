@@ -43,7 +43,7 @@ const POOL = `factory-env:${E}`;
 const QUEUED = `queue ${POOL}`;
 const MODEL = { instanceId: "codex", model: "task-model" };
 const REVIEW_MODEL = { instanceId: "claude", model: "review-model" };
-const PERSON = { label: "Person", sessionId: "person-session" };
+const PERSON = Effect.succeed({ label: "Person", sessionId: "person-session" });
 const PART = { title: "Guard the parser", brief: "Make the parser reject empty input." };
 const SECOND_PART = { title: "Document the parser", brief: "Document that empty input fails." };
 // The pull request's head after `pushes` pushes: full 40-character SHAs.

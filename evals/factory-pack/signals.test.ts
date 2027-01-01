@@ -112,6 +112,8 @@ const digestOf = (feedId: string, item: Item) =>
 
 const feedKey = (feedId: string) => `factory/v1/signal-feed/${feedId}`;
 const stateKey = (feedId: string) => `factory/v1/signal-state/${feedId}`;
+const filterKey = (feedId: string) => `factory/v1/signal-filter/${feedId}`;
+const watchKey = (watchId: string) => `factory/v1/signal-watch/${watchId}`;
 const candidateKey = (feedId: string, candidateId: string) =>
   `factory/v1/signal-candidate/${feedId}/${candidateId}`;
 
@@ -2047,6 +2049,1056 @@ it("pack 17: factory-capture accepts a parent task whose source is signal", () =
       });
       expect(world.turns).toEqual([]);
       expect(feeds.requested).toEqual([]);
+    }),
+  );
+});
+
+const WATCH_1 = "10000000-0000-4000-8000-000000000001";
+const WATCH_2 = "10000000-0000-4000-8000-000000000002";
+const WATCH_3 = "10000000-0000-4000-8000-000000000003";
+const WATCH_4 = "10000000-0000-4000-8000-000000000004";
+const WATCH_URL = "https://watch.feeds.example/alerts.xml";
+const WATCH_RSS = rssOf(
+  entry("w-1", "Critical API outage") +
+    entry("w-2", "Weekly newsletter") +
+    entry("w-3", "Critical beta outage") +
+    entry("w-4", "Critical DB outage"),
+);
+
+const WatchPullSchema = Schema.Struct({
+  watchId: Schema.String,
+  outcome: Schema.Literals([
+    "ok",
+    "not-modified",
+    "failed",
+    "removed",
+    "not-due",
+    "expired",
+    "cancelled",
+  ]),
+  status: Schema.NullOr(Schema.Literals(["active", "expired", "cancelled"])),
+  statusReason: Schema.NullOr(
+    Schema.Literals(["ttl-expired", "poll-cap-reached", "owner-settled", "cancelled-by-user"]),
+  ),
+  expiresAt: Schema.NullOr(Schema.String),
+  stoppedAt: Schema.NullOr(Schema.String),
+  polls: Schema.Number,
+  maxPolls: Schema.Number,
+  failure: Schema.NullOr(FactorySignalFailure),
+  httpStatus: Schema.NullOr(Schema.Number),
+  created: Schema.Number,
+  revised: Schema.Number,
+  reopened: Schema.Number,
+  unchanged: Schema.Number,
+  filtered: Schema.Number,
+  capped: Schema.Number,
+  skipped: Schema.Number,
+  overflow: Schema.Number,
+  pruned: Schema.Number,
+});
+const FeedPullWithFilterSchema = Schema.Struct({
+  ...FeedPull.fields,
+  filtered: Schema.optionalKey(Schema.Number),
+});
+const decodeExtendedReturn = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    feeds: Schema.Array(FeedPullWithFilterSchema),
+    watches: Schema.Array(WatchPullSchema),
+    damaged: Schema.Number,
+  }),
+);
+const pulledExtended = Effect.fn("factoryPack.test.signalPulledExtended")(function* (
+  world: World,
+  workflows: Service,
+  key: string,
+  scheduledAt?: string,
+) {
+  const run = yield* tick(world, workflows, key, scheduledAt);
+  expect(run.status).toBe("completed");
+  return yield* decodeExtendedReturn(run.result);
+});
+
+const watchOf = (
+  id: string,
+  url: string,
+  nowUtc: DateTime.Utc,
+  overrides: Partial<Record<string, unknown>> = {},
+) => ({
+  v: 1,
+  id,
+  url,
+  label: `Watch ${id.slice(-2)}`,
+  projectId: PROJECT,
+  feedId: null,
+  ownerTaskId: null,
+  filter: null,
+  createdAt: DateTime.formatIso(nowUtc),
+  expiresAt: DateTime.formatIso(DateTime.add(nowUtc, { hours: 2 })),
+  pollIntervalMinutes: 60,
+  maxPolls: 2,
+  status: "active",
+  statusReason: null,
+  stoppedAt: null,
+  polls: 0,
+  lastPullAt: null,
+  lastOkAt: null,
+  etag: null,
+  lastModified: null,
+  failures: 0,
+  failure: null,
+  httpStatus: null,
+  items: 0,
+  ...overrides,
+});
+
+it("pack 18: TTL watches apply capped filters, expire without further polling, and never start tasks", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.ttlWatchLifecycle")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      const watch = watchOf(WATCH_1, WATCH_URL, now, {
+        filter: {
+          v: 1,
+          match: "all",
+          fields: ["title", "summary"],
+          include: ["critical", "outage"],
+          exclude: ["beta"],
+          hosts: [],
+          maxCandidates: 1,
+        },
+        maxPolls: 4,
+      });
+      yield* workflows.storeSet(watchKey(WATCH_1), watch);
+
+      const first = yield* pulledExtended(world, workflows, "signals/watch-first");
+      expect(first.damaged).toBe(0);
+      expect(first.feeds).toEqual([]);
+      expect(first.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "ok",
+          status: "active",
+          statusReason: null,
+          polls: 1,
+          maxPolls: 4,
+          created: 1,
+          filtered: 2,
+          capped: 1,
+        }),
+      ]);
+      expect(feeds.requested.map((input) => input.url)).toEqual([WATCH_URL]);
+      const created = yield* candidateRows(workflows, `factory/v1/signal-candidate/${WATCH_1}/`);
+      expect(created.map((row) => row.value.itemKey)).toEqual(["w-1"]);
+      expect(created[0]?.value.state).toBe("pending");
+
+      // Immediate second tick respects cooldown (no polling).
+      expect(yield* tick(world, workflows, "signals/watch-cooldown")).toMatchObject({
+        status: "skipped",
+        detail: "no feeds due",
+      });
+      expect(feeds.requested).toHaveLength(1);
+
+      // Move watch past its TTL expiry; even a backdated scheduledAt cannot bypass server-clock expiry.
+      const storedAfterFirst = only(yield* workflows.stored(watchKey(WATCH_1))).value as Record<
+        string,
+        unknown
+      >;
+      const pastCreated = DateTime.formatIso(DateTime.subtract(now, { hours: 3 }));
+      const pastExpiry = DateTime.formatIso(DateTime.subtract(now, { minutes: 1 }));
+      yield* workflows.storeSet(watchKey(WATCH_1), {
+        ...storedAfterFirst,
+        createdAt: pastCreated,
+        expiresAt: pastExpiry,
+        lastPullAt: DateTime.formatIso(DateTime.subtract(now, { hours: 2 })),
+      });
+      const expired = yield* pulledExtended(
+        world,
+        workflows,
+        "signals/watch-expire",
+        DateTime.formatIso(DateTime.subtract(now, { hours: 2 })),
+      );
+      expect(expired.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "expired",
+          status: "expired",
+          statusReason: "ttl-expired",
+          expiresAt: pastExpiry,
+          polls: 1,
+          maxPolls: 4,
+        }),
+      ]);
+      expect(expired.watches[0]?.stoppedAt).toMatch(ISO);
+      // Zero network requests on expiration!
+      expect(feeds.requested).toHaveLength(1);
+
+      // Subsequent ticks skip automatically without polling or rewriting stoppedAt.
+      const stoppedBefore = only(yield* workflows.stored(watchKey(WATCH_1))).value;
+      expect(yield* tick(world, workflows, "signals/watch-after-expiry")).toMatchObject({
+        status: "skipped",
+        detail: "no feeds due",
+      });
+      expect(feeds.requested).toHaveLength(1);
+      expect(only(yield* workflows.stored(watchKey(WATCH_1))).value).toEqual(stoppedBefore);
+
+      expect(world.turns).toEqual([]);
+      for (const prefix of ["task/", "attempt/", "note/"]) {
+        expect(yield* workflows.stored(`factory/v1/${prefix}`)).toEqual([]);
+      }
+    }),
+  );
+});
+
+it("pack 19: watch poll cap, owner settlement, and tampered unbounded TTL stop polling deterministically", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.watchStopConditions")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      // WATCH_1 has maxPolls: 1 -> expires immediately on its first poll.
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, { maxPolls: 1 }),
+      );
+      // WATCH_2 has ownerTaskId whose task is already done -> expires with zero requests.
+      yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, {
+        v: 1,
+        id: TASK_ID,
+        number: 1,
+        rev: 1,
+        projectId: PROJECT,
+        title: "Settled owner task",
+        description: "",
+        lane: "done",
+        laneSetAt: AT,
+        parentId: null,
+        blockedBy: [],
+        assignee: null,
+        model: null,
+        source: { _tag: "local" },
+        createdAt: AT,
+        updatedAt: AT,
+      });
+      yield* workflows.storeSet(
+        watchKey(WATCH_2),
+        watchOf(WATCH_2, WATCH_URL, now, { ownerTaskId: TASK_ID, maxPolls: 3 }),
+      );
+      // WATCH_3 has tampered unbounded TTL (> 7 days) -> fails closed with zero requests.
+      const tampered = watchOf(WATCH_3, WATCH_URL, now, {
+        expiresAt: DateTime.formatIso(DateTime.add(now, { days: 30 })),
+      });
+      yield* workflows.storeSet(watchKey(WATCH_3), tampered);
+
+      const first = yield* pulledExtended(world, workflows, "signals/watch-caps");
+      expect(first.damaged).toBe(1);
+      expect(first.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_3,
+          outcome: "failed",
+          failure: "store",
+        }),
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "ok",
+          status: "expired",
+          statusReason: "poll-cap-reached",
+          polls: 1,
+          maxPolls: 1,
+          created: 4,
+        }),
+        expect.objectContaining({
+          watchId: WATCH_2,
+          outcome: "expired",
+          status: "expired",
+          statusReason: "owner-settled",
+          polls: 0,
+        }),
+      ]);
+      // Only WATCH_1 made an HTTP request.
+      expect(feeds.requested).toHaveLength(1);
+      // Tampered watch row was never overwritten.
+      expect(only(yield* workflows.stored(watchKey(WATCH_3))).value).toEqual(tampered);
+
+      // Backdating WATCH_1's lastPullAt cannot cause another poll after poll-cap-reached.
+      const second = yield* pulledExtended(world, workflows, "signals/watch-caps-again");
+      expect(second.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_3,
+          outcome: "failed",
+          failure: "store",
+        }),
+      ]);
+      expect(feeds.requested).toHaveLength(1);
+    }),
+  );
+});
+
+it("pack 20: capped feed filters preserve deduplication and fail closed when malformed or over-cap", () => {
+  const feeds = feedStandIn({
+    [RSS_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+    [ATOM_URL]: reply(200, { "content-type": "application/atom+xml" }, ATOM_DOC),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.feedFilterCapsAndDedupe")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(feedKey(FEED_1), feedOf(FEED_1, RSS_URL, PROJECT));
+      yield* workflows.storeSet(filterKey(FEED_1), {
+        v: 1,
+        match: "any",
+        fields: ["title"],
+        include: ["outage"],
+        exclude: ["beta"],
+        hosts: [],
+        maxCandidates: 1,
+      });
+      // FEED_2 has an over-cap filter -> must fail closed with zero requests.
+      yield* workflows.storeSet(feedKey(FEED_2), feedOf(FEED_2, ATOM_URL, PROJECT));
+      const badFilter = {
+        v: 1,
+        match: "any",
+        fields: ["title"],
+        include: ["robots"],
+        exclude: [],
+        hosts: [],
+        maxCandidates: 99,
+      };
+      yield* workflows.storeSet(filterKey(FEED_2), badFilter);
+
+      // Pre-seed an already-admitted candidate for FEED_1 that does NOT match the filter;
+      // filtering must never prune an admitted receipt.
+      const admitted = decidedOf(
+        pendingOf(
+          FEED_1,
+          { key: "w-2", title: "Weekly newsletter", summary: "", link: null },
+          AT,
+          PROJECT,
+        ),
+        "admitted",
+        AT,
+        TASK_ID,
+      );
+      yield* workflows.storeSet(candidateKey(FEED_1, admitted.id), admitted);
+
+      const first = yield* pulledExtended(world, workflows, "signals/filter-first");
+      expect(first.damaged).toBe(1);
+      expect(first.feeds).toEqual([
+        expect.objectContaining({
+          feedId: FEED_2,
+          outcome: "failed",
+          failure: "store",
+        }),
+        expect.objectContaining({
+          feedId: FEED_1,
+          outcome: "ok",
+          created: 1,
+          filtered: 2,
+          capped: 1,
+        }),
+      ]);
+      // FEED_2 was never fetched; its damaged filter row stays untouched.
+      expect(feeds.requested.map((input) => input.url)).toEqual([RSS_URL]);
+      expect(only(yield* workflows.stored(filterKey(FEED_2))).value).toEqual(badFilter);
+      expect(yield* workflows.stored(`factory/v1/signal-candidate/${FEED_2}/`)).toEqual([]);
+
+      // Admitted candidate is preserved and only w-1 was added as pending.
+      const rowsAfterFirst = yield* candidateRows(
+        workflows,
+        `factory/v1/signal-candidate/${FEED_1}/`,
+      );
+      expect(rowsAfterFirst.map((row) => [row.value.itemKey, row.value.state])).toEqual(
+        [
+          ["w-1", "pending"],
+          ["w-2", "admitted"],
+        ].toSorted((a, b) =>
+          candidateIdOf(FEED_1, a[0]!) < candidateIdOf(FEED_1, b[0]!) ? -1 : 1,
+        ),
+      );
+
+      // Second pull after cooldown preserves deduplication: w-1 is unchanged, 0 created.
+      const feed1State = yield* storedState(workflows, FEED_1);
+      yield* workflows.storeSet(stateKey(FEED_1), {
+        ...feed1State,
+        lastPullAt: minutesBefore(now, 61),
+      });
+      const second = yield* pulledExtended(world, workflows, "signals/filter-second");
+      expect(second.feeds).toEqual([
+        expect.objectContaining({
+          feedId: FEED_2,
+          outcome: "failed",
+          failure: "store",
+        }),
+        expect.objectContaining({
+          feedId: FEED_1,
+          outcome: "ok",
+          created: 0,
+          unchanged: 1,
+          filtered: 2,
+          capped: 1,
+        }),
+      ]);
+      expect(yield* candidateRows(workflows, `factory/v1/signal-candidate/${FEED_1}/`)).toEqual(
+        rowsAfterFirst,
+      );
+    }),
+  );
+});
+
+it("pack 21: a watch cancelled mid-fetch writes no candidates and reports cancelled", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.watchCancelledMidFetch")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      const watch = watchOf(WATCH_1, WATCH_URL, now, { maxPolls: 3 });
+      yield* workflows.storeSet(watchKey(WATCH_1), watch);
+      const fetching = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      feeds.hooks.during = (input) => {
+        if (input.url !== WATCH_URL) return Promise.resolve();
+        fetching.resolve();
+        return release.promise;
+      };
+      const running = yield* Effect.forkChild(
+        pulledExtended(world, workflows, "signals/watch-mid-cancel"),
+      );
+      yield* Effect.promise(() => fetching.promise);
+      const cancelledAt = DateTime.formatIso(yield* DateTime.now);
+      yield* workflows.storeSet(watchKey(WATCH_1), {
+        ...watch,
+        status: "cancelled",
+        statusReason: "cancelled-by-user",
+        stoppedAt: cancelledAt,
+      });
+      release.resolve();
+      const result = yield* Fiber.join(running);
+      expect(result.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "cancelled",
+          status: "cancelled",
+          statusReason: "cancelled-by-user",
+          stoppedAt: cancelledAt,
+          created: 0,
+        }),
+      ]);
+      expect(yield* workflows.stored(`factory/v1/signal-candidate/${WATCH_1}/`)).toEqual([]);
+      expect(yield* tick(world, workflows, "signals/watch-after-cancel")).toMatchObject({
+        status: "skipped",
+        detail: "no feeds due",
+      });
+      expect(feeds.requested).toHaveLength(1);
+    }),
+  );
+});
+
+it("pack 22: a watch whose TTL or owner stops it mid-fetch writes no candidates and keeps the poll count", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.watchStoppedMidFetch")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, { maxPolls: 3 }),
+      );
+      const fetching = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      let hold = true;
+      feeds.hooks.during = (input) => {
+        if (input.url !== WATCH_URL || !hold) return Promise.resolve();
+        hold = false;
+        fetching.resolve();
+        return release.promise;
+      };
+      const running = yield* Effect.forkChild(
+        pulledExtended(world, workflows, "signals/watch-mid-stop"),
+      );
+      yield* Effect.promise(() => fetching.promise);
+      // WATCH_1 is polled first (id order): its TTL elapses while the request is in flight.
+      const reserved = only(yield* workflows.stored(watchKey(WATCH_1))).value as Record<
+        string,
+        unknown
+      >;
+      yield* workflows.storeSet(watchKey(WATCH_1), {
+        ...reserved,
+        createdAt: DateTime.formatIso(DateTime.subtract(now, { hours: 2 })),
+        expiresAt: DateTime.formatIso(DateTime.subtract(now, { hours: 1 })),
+      });
+      release.resolve();
+      const result = yield* Fiber.join(running);
+      expect(result.watches[0]).toEqual(
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "expired",
+          status: "expired",
+          statusReason: "ttl-expired",
+          polls: 1,
+          created: 0,
+        }),
+      );
+      expect(yield* workflows.stored(`factory/v1/signal-candidate/${WATCH_1}/`)).toEqual([]);
+
+      // The owner task settling while a later poll is in flight stops that watch the same way.
+      const ownerTask = {
+        v: 1,
+        id: TASK_ID,
+        number: 1,
+        rev: 1,
+        projectId: PROJECT,
+        title: "Owner task",
+        description: "",
+        lane: "backlog",
+        laneSetAt: AT,
+        parentId: null,
+        blockedBy: [],
+        assignee: null,
+        model: null,
+        source: { _tag: "local" },
+        createdAt: AT,
+        updatedAt: AT,
+      };
+      yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, ownerTask);
+      yield* workflows.storeSet(
+        watchKey(WATCH_2),
+        watchOf(WATCH_2, WATCH_URL, now, { ownerTaskId: TASK_ID, maxPolls: 3 }),
+      );
+      const secondFetching = Promise.withResolvers<void>();
+      const secondRelease = Promise.withResolvers<void>();
+      feeds.hooks.during = (input) => {
+        if (input.url !== WATCH_URL) return Promise.resolve();
+        secondFetching.resolve();
+        return secondRelease.promise;
+      };
+      const secondRun = yield* Effect.forkChild(
+        pulledExtended(world, workflows, "signals/watch-mid-owner"),
+      );
+      yield* Effect.promise(() => secondFetching.promise);
+      yield* workflows.storeSet(`factory/v1/task/${TASK_ID}`, { ...ownerTask, lane: "done" });
+      secondRelease.resolve();
+      const secondResult = yield* Fiber.join(secondRun);
+      expect(secondResult.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_2,
+          outcome: "expired",
+          status: "expired",
+          statusReason: "owner-settled",
+          polls: 1,
+          created: 0,
+        }),
+      ]);
+      expect(yield* workflows.stored(`factory/v1/signal-candidate/${WATCH_2}/`)).toEqual([]);
+    }),
+  );
+});
+
+it("pack 23: a linked watch keeps its own candidates and obeys both the feed filter and its own", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.linkedWatch")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        feedKey(FEED_1),
+        feedOf(FEED_1, "https://followed.example.com/feed.xml"),
+      );
+      yield* workflows.storeSet(
+        stateKey(FEED_1),
+        stateOf(FEED_1, { lastPullAt: DateTime.formatIso(now) }),
+      );
+      const feedFilter = {
+        v: 1,
+        match: "any",
+        fields: ["title"],
+        include: ["outage"],
+        exclude: ["newsletter"],
+        hosts: [],
+        maxCandidates: null,
+      };
+      yield* workflows.storeSet(`factory/v1/signal-filter/${FEED_1}`, feedFilter);
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, {
+          feedId: FEED_1,
+          filter: {
+            v: 1,
+            match: "any",
+            fields: ["title"],
+            include: ["critical"],
+            exclude: ["beta"],
+            hosts: [],
+            maxCandidates: 1,
+          },
+        }),
+      );
+
+      const first = yield* pulledExtended(world, workflows, "signals/linked-watch");
+      expect(first.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "ok",
+          created: 1,
+          // The feed filter drops the newsletter, the watch filter drops the beta item, then caps at one.
+          filtered: 2,
+          capped: 1,
+        }),
+      ]);
+      // The watch fetched its own URL and wrote under its own id; the feed's row set stays empty.
+      expect(feeds.requested.map((input) => input.url)).toEqual([WATCH_URL]);
+      const own = yield* candidateRows(workflows, `factory/v1/signal-candidate/${WATCH_1}/`);
+      expect(own.map((row) => row.value.itemKey)).toEqual(["w-1"]);
+      expect(own.every((row) => row.value.feedId === WATCH_1)).toBe(true);
+      expect(yield* workflows.stored(`factory/v1/signal-candidate/${FEED_1}/`)).toEqual([]);
+
+      // A damaged feed filter blocks the linked watch rather than letting it bypass the restriction.
+      yield* workflows.storeSet(`factory/v1/signal-filter/${FEED_1}`, {
+        ...feedFilter,
+        maxCandidates: 999,
+      });
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, {
+          feedId: FEED_1,
+          polls: 1,
+          lastPullAt: minuteAt(DateTime.formatIso(now), -120),
+        }),
+      );
+      const blocked = yield* pulledExtended(world, workflows, "signals/linked-watch-blocked");
+      expect(blocked.watches).toEqual([
+        expect.objectContaining({ watchId: WATCH_1, outcome: "failed", failure: "store" }),
+      ]);
+      expect(feeds.requested).toHaveLength(1);
+    }),
+  );
+});
+
+it("pack 24: tampered watch rows fail closed without a request", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.tamperedWatches")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      const nowIso = DateTime.formatIso(now);
+      const goodFilter = {
+        v: 1,
+        match: "any",
+        fields: ["title"],
+        include: ["outage"],
+        exclude: [],
+        hosts: [],
+        maxCandidates: null,
+      };
+      // Created in the future, beyond clock skew.
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, {
+          createdAt: minuteAt(nowIso, 60),
+          expiresAt: minuteAt(nowIso, 180),
+        }),
+      );
+      // Expiry lies beyond the maximum TTL measured from now.
+      yield* workflows.storeSet(
+        watchKey(WATCH_2),
+        watchOf(WATCH_2, WATCH_URL, now, {
+          createdAt: minuteAt(nowIso, 4),
+          expiresAt: minuteAt(nowIso, 4 + 7 * 24 * 60 + 1),
+        }),
+      );
+      // A stored filter with a restriction this version does not know must not be read loosely.
+      yield* workflows.storeSet(
+        watchKey(WATCH_3),
+        watchOf(WATCH_3, WATCH_URL, now, { filter: { ...goodFilter, exclude2: ["beta"] } }),
+      );
+      // A stored URL that points at an internal host is refused when the row is read.
+      yield* workflows.storeSet(
+        watchKey(WATCH_4),
+        watchOf(WATCH_4, "https://127.0.0.1/alerts.xml", now),
+      );
+      const result = yield* pulledExtended(world, workflows, "signals/tampered-watches");
+      expect(result.damaged).toBe(4);
+      expect(result.watches.map((watch) => [watch.watchId, watch.outcome, watch.failure])).toEqual([
+        [WATCH_1, "failed", "store"],
+        [WATCH_2, "failed", "store"],
+        [WATCH_3, "failed", "store"],
+        [WATCH_4, "failed", "store"],
+      ]);
+      expect(feeds.requested).toEqual([]);
+    }),
+  );
+});
+
+it("pack 25: invalid or incomplete stored rows are damaged one by one and never block their siblings", () => {
+  const okUrl = "https://ok.feeds.example/feed.xml";
+  const blockedUrl = "https://blocked.feeds.example/feed.xml";
+  const feeds = feedStandIn({
+    [okUrl]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.damagedRowsAreIsolated")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(feedKey(FEED_1), feedOf(FEED_1, okUrl));
+      yield* workflows.storeSet(stateKey(FEED_1), stateOf(FEED_1));
+      // A filter row that is not JSON, and a filter row missing most of its fields.
+      yield* workflows.storeSet(feedKey(FEED_2), feedOf(FEED_2, blockedUrl));
+      yield* workflows.storeSet(stateKey(FEED_2), stateOf(FEED_2));
+      yield* world.storeSetRaw(`factory/v1/signal-filter/${FEED_2}`, "{not json");
+      yield* workflows.storeSet(feedKey(FEED_3), feedOf(FEED_3, blockedUrl));
+      yield* workflows.storeSet(stateKey(FEED_3), stateOf(FEED_3));
+      yield* workflows.storeSet(`factory/v1/signal-filter/${FEED_3}`, { include: ["outage"] });
+      yield* workflows.storeSet(watchKey(WATCH_1), watchOf(WATCH_1, WATCH_URL, now));
+      yield* world.storeSetRaw(watchKey(WATCH_2), "{not json");
+
+      const result = yield* pulledExtended(world, workflows, "signals/damaged-rows");
+      expect(result.damaged).toBe(3);
+      const byFeed = new Map(result.feeds.map((pull) => [pull.feedId, pull]));
+      expect(byFeed.get(FEED_1)).toMatchObject({ outcome: "ok" });
+      expect(byFeed.get(FEED_2)).toMatchObject({ outcome: "failed", failure: "store" });
+      expect(byFeed.get(FEED_3)).toMatchObject({ outcome: "failed", failure: "store" });
+      const byWatch = new Map(result.watches.map((pull) => [pull.watchId, pull]));
+      expect(byWatch.get(WATCH_1)).toMatchObject({ outcome: "ok" });
+      expect(byWatch.get(WATCH_2)).toMatchObject({ outcome: "failed", failure: "store" });
+      // Only the healthy feed and watch were fetched.
+      expect(feeds.requested.map((input) => input.url).sort()).toEqual([okUrl, WATCH_URL].sort());
+    }),
+  );
+});
+
+it("pack 26: a linked watch matches both filters before the lowest cap applies once", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.linkedWatchCap")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        feedKey(FEED_1),
+        feedOf(FEED_1, "https://followed.example.com/feed.xml"),
+      );
+      yield* workflows.storeSet(
+        stateKey(FEED_1),
+        stateOf(FEED_1, { lastPullAt: DateTime.formatIso(now) }),
+      );
+      const open = { v: 1, match: "any", fields: ["title"], hosts: [] };
+      // The feed filter would keep only w-1 if it capped first, and the watch then drops w-1.
+      yield* workflows.storeSet(`factory/v1/signal-filter/${FEED_1}`, {
+        ...open,
+        include: ["outage"],
+        exclude: [],
+        maxCandidates: 1,
+      });
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, {
+          feedId: FEED_1,
+          filter: { ...open, include: [], exclude: ["API"], maxCandidates: null },
+        }),
+      );
+      const result = yield* pulledExtended(world, workflows, "signals/linked-watch-cap");
+      expect(result.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "ok",
+          created: 1,
+          filtered: 2,
+          capped: 1,
+        }),
+      ]);
+      const own = yield* candidateRows(workflows, `factory/v1/signal-candidate/${WATCH_1}/`);
+      expect(own.map((row) => row.value.itemKey)).toEqual(["w-3"]);
+    }),
+  );
+});
+
+it("pack 27: a sweep that hits the poll cap mid-fetch does not drop the final poll's candidates", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.finalPollSurvivesSweep")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, { maxPolls: 1 }),
+      );
+      const fetching = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      feeds.hooks.during = (input) => {
+        if (input.url !== WATCH_URL) return Promise.resolve();
+        fetching.resolve();
+        return release.promise;
+      };
+      const running = yield* Effect.forkChild(
+        pulledExtended(world, workflows, "signals/final-poll-sweep"),
+      );
+      yield* Effect.promise(() => fetching.promise);
+      // createWatch's sweep expires a watch whose poll count reached the cap while its fetch is in flight.
+      const reserved = only(yield* workflows.stored(watchKey(WATCH_1))).value as Record<
+        string,
+        unknown
+      >;
+      yield* workflows.storeSet(watchKey(WATCH_1), {
+        ...reserved,
+        status: "expired",
+        statusReason: "poll-cap-reached",
+        stoppedAt: DateTime.formatIso(now),
+      });
+      release.resolve();
+      const result = yield* Fiber.join(running);
+      expect(result.watches[0]).toMatchObject({
+        watchId: WATCH_1,
+        status: "expired",
+        statusReason: "poll-cap-reached",
+        polls: 1,
+      });
+      expect(result.watches[0]?.created).toBeGreaterThan(0);
+      expect(
+        (yield* workflows.stored(`factory/v1/signal-candidate/${WATCH_1}/`)).length,
+      ).toBeGreaterThan(0);
+    }),
+  );
+});
+
+it("pack 28: an expired linked watch is stopped and persisted even when its feed is gone", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.expiredLinkedWatchWithoutFeed")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, {
+          feedId: FEED_1,
+          createdAt: DateTime.formatIso(DateTime.subtract(now, { hours: 2 })),
+          expiresAt: DateTime.formatIso(DateTime.subtract(now, { hours: 1 })),
+        }),
+      );
+      const result = yield* pulledExtended(world, workflows, "signals/expired-linked-no-feed");
+      expect(result.watches).toEqual([
+        expect.objectContaining({
+          watchId: WATCH_1,
+          outcome: "expired",
+          statusReason: "ttl-expired",
+        }),
+      ]);
+      expect(only(yield* workflows.stored(watchKey(WATCH_1))).value).toMatchObject({
+        status: "expired",
+        statusReason: "ttl-expired",
+      });
+      expect(feeds.requested).toEqual([]);
+    }),
+  );
+});
+
+it("pack 29: an owner task row that is not JSON damages only its own watch", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.damagedOwnerRow")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* world.storeSetRaw(`factory/v1/task/${TASK_ID}`, "{not json");
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, { ownerTaskId: TASK_ID }),
+      );
+      yield* workflows.storeSet(watchKey(WATCH_2), watchOf(WATCH_2, WATCH_URL, now));
+      // The record check after a run cannot read the bad row, so it is removed while the healthy fetch is held.
+      const fetching = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      feeds.hooks.during = (input) => {
+        if (input.url !== WATCH_URL) return Promise.resolve();
+        fetching.resolve();
+        return release.promise;
+      };
+      const running = yield* Effect.forkChild(
+        pulledExtended(world, workflows, "signals/damaged-owner"),
+      );
+      yield* Effect.promise(() => fetching.promise);
+      yield* workflows.storeDelete(`factory/v1/task/${TASK_ID}`);
+      release.resolve();
+      const result = yield* Fiber.join(running);
+      expect(result.damaged).toBe(1);
+      const byWatch = new Map(result.watches.map((pull) => [pull.watchId, pull]));
+      expect(byWatch.get(WATCH_1)).toMatchObject({ outcome: "failed", failure: "store" });
+      expect(byWatch.get(WATCH_2)).toMatchObject({ outcome: "ok" });
+      expect(feeds.requested).toHaveLength(1);
+    }),
+  );
+});
+
+it("pack 30: a bad row at the watch or feed prefix itself leaves healthy rows readable", () => {
+  const okUrl = "https://ok.feeds.example/feed.xml";
+  const feeds = feedStandIn({
+    [okUrl]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.damagedPrefixRow")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* world.storeSetRaw("factory/v1/signal-watch/", "{not json");
+      yield* world.storeSetRaw("factory/v1/signal-feed/", "{not json");
+      yield* workflows.storeSet(feedKey(FEED_1), feedOf(FEED_1, okUrl));
+      yield* workflows.storeSet(stateKey(FEED_1), stateOf(FEED_1));
+      yield* workflows.storeSet(watchKey(WATCH_1), watchOf(WATCH_1, WATCH_URL, now));
+      const result = yield* pulledExtended(world, workflows, "signals/damaged-prefix");
+      expect(result.damaged).toBe(2);
+      expect(result.feeds).toEqual([expect.objectContaining({ feedId: FEED_1, outcome: "ok" })]);
+      expect(result.watches).toEqual([
+        expect.objectContaining({ watchId: WATCH_1, outcome: "ok" }),
+      ]);
+    }),
+  );
+});
+
+it("pack 31: a watch cancelled while its final poll is fetching writes no candidates", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.cancelledFinalPoll")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, { maxPolls: 1 }),
+      );
+      const fetching = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      feeds.hooks.during = (input) => {
+        if (input.url !== WATCH_URL) return Promise.resolve();
+        fetching.resolve();
+        return release.promise;
+      };
+      const running = yield* Effect.forkChild(
+        pulledExtended(world, workflows, "signals/cancel-final-poll"),
+      );
+      yield* Effect.promise(() => fetching.promise);
+      const reserved = only(yield* workflows.stored(watchKey(WATCH_1))).value as Record<
+        string,
+        unknown
+      >;
+      yield* workflows.storeSet(watchKey(WATCH_1), {
+        ...reserved,
+        status: "cancelled",
+        statusReason: "cancelled-by-user",
+        stoppedAt: DateTime.formatIso(now),
+      });
+      release.resolve();
+      const result = yield* Fiber.join(running);
+      expect(result.watches[0]).toMatchObject({ watchId: WATCH_1, outcome: "cancelled" });
+      expect(yield* workflows.stored(`factory/v1/signal-candidate/${WATCH_1}/`)).toEqual([]);
+    }),
+  );
+});
+
+it("pack 32: a watch row that collides with a followed feed id is damaged and leaves the feed's candidates alone", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.collidingWatchId")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        feedKey(FEED_1),
+        feedOf(FEED_1, "https://followed.example.com/f.xml"),
+      );
+      yield* workflows.storeSet(
+        stateKey(FEED_1),
+        stateOf(FEED_1, { lastPullAt: DateTime.formatIso(now) }),
+      );
+      const candidateKey = `factory/v1/signal-candidate/${FEED_1}/${WATCH_3}`;
+      const followedCandidate = { v: 1, kept: "followed feed candidate" };
+      yield* workflows.storeSet(candidateKey, followedCandidate);
+      yield* workflows.storeSet(watchKey(FEED_1), watchOf(FEED_1, WATCH_URL, now));
+      const result = yield* pulledExtended(world, workflows, "signals/colliding-watch-id");
+      expect(result.damaged).toBe(1);
+      expect(result.watches).toEqual([
+        expect.objectContaining({ watchId: FEED_1, outcome: "failed", failure: "store" }),
+      ]);
+      expect(feeds.requested).toEqual([]);
+      expect(only(yield* workflows.stored(`factory/v1/signal-candidate/${FEED_1}/`)).value).toEqual(
+        followedCandidate,
+      );
+    }),
+  );
+});
+
+it("pack 33: a host filter keeps items whose link host ends with a dot", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(
+      200,
+      { "content-type": "application/rss+xml" },
+      rssOf(
+        "<item><guid>d-1</guid><title>Outage</title><link>https://status.example.com./1</link></item>" +
+          "<item><guid>d-2</guid><title>Outage</title><link>https://other.example.org/2</link></item>",
+      ),
+    ),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.dottedHost")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, now, {
+          filter: {
+            v: 1,
+            match: "any",
+            fields: ["title"],
+            include: [],
+            exclude: [],
+            hosts: ["status.example.com"],
+            maxCandidates: null,
+          },
+        }),
+      );
+      const result = yield* pulledExtended(world, workflows, "signals/dotted-host");
+      expect(result.watches[0]).toMatchObject({ outcome: "ok", created: 1, filtered: 1 });
+    }),
+  );
+});
+
+it("pack 34: a maximum-TTL watch created a minute ahead of the clock is still readable", () => {
+  const feeds = feedStandIn({
+    [WATCH_URL]: reply(200, { "content-type": "application/rss+xml" }, WATCH_RSS),
+  });
+  return signalWorld(
+    feeds.transport,
+    Effect.fn("factoryPack.test.skewedMaxTtl")(function* (world, workflows) {
+      const now = yield* DateTime.now;
+      const ahead = DateTime.add(now, { minutes: 1 });
+      yield* workflows.storeSet(
+        watchKey(WATCH_1),
+        watchOf(WATCH_1, WATCH_URL, ahead, {
+          expiresAt: DateTime.formatIso(DateTime.add(ahead, { days: 7 })),
+          maxPolls: 3,
+        }),
+      );
+      const result = yield* pulledExtended(world, workflows, "signals/skewed-max-ttl");
+      expect(result.damaged).toBe(0);
+      expect(result.watches[0]).toMatchObject({ watchId: WATCH_1, outcome: "ok" });
     }),
   );
 });

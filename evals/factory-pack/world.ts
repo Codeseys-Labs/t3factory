@@ -81,6 +81,8 @@ export interface World {
   readonly server: <A, E>(
     use: (workflows: Service) => Effect.Effect<A, E>,
   ) => Effect.Effect<A, E | WorkflowDefinitionsLoadError>;
+  /** Stores text as is, for rows that are not valid JSON. */
+  readonly storeSetRaw: (key: string, valueJson: string) => Effect.Effect<void>;
   readonly question: (
     workflows: Service,
     runId: string,
@@ -592,6 +594,19 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
     },
   });
 
+  const storeSetRaw = Effect.fn("factoryPack.storeSetRaw")(
+    function* (key: string, valueJson: string) {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+      INSERT INTO workflow_store (key, value_json, updated_at)
+      VALUES (${key}, ${valueJson}, ${"1970-01-01T00:00:00.000Z"})
+      ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json
+    `;
+    },
+    Effect.provide(database),
+    Effect.orDie,
+  );
+
   const server = Effect.fn("factoryPack.server")(function* <A, E>(
     use: (workflows: Service) => Effect.Effect<A, E>,
   ) {
@@ -757,6 +772,7 @@ const makeWorld = Effect.fn("factoryPack.world")(function* (script: Script) {
     questions,
     tagHistory,
     server,
+    storeSetRaw,
     question,
     child,
     ended,

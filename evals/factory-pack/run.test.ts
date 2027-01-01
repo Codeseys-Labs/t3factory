@@ -5001,7 +5001,7 @@ it.each([
               childRunId,
               "approve-merge",
               { choice: "Hold" },
-              { label: "Test person", sessionId: "test-person" },
+              Effect.succeed({ label: "Test person", sessionId: "test-person" }),
             );
             expect(yield* world.ended(workflows, runId)).toMatchObject({
               status: "stopped",
